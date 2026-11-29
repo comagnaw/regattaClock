@@ -337,9 +337,10 @@ gap; the progression badge simply shows each file's own wording.
 
 Each phase is its own PR, in this order.
 
-1. **Format contract.** The new optional fields on the webjson struct, the
-   contract test against the archive, the archive guard in `webjson.Read`, and
-   the README format table. Nothing changes on race day.
+1. **Format contract (built 2026-11-29).** The new optional fields on the
+   webjson struct, the contract test against the archive, the archive guard in
+   `webjson.Read`, and the README format table. Nothing changes on race day.
+   `Read` also keeps `scheduled` races out of the ledger, ahead of phase 2.
 2. **The whole day's schedule.** Web results list every scheduled race
    (`status: scheduled`), `Read` keeps them out of the ledger, a per-destination
    "takes the whole schedule" property (web results and Excel yes,

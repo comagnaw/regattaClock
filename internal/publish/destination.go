@@ -36,6 +36,12 @@ var ErrLocked = errors.New("results file is open in another program")
 // discard someone else's work.
 var ErrForeign = errors.New("not a RegattaClock results file")
 
+// ErrArchive is returned by Read for a file converted from past results (the
+// results archive: its source starts with "import:"). It looks like one of the
+// app's own files, but a publish must never overwrite it: regenerating would
+// drop the archive's races and fields the app doesn't write.
+var ErrArchive = errors.New("results file is part of the past-results archive")
+
 // ErrOtherRegatta is returned when an existing results file belongs to a
 // different regatta than the one being published - e.g. last year's regatta
 // of the same name, in a folder carried over from it. Merging into it would

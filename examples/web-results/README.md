@@ -35,10 +35,12 @@ Anything that can read JSON can show these results. Readers **must ignore fields
 | --- | --- |
 | `schemaVersion` | `1`. A higher number means a format this page may not understand. |
 | `generator` | Always `"regattaClock"`. Tools skip files without it. |
+| `source`, `sourceFile` | Optional. Only in files converted from past results: `source` is `import:xlsx`, `import:pdf-workbench` or `import:pdf-grid`, and `sourceFile` names the original file. The app's own files have neither. The app never overwrites a file whose `source` starts with `import:`. |
 | `regatta.name`, `regatta.date`, `regatta.season` | The regatta. `date` is `YYYY-MM-DD` when the schedule's date could be read, otherwise as written. |
 | `regatta.regattaKey` | A stable ID for this regatta, which tells same-named regattas in different years apart. |
 | `publishedAt` | When the latest race in this file was published (UTC, RFC 3339). |
-| `races[]` | One entry per published race, in race order. |
+| `races[]` | One entry per published race, in race order. A race listed before it has results carries `status`. |
+| `races[].status` | Optional. `scheduled` for a race listed with its lanes and entries before it has results: no `results`, `revision`, `publishedAt` or `winningTime` yet. Left out once the race is published. The app doesn't write it yet ([plan](../../docs/features/heat-sheet-metadata.md#every-scheduled-race-in-the-web-results)). |
 | `races[].raceNumber`, `title`, `scheduledTime`, `boatClass`, `flightInfo` | The race, as on the heat sheet. |
 | `boatClass` (form) | One event code, e.g. `M-1-8+`, `W-Jr-4x`, `M-N-4+`. A coxed four or eight always carries its `+`. A race for one gender and one boat that mixes classes joins them with `/`, in the order 1, 2, 3, 4, 5, Jr, Fr, N, LT: `M-2/Jr-4+`, `W-3/4-8+`. A race that mixes genders or boats (to compress the schedule) lists each event in full, joined with ` & `, women first, then by boat 1x, 2x, 4x, 4+, 8+: `W-1x & M-1x`, `M-1x & M-2x`. Imported past results follow this form; the app writes the heat sheet's event. |
 | `races[].winningTime` | The winner's time. |
@@ -46,12 +48,14 @@ Anything that can read JSON can show these results. Readers **must ignore fields
 | `races[].revision` | Changes whenever anything visible in the race changes. |
 | `races[].cancelled` | Optional. `{reason, note}` for a race that was cancelled: `reason` is `weather`, `water` (water / course conditions) or `other` (then `note` says why). Its `results` are empty; its `lanes` still list the boats entered. |
 | `regatta.cancelled` | Optional. The same shape for a regatta cancelled outright. Its `races` list is empty. |
-| `races[].progression` | Optional. A heat's advancement rule, e.g. `Top 3 to Final` or `Top 2 to Final, Next 2 to Petite Final`. One wording: the first rule is `Top N to <round>` and each later one `Next N to <round>` (the places just behind), with `N` a plain number and the round `Final`, `Semi Final`, `Petite Final` or `Grand Final`. The page shows it after the race title. Imported past results carry it; the app doesn't write it yet. |
-| `races[].note` | Optional. A remark about the whole race, e.g. `No splits recorded. Only order of finish and winning time.` The page shows it under the race title. Imported past results carry it; the app doesn't write it yet. |
-| `races[].lanes` | Lane number → `{school, additionalInfo, status}`. `status` is `"SCR"` for a scratched boat, otherwise empty. |
-| `races[].results[]` | Finish order: `{place, lane, school, additionalInfo, split, time}`. `place` is `1`–`6`, or `DQ`, `DNF` or `DNS`. |
+| `races[].progression` | Optional. A heat's advancement rule, e.g. `Top 3 to Final` or `Top 2 to Final, Next 2 to Petite Final`. Imported past results use one wording: the first rule is `Top N to <round>` and each later one `Next N to <round>` (the places just behind), with `N` a plain number and the round `Final`, `Semi Final`, `Petite Final` or `Grand Final`. The app doesn't write it yet; when it does, it writes the Heat Sheet's wording as printed (`3 to Semi Finals`). The page shows it after the race title. |
+| `races[].note` | Optional. A remark about the whole race, e.g. `No splits recorded. Only order of finish and winning time.` The page shows it under the race title. Imported past results carry it; the app doesn't write it yet (the PFT will add notes). |
+| `races[].lanes` | Lane number → `{school, additionalInfo, status}`, plus the optional `seed`, `athletes` and `formerName`. `status` is `"SCR"` for a scratched boat, `"EXH"` for an exhibition boat, otherwise empty. |
+| `seed` (in lanes) | Optional. The entry's seed from the Heat Sheet, a number. Imported past results carry it; the app doesn't write it yet. |
+| `athletes` (in lanes) | Optional. The rowers' names as the Heat Sheet prints them, e.g. `Smith/Jones` in a double. The app doesn't write it yet. |
+| `races[].results[]` | Finish order: `{place, lane, school, additionalInfo, split, time}`. `place` is `1`–`6`, or `DQ`, `DNF` or `DNS`, or empty for an exhibition boat, which keeps its time and split. Results also carry the optional `formerName`. |
 | `additionalInfo` (in lanes and results) | Free text about that entry, often empty: usually the coxswain's or sculler's name as the heat sheet prints it. See [What `additionalInfo` holds](#what-additionalinfo-holds) for the forms used. |
-| `formerName` (in lanes and results) | Optional. The name a school rowed under at the time, when it has since been renamed. `school` is always the current name, so one school's results line up across the years. The page shows `ACHS (formerly T.C. Williams)`, and the school filter matches either name. Imported past results carry it; the app doesn't write it. |
+| `formerName` (in lanes and results) | Optional. The name a school rowed under at the time, when it has since been renamed. `school` is always the current name, so one school's results line up across the years. The page shows `ACHS (formerly T.C. Williams)`, and the school filter matches either name. Imported past results carry it; the app doesn't write it yet, and will only when an optional school list is configured. |
 
 ### What `additionalInfo` holds
 
