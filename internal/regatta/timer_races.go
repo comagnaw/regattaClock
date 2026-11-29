@@ -39,6 +39,7 @@ type raceRow struct {
 	restoreBtn *widget.Button // start timer
 	timeBtn    *widget.Button // finish timer
 	publishBtn *widget.Button // primary finish timer
+	noteBtn    *widget.Button // primary finish timer: the race note
 	resultsBtn *widget.Button // director, awards
 }
 
@@ -108,7 +109,9 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 			// (store.CanPublish) - same slot-keeping as resultsBtn below.
 			row.publishBtn = widget.NewButton(common.PublishButtonText, func() { r.publishRace(n) })
 			row.publishBtn.Disable()
-			action = fixedCell(r.finishActionWidth(), container.NewGridWithColumns(2, row.timeBtn, row.publishBtn))
+			row.noteBtn = widget.NewButton(common.RaceNoteButtonText, func() { r.editRaceNote(n) })
+			row.noteBtn.Disable()
+			action = fixedCell(r.finishActionWidth(), container.NewGridWithColumns(3, row.timeBtn, row.noteBtn, row.publishBtn))
 		}
 
 	case persona.RoleDirector, persona.RoleAwards:
@@ -264,6 +267,7 @@ func (r *Regatta) refreshFinishRow(row *raceRow) {
 	// a start already moves the race to StateStartRecorded ("On the Water").
 	row.progress.SetText(raceProgressStatus(rec, res, r.session.Team))
 	r.refreshPublishButton(row, res)
+	r.refreshNoteButton(row, res)
 }
 
 // finishActionWidth is a finish timer row's action cell: Time Race, plus
@@ -271,7 +275,7 @@ func (r *Regatta) refreshFinishRow(row *raceRow) {
 // the columns stay aligned.
 func (r *Regatta) finishActionWidth() float32 {
 	if r.isPublisher() {
-		return timeRaceColWidth + publishColWidth
+		return timeRaceColWidth + noteColWidth + publishColWidth
 	}
 	return timeRaceColWidth
 }

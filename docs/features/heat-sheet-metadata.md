@@ -355,10 +355,12 @@ Each phase is its own PR, in this order.
    already compare), so an upgrade mid-regatta flags nothing. After upgrading,
    the RD's next Heat Sheet check offers the new fields once as a schedule
    change.
-4. **Publish.** `PublishableRace` and web results fields, `Revision`
-   coverage, the PFT's exhibition placing, the PFT's race note
-   (`RaceResult.Note` and its editor), and the results-page additions
-   (seed, `EXH`).
+4. **Publish (built 2026-11-29).** `PublishableRace` and web results
+   fields, `Revision` coverage, the PFT's exhibition placing, the PFT's race
+   note (`RaceResult.Note` and its editor), and the results-page additions
+   (seed, `EXH`). `Revision` adds the new fields only when a race has any, so
+   after the upgrade only races that gain published content show
+   **Re-publish**.
 5. **School list.** `internal/schools`, the PFT setting, and the school names
    and `formerName` in the web results.
 6. **Cancel race.** Already a TODO; it adds `races[].cancelled`.

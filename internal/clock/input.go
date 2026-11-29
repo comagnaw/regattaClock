@@ -79,6 +79,9 @@ func (c *Clock) oofEntryOnChangedFunc(row int) func(newOOF string) {
 
 					// Update Place, Split, and Time rows in resultsTable
 					c.results.updateFromLapRows(laneNum, row, c.laps)
+					if c.hasExhibition() {
+						c.adjustPlaceForNextPlace()
+					}
 					c.window.Content().Refresh()
 
 				} else {
@@ -94,6 +97,9 @@ func (c *Clock) oofEntryOnChangedFunc(row int) func(newOOF string) {
 
 				if previousLaneNum != badLaneNum {
 					c.results.clear(previousLaneNum)
+					if c.hasExhibition() {
+						c.adjustPlaceForNextPlace()
+					}
 					c.window.Content().Refresh()
 				}
 			}

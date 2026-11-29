@@ -174,7 +174,7 @@ func (l laps) isNonPlace(row int) bool {
 // cleared from the results table and blanked in finish.json.
 func keepsTime(place string) bool {
 	switch place {
-	case nextPlace, common.RaceDisqualification:
+	case nextPlace, common.RaceDisqualification, common.RaceExhibition:
 		return true
 	case common.RaceDidNotStart, common.RaceDidNotFinish:
 		return false

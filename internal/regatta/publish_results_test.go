@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -542,5 +543,35 @@ func TestPublishSchedule_PrimaryFinishTimerOnly(t *testing.T) {
 	quiescePublisher(t, r)
 	if r.publishScheduleBtn != nil {
 		t.Error("Publish Schedule shown to the secondary finish timer")
+	}
+}
+
+func TestRaceNote_RecordedAndRepublished(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+	if b := r.rows[1].noteBtn; b == nil || b.Disabled() {
+		t.Fatal("Note button missing or disabled on an approved race")
+	}
+	if b := r.rows[2].noteBtn; !b.Disabled() {
+		t.Error("Note button enabled on a race without an approved result")
+	}
+	publishAndWait(t, r, 1)
+
+	if !r.setRaceNote(1, "  Restarted after equipment failure  ") {
+		t.Fatal("setRaceNote() not recorded")
+	}
+	saved, err := store.LoadFinish(r.session)
+	if err != nil || saved.Races[1].Note != "Restarted after equipment failure" {
+		t.Fatalf("finish.json note = %q, %v", saved.Races[1].Note, err)
+	}
+	if b := r.rows[1].publishBtn; b.Text != common.RepublishButtonText {
+		t.Errorf("publish button = %q, want Re-publish after the note changed", b.Text)
+	}
+	if b := r.rows[1].noteBtn; b.Text != common.RaceNoteSetButtonText {
+		t.Errorf("note button = %q, want it marked", b.Text)
+	}
+	publishAndWait(t, r, 1)
+	data, _ := os.ReadFile(r.resultsPath(store.DestinationWebJSON))
+	if !strings.Contains(string(data), "Restarted after equipment failure") {
+		t.Errorf("published file has no note:\n%s", data)
 	}
 }
