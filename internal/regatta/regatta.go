@@ -162,6 +162,13 @@ type Regatta struct {
 	// publishes tracks publishTargets' background writes the same way.
 	publishes sync.WaitGroup
 
+	// publishScheduleBtn, scheduleRefreshBanner, scheduleRefreshPending -
+	// Publish Schedule, and the one-click refresh offered when the schedule
+	// changes after it was published (publish_schedule.go).
+	publishScheduleBtn     *widget.Button
+	scheduleRefreshBanner  *actionBanner
+	scheduleRefreshPending bool
+
 	// publishSummary - the Configuration screen's text for this regatta's
 	// publish destinations (publish_settings.go), refreshed as they change.
 	publishSummary binding.String

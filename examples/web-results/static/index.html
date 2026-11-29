@@ -63,6 +63,9 @@
     background: var(--head); color: var(--head-ink);
   }
   .race h2 small { font-weight: normal; color: var(--head-ink); opacity: .8; }
+  /* A race listed before it has results: its entries, under a quieter header. */
+  .race.scheduled h2 { background: var(--bar); color: var(--ink); }
+  .race.scheduled h2 small { color: var(--muted); opacity: 1; }
   .prog {
     display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 4px;
     font-size: .75rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent);
@@ -311,8 +314,13 @@
     }
 
     $("title").textContent = data.regatta.name + " Results";
-    $("meta").textContent = data.regatta.date + SEP + data.races.length +
-      " race" + (data.races.length === 1 ? "" : "s") + " published" + SEP + "updated " +
+    // A race listed before it has results is "scheduled"; the count says how
+    // many of the day's races are official once the schedule is published.
+    var official = data.races.filter(function (r) { return r.status !== "scheduled"; }).length;
+    var count = official === data.races.length
+      ? official + " race" + (official === 1 ? "" : "s") + " published"
+      : official + " of " + data.races.length + " races official";
+    $("meta").textContent = data.regatta.date + SEP + count + SEP + "updated " +
       new Date(data.publishedAt).toLocaleString();
     document.title = data.regatta.name + " Results";
 
@@ -361,13 +369,15 @@
           ]);
         }));
 
-        main.appendChild(el("section", { "class": "race", id: anchorFor(race.raceNumber) }, [
+        var scheduled = race.status === "scheduled";
+        main.appendChild(el("section", { "class": scheduled ? "race scheduled" : "race", id: anchorFor(race.raceNumber) }, [
           el("h2", {}, [
             el("span", {}, [
               el("span", { text: race.title }),
               race.progression ? el("span", { "class": "prog", text: race.progression }) : null
             ]),
-            el("small", { text: race.scheduledTime + (race.winningTime ? SEP + "winner " + race.winningTime : "") })
+            el("small", { text: race.scheduledTime + (scheduled ? SEP + "Scheduled"
+              : race.winningTime ? SEP + "winner " + race.winningTime : "") })
           ]),
           race.cancelled ? el("div", { "class": "cancel", text: cancelText(race.cancelled) }) : null,
           race.note ? el("div", { "class": "note", text: race.note }) : null,

@@ -38,9 +38,9 @@ Anything that can read JSON can show these results. Readers **must ignore fields
 | `source`, `sourceFile` | Optional. Only in files converted from past results: `source` is `import:xlsx`, `import:pdf-workbench` or `import:pdf-grid`, and `sourceFile` names the original file. The app's own files have neither. The app never overwrites a file whose `source` starts with `import:`. |
 | `regatta.name`, `regatta.date`, `regatta.season` | The regatta. `date` is `YYYY-MM-DD` when the schedule's date could be read, otherwise as written. |
 | `regatta.regattaKey` | A stable ID for this regatta, which tells same-named regattas in different years apart. |
-| `publishedAt` | When the latest race in this file was published (UTC, RFC 3339). |
-| `races[]` | One entry per published race, in race order. A race listed before it has results carries `status`. |
-| `races[].status` | Optional. `scheduled` for a race listed with its lanes and entries before it has results: no `results`, `revision`, `publishedAt` or `winningTime` yet. Left out once the race is published. The app doesn't write it yet ([plan](../../docs/features/heat-sheet-metadata.md#every-scheduled-race-in-the-web-results)). |
+| `publishedAt` | When the latest race in this file was published (UTC, RFC 3339). Before any race is published (only the schedule so far), when the schedule was published. |
+| `races[]` | One entry per race, in race order: every published race, and every other race on the schedule that has entries, marked with `status`. |
+| `races[].status` | Optional. `scheduled` for a race listed with its lanes and entries before it has results: empty `results` and `winningTime`, and no `revision` or `publishedAt`. Left out once the race is published. The page shows it as "Scheduled", with its entries, and counts official races ("10 of 47 races official"). |
 | `races[].raceNumber`, `title`, `scheduledTime`, `boatClass`, `flightInfo` | The race, as on the heat sheet. |
 | `boatClass` (form) | One event code, e.g. `M-1-8+`, `W-Jr-4x`, `M-N-4+`. A coxed four or eight always carries its `+`. A race for one gender and one boat that mixes classes joins them with `/`, in the order 1, 2, 3, 4, 5, Jr, Fr, N, LT: `M-2/Jr-4+`, `W-3/4-8+`. A race that mixes genders or boats (to compress the schedule) lists each event in full, joined with ` & `, women first, then by boat 1x, 2x, 4x, 4+, 8+: `W-1x & M-1x`, `M-1x & M-2x`. Imported past results follow this form; the app writes the heat sheet's event. |
 | `races[].winningTime` | The winner's time. |

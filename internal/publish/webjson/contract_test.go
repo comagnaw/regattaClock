@@ -123,17 +123,52 @@ func TestRead_ScheduledRaceIsNotPublished(t *testing.T) {
 	}
 }
 
-// The app writes none of the optional fields yet: its own files must read
-// exactly as before.
+// The app writes none of the optional fields yet except a race's status (for
+// races not yet published): its own files must otherwise read as before.
 func TestWrite_LeavesOptionalFieldsOut(t *testing.T) {
 	data, err := os.ReadFile(writeFixture(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"source", "sourceFile", "cancelled", "status\": \"scheduled", "progression", "note", "seed", "athletes", "formerName"} {
+	for _, field := range []string{"source", "sourceFile", "cancelled", "progression", "note", "seed", "athletes", "formerName"} {
 		if strings.Contains(string(data), `"`+field+`"`) {
 			t.Errorf("Write() wrote optional field %q:\n%s", field, data)
 		}
 	}
 	checkContract(t, "Write() output", data)
+}
+
+// Publish Schedule before any race has results: every race with entries is
+// listed as scheduled, the file's time is the write time, and reading it back
+// gives an existing file with an empty ledger.
+func TestWrite_ScheduleOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName(meta.Name, meta.Date))
+	m := meta
+	m.WrittenAt = publishedAt
+	if err := Write(path, m, fixtureRaces(), publish.Ledger{}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got file
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.PublishedAt.Equal(publishedAt) {
+		t.Errorf("publishedAt = %v, want the write time %v", got.PublishedAt, publishedAt)
+	}
+	if len(got.Races) != 2 || got.Races[0].Status != StatusScheduled || got.Races[1].Status != StatusScheduled {
+		t.Fatalf("races = %+v, want races 1 and 2 scheduled", got.Races)
+	}
+	// A scheduled race carries no revision or publishedAt at all.
+	if strings.Contains(string(data), `"revision"`) || strings.Contains(string(data), `"publishedAt": "0001`) {
+		t.Errorf("a scheduled race wrote a revision or an empty publishedAt:\n%s", data)
+	}
+	pub, err := Read(path)
+	if err != nil || !pub.Exists || len(pub.Ledger) != 0 {
+		t.Errorf("Read() = %+v, %v; want an existing file with nothing published", pub, err)
+	}
+	checkContract(t, "schedule-only Write() output", data)
 }

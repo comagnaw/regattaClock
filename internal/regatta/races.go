@@ -32,6 +32,10 @@ func (r *Regatta) showRaceTree() {
 	// Every notice banner sits above the column header, so it never pushes into
 	// the race list. All are hidden until they apply.
 	if r.mode == modeTimer {
+		if r.isPublisher() {
+			header.Add(r.publishScheduleBar())
+			header.Add(r.scheduleRefreshBannerWidget())
+		}
 		header.Add(r.scheduleBannerWidget())
 		header.Add(r.journalStatusBanner())
 	} else {

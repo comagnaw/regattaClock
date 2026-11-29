@@ -457,3 +457,90 @@ func TestSetResultsDir_NewKindKeepsLegacyWorkbookFolder(t *testing.T) {
 		t.Error("web folder overwrote the workbook's last-used preference")
 	}
 }
+
+func readWeb(t *testing.T, r *Regatta) publish.Published {
+	t.Helper()
+	k, _ := destinations.ByID(store.DestinationWebJSON)
+	pub, err := k.New().Read(r.resultsPath(store.DestinationWebJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pub
+}
+
+func publishScheduleAndWait(t *testing.T, r *Regatta) {
+	t.Helper()
+	r.publishSchedule()
+	stopWithTimeout(t, r.publishes.Wait)
+}
+
+func TestPublishSchedule_WritesScheduleDestinationsOnly(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON, store.DestinationRegattaCentral)
+	if r.publishScheduleBtn == nil || r.publishScheduleBtn.Disabled() {
+		t.Fatal("Publish Schedule missing or disabled for the primary finish timer")
+	}
+	publishScheduleAndWait(t, r)
+
+	if pub := readWeb(t, r); !pub.Exists || len(pub.Ledger) != 0 {
+		t.Errorf("web results = %+v; want the schedule written with no race published", pub)
+	}
+	if _, err := os.Stat(r.resultsPath(store.DestinationSpreadsheet)); err != nil {
+		t.Errorf("workbook not written: %v", err)
+	}
+	// Nothing was published, so no race's button claims it was.
+	if b := r.rows[1].publishBtn; b.Text != common.PublishButtonText {
+		t.Errorf("race 1 button = %q, want Publish", b.Text)
+	}
+}
+
+func TestPublishSchedule_KeepsPublishedResults(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+	publishAndWait(t, r, 1)
+	publishScheduleAndWait(t, r)
+
+	pub := readWeb(t, r)
+	if _, ok := pub.Ledger[1]; !ok || len(pub.Rows[1]) != 2 {
+		t.Errorf("race 1 after Publish Schedule = %+v; want its published results kept", pub)
+	}
+	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText {
+		t.Errorf("race 1 button = %q, want Published", b.Text)
+	}
+}
+
+func TestScheduleRefresh_OfferedOnlyOnceTheScheduleIsPublished(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+
+	r.noteScheduleChangeForPublish(true)
+	if r.scheduleRefreshPending || r.scheduleRefreshBanner.root.Visible() {
+		t.Fatal("refresh offered before anything was published")
+	}
+
+	publishScheduleAndWait(t, r)
+	r.noteScheduleChangeForPublish(false)
+	if r.scheduleRefreshPending {
+		t.Error("refresh offered without a schedule change")
+	}
+	r.noteScheduleChangeForPublish(true)
+	if !r.scheduleRefreshPending || !r.scheduleRefreshBanner.root.Visible() {
+		t.Fatal("refresh not offered after the published schedule changed")
+	}
+
+	// The one click answers it.
+	publishScheduleAndWait(t, r)
+	if r.scheduleRefreshPending || r.scheduleRefreshBanner.root.Visible() {
+		t.Error("refresh still offered after the schedule was republished")
+	}
+}
+
+func TestPublishSchedule_PrimaryFinishTimerOnly(t *testing.T) {
+	sch := twoRaceSchedule()
+	root := seedRegatta(t, sch)
+	app := test.NewTempApp(t)
+	r := NewTimer(app)
+	stopWatch(t, r)
+	r.startSession(timerSession(t, "sft", root), sch)
+	quiescePublisher(t, r)
+	if r.publishScheduleBtn != nil {
+		t.Error("Publish Schedule shown to the secondary finish timer")
+	}
+}

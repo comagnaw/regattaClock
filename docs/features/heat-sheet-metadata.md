@@ -341,13 +341,13 @@ Each phase is its own PR, in this order.
    webjson struct, the contract test against the archive, the archive guard in
    `webjson.Read`, and the README format table. Nothing changes on race day.
    `Read` also keeps `scheduled` races out of the ledger, ahead of phase 2.
-2. **The whole day's schedule.** Web results list every scheduled race
-   (`status: scheduled`), `Read` keeps them out of the ledger, a per-destination
-   "takes the whole schedule" property (web results and Excel yes,
-   RegattaCentral no), the **Publish Schedule** button, the one-click
-   **Refresh published schedule** after a schedule change, and the results
-   page's scheduled
-   races and "N of M official". Independent of capture, so it can come early.
+2. **The whole day's schedule (built 2026-11-29).** Web results list every
+   scheduled race (`status: scheduled`), `Read` keeps them out of the ledger,
+   a per-destination "takes the whole schedule" property (web results and
+   Excel yes, RegattaCentral no), the **Publish Schedule** button, the
+   one-click **Refresh Published Schedule** after a schedule change, and the
+   results page's scheduled races and "N of M races official". Independent of
+   capture, so it came early.
 3. **Capture.** The reader and schedule model: progression, athletes, the
    row-1 parts and the `EXH` status; `ContentHash`; the RD's import summary.
 4. **Publish.** `PublishableRace` and web results fields, `Revision`

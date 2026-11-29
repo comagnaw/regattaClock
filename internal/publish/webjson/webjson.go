@@ -94,12 +94,14 @@ type race struct {
 	ApprovedAt    *time.Time `json:"approvedAt,omitempty"`
 	// Status (optional) is StatusScheduled for a race listed before it has
 	// results; a published race leaves it out.
-	Status      string          `json:"status,omitempty"`
-	Progression string          `json:"progression,omitempty"` // optional: the advancement rule
-	Note        string          `json:"note,omitempty"`        // optional: a remark about the whole race
-	Cancelled   *cancellation   `json:"cancelled,omitempty"`   // optional
-	Revision    string          `json:"revision"`
-	PublishedAt time.Time       `json:"publishedAt"`
+	Status      string        `json:"status,omitempty"`
+	Progression string        `json:"progression,omitempty"` // optional: the advancement rule
+	Note        string        `json:"note,omitempty"`        // optional: a remark about the whole race
+	Cancelled   *cancellation `json:"cancelled,omitempty"`   // optional
+	// Revision and PublishedAt are set on every published race; a scheduled
+	// race has neither.
+	Revision    string          `json:"revision,omitempty"`
+	PublishedAt time.Time       `json:"publishedAt,omitzero"`
 	Lanes       map[string]lane `json:"lanes"`
 	Results     []result        `json:"results"`
 }
@@ -170,8 +172,10 @@ func isoDate(regattaDate string) string {
 	return strings.TrimSpace(regattaDate)
 }
 
-// Write renders the published races - those in ledger - to path, in place
-// (filesystem.SaveBytesFileInPlace) so the file keeps its identity: a
+// Write renders every race to path: the published ones (in ledger) with their
+// results, and every other race that has entries as scheduled, so the file
+// reads like the Heat Sheet with results filling in race by race. It writes in
+// place (filesystem.SaveBytesFileInPlace) so the file keeps its identity: a
 // Drive-synced file keeps its Drive ID, which the results page caches on.
 func Write(path string, meta publish.Meta, races []publish.PublishableRace, ledger publish.Ledger) error {
 	out := file{
@@ -188,12 +192,18 @@ func Write(path string, meta publish.Meta, races []publish.PublishableRace, ledg
 	for _, pr := range races {
 		entry, ok := ledger[pr.RaceNumber]
 		if !ok {
+			if len(pr.Lanes) > 0 {
+				out.Races = append(out.Races, toScheduled(pr))
+			}
 			continue
 		}
 		out.Races = append(out.Races, toRace(pr, entry))
 		if entry.PublishedAt.After(out.PublishedAt) {
 			out.PublishedAt = entry.PublishedAt
 		}
+	}
+	if out.PublishedAt.IsZero() {
+		out.PublishedAt = meta.WrittenAt.UTC() // only the schedule so far
 	}
 	sort.Slice(out.Races, func(i, j int) bool { return out.Races[i].RaceNumber < out.Races[j].RaceNumber })
 
@@ -208,6 +218,25 @@ func Write(path string, meta publish.Meta, races []publish.PublishableRace, ledg
 		return err
 	}
 	return nil
+}
+
+// toScheduled is a race listed before it has results: its lanes and entries,
+// marked StatusScheduled, with no results, revision or publishedAt.
+func toScheduled(pr publish.PublishableRace) race {
+	r := race{
+		RaceNumber:    pr.RaceNumber,
+		Title:         pr.Title,
+		ScheduledTime: pr.ScheduledTime,
+		BoatClass:     pr.BoatClass,
+		FlightInfo:    pr.FlightInfo,
+		Status:        StatusScheduled,
+		Lanes:         make(map[string]lane, len(pr.Lanes)),
+		Results:       []result{},
+	}
+	for n, e := range pr.Lanes {
+		r.Lanes[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo, Status: string(e.Status)}
+	}
+	return r
 }
 
 func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
