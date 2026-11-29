@@ -400,10 +400,10 @@ func (r *Regatta) publishRace(n int) {
 		}
 	}
 	if len(missing) > 0 {
-		r.ensureResultsDirs(missing, nil, func() { r.publishTargets(n) })
+		r.ensureResultsDirs(missing, nil, func() { r.publishTargets(n, false) })
 		return
 	}
-	r.publishTargets(n)
+	r.publishTargets(n, false)
 }
 
 // publishTarget is one destination a publish writes, resolved on the UI
@@ -416,12 +416,17 @@ type publishTarget struct {
 // publishTargets snapshots the schedule and approved results on the UI
 // goroutine and writes each ready destination off it, independently: a
 // locked workbook does not stop the web results going out. Every Publish
-// button is disabled while one is in flight.
-func (r *Regatta) publishTargets(n int) {
+// button is disabled while one is in flight. scheduleOnly is Publish
+// Schedule: n is 0 (no race's results are added) and only the destinations
+// that list every scheduled race are written.
+func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 	if r.publishing || r.schedule == nil {
 		return
 	}
 	kinds := r.enabledKinds()
+	if scheduleOnly {
+		kinds = r.scheduleKinds()
+	}
 	labelled := len(kinds) > 1
 	var targets []publishTarget
 	var problems []string
@@ -442,10 +447,11 @@ func (r *Regatta) publishTargets(n int) {
 		return
 	}
 
+	now := time.Now()
 	meta := r.publishMeta()
+	meta.WrittenAt = now
 	skeleton := publish.ScheduleView(r.schedule)
 	approved := publish.BuildView(r.schedule, r.finishLog)
-	now := time.Now()
 
 	r.setPublishing(true)
 	r.publishes.Go(func() {
@@ -455,6 +461,7 @@ func (r *Regatta) publishTargets(n int) {
 			ledgers[i], errs[i] = publishResults(t.kind.New(), t.path, n, meta, skeleton, approved, now)
 		}
 		fyne.Do(func() {
+			scheduleWritten := false
 			for i, t := range targets {
 				if errs[i] != nil {
 					applog.Error("results publish failed", "component", "publish", "race", n, "kind", t.kind.ID, "path", t.path, "error", errs[i])
@@ -465,8 +472,15 @@ func (r *Regatta) publishTargets(n int) {
 					problems = append(problems, msg)
 					continue
 				}
-				applog.Info("results published", "component", "publish", "race", n, "kind", t.kind.ID, "path", t.path)
+				applog.Info("results published", "component", "publish", "race", n, "schedule", scheduleOnly, "kind", t.kind.ID, "path", t.path)
 				r.setLedger(t.kind.ID, ledgers[i])
+				scheduleWritten = scheduleWritten || t.kind.TakesSchedule
+			}
+			// Any publish rewrites every scheduled race, so a successful one
+			// also answers a pending schedule refresh.
+			if scheduleWritten && len(problems) == 0 {
+				r.scheduleRefreshPending = false
+				r.refreshScheduleRefreshBanner()
 			}
 			r.setPublishing(false)
 			if len(problems) > 0 {
@@ -559,6 +573,7 @@ func (r *Regatta) showPublishError(msg string) {
 func (r *Regatta) setPublishing(on bool) {
 	r.publishing = on
 	r.refreshAllRows()
+	r.refreshPublishScheduleButton()
 }
 
 // publishState is what a publisher's row button shows for one race.

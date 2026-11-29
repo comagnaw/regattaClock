@@ -53,6 +53,10 @@ var ErrOtherRegatta = errors.New("results file belongs to a different regatta")
 // can refuse to merge into another regatta's file.
 type Meta struct {
 	Name, Date, RegattaKey string
+	// WrittenAt is when this publish happens. A destination that lists
+	// scheduled races uses it as the file's time while no race has results
+	// yet (Publish Schedule before the first race).
+	WrittenAt time.Time
 }
 
 // LedgerEntry records one published race: the Revision the public copy was

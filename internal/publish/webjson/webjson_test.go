@@ -40,8 +40,11 @@ func fixtureRaces() []publish.PublishableRace {
 				{Place: "DQ", Lane: "", School: "Woodstock"},
 			},
 		},
-		// Scheduled but not published: must not appear in the file.
+		// Scheduled but not published: listed with its entries, marked
+		// scheduled, with no results.
 		{RaceNumber: 2, Title: "Race 2 - W-2x", Lanes: map[int]store.ScheduleEntry{3: {SchoolName: "Lucy"}}},
+		// No entries at all (an unused template row): not listed.
+		{RaceNumber: 3, Title: "Race 3 - M-8+"},
 	}
 }
 
@@ -71,8 +74,12 @@ func TestWrite_Format(t *testing.T) {
 	if !got.PublishedAt.Equal(publishedAt) {
 		t.Errorf("publishedAt = %v, want %v", got.PublishedAt, publishedAt)
 	}
-	if len(got.Races) != 1 {
-		t.Fatalf("races = %d, want only the published race", len(got.Races))
+	if len(got.Races) != 2 {
+		t.Fatalf("races = %d, want the published race and the scheduled one", len(got.Races))
+	}
+	if s := got.Races[1]; s.RaceNumber != 2 || s.Status != StatusScheduled || s.Revision != "" ||
+		!s.PublishedAt.IsZero() || len(s.Results) != 0 || s.Lanes["3"].School != "Lucy" {
+		t.Errorf("race 2 = %+v, want it listed as scheduled with its entry", s)
 	}
 	r := got.Races[0]
 	if r.Title != "Race 1 - M-1x - Heat 1" || r.WinningTime != "06:00.0" || r.Revision != "abc123" ||

@@ -175,6 +175,7 @@ func (r *Regatta) setPublishSettings(kinds []string, dirs map[string]string) boo
 	r.refreshAllRows()
 	r.loadPublishedLedgers()
 	r.refreshPublishSummary()
+	r.refreshPublishScheduleButton()
 	return true
 }
 

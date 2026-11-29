@@ -351,17 +351,21 @@ const (
 	// Results publishing - the Primary Finish Timer's per-race Publish button
 	// and its results folder (internal/regatta publish_results.go,
 	// results-publisher.md).
-	PublishButtonText         = "Publish"
-	PublishedButtonText       = "Published"
-	RepublishButtonText       = "Re-publish"
-	ChooseFolderButtonText    = "Choose Folder"
-	LaterButtonText           = "Later"
-	PublishFailedTitle        = "Results not published"
-	PublishLockedFormat       = "%s could not be written - it may be open in another program (close it and try again), or the folder may be read-only."
-	PublishForeignFormat      = "%s already exists and was not written by %s, so it was left untouched. Move or rename it, or choose a different results folder."
-	PublishDestinationFormat  = "Publishing to %s is not available yet."
-	PublishArchiveFormat      = "%s is a past-results archive file, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
-	PublishOtherRegattaFormat = "%s belongs to a different regatta, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
+	PublishButtonText = "Publish"
+	// Publish Schedule and its refresh (publish_schedule.go).
+	PublishScheduleButtonText          = "Publish Schedule"
+	RefreshPublishedScheduleButtonText = "Refresh Published Schedule"
+	PublishedScheduleChangedBanner     = "The schedule has changed since it was published. Refresh the published schedule so the results show the current entries."
+	PublishedButtonText                = "Published"
+	RepublishButtonText                = "Re-publish"
+	ChooseFolderButtonText             = "Choose Folder"
+	LaterButtonText                    = "Later"
+	PublishFailedTitle                 = "Results not published"
+	PublishLockedFormat                = "%s could not be written - it may be open in another program (close it and try again), or the folder may be read-only."
+	PublishForeignFormat               = "%s already exists and was not written by %s, so it was left untouched. Move or rename it, or choose a different results folder."
+	PublishDestinationFormat           = "Publishing to %s is not available yet."
+	PublishArchiveFormat               = "%s is a past-results archive file, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
+	PublishOtherRegattaFormat          = "%s belongs to a different regatta, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
 
 	// Results destination kinds (internal/publish/destinations,
 	// publish-destinations.md) and the per-destination folder prompts.
