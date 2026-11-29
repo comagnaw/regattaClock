@@ -1,9 +1,13 @@
 package publish
 
 import (
+	"fmt"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/comagnaw/regattaClock/internal/filesystem"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 )
 
@@ -282,5 +286,63 @@ func TestRevision_ChangesOnSplitEdit(t *testing.T) {
 
 	if base.Revision == after.Revision {
 		t.Error("Revision did not change after a split edit")
+	}
+}
+
+// oldRevision is Revision as it was before the progression, note and lane
+// extras were published: a race without any of them must keep this value, so
+// an upgrade does not ask to republish every race.
+func oldRevision(pr PublishableRace) string {
+	rows := append([]Row(nil), pr.Rows...)
+	sort.Slice(rows, func(i, j int) bool { return laneSortKey(rows[i].Lane) < laneSortKey(rows[j].Lane) })
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\x00%s\x1d", pr.Title, pr.WinningTime)
+	for _, row := range rows {
+		fmt.Fprintf(&b, "%s\x1e%s\x1e%s\x1e%s\x1e%s\x1d", row.Place, row.Lane, row.School, row.Split, row.Time)
+	}
+	return filesystem.HashBytes([]byte(b.String()))[:16]
+}
+
+func TestRevision_ExtrasOnlyWhenPresent(t *testing.T) {
+	pr := PublishableRace{Title: "Race 1 - W-2x", WinningTime: "06:00.0",
+		Lanes: map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy"}},
+		Rows:  []Row{{Place: "1", Lane: "1", School: "Snoopy", Time: "06:00.0"}}}
+	if Revision(pr) != oldRevision(pr) {
+		t.Fatal("a race with no progression, note or lane extras changed revision")
+	}
+	seed := 4
+	for name, change := range map[string]func(*PublishableRace){
+		"progression": func(p *PublishableRace) { p.Progression = "2 to Advance" },
+		"note":        func(p *PublishableRace) { p.Note = "Restarted" },
+		"seed": func(p *PublishableRace) {
+			p.Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy", Seed: &seed}}
+		},
+		"exhibition": func(p *PublishableRace) {
+			p.Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy", Status: store.StatusExhibition}}
+		},
+		"athletes": func(p *PublishableRace) {
+			p.Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy", Athletes: "Brown"}}
+		},
+	} {
+		p := pr
+		change(&p)
+		if Revision(p) == Revision(pr) {
+			t.Errorf("Revision unchanged by %s", name)
+		}
+	}
+}
+
+func TestBuildView_CarriesProgressionAndNote(t *testing.T) {
+	sch := &store.Schedule{Name: "R", Date: "2026-05-01", Races: []store.ScheduleRace{{
+		RaceNumber: 1, BoatClass: "W-2x", Progression: "2 to Advance",
+		Lanes: map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy"}}}}}
+	fin := &store.FinishLog{Races: map[int]store.RaceResult{1: {RaceNumber: 1, Approved: true, Note: "Restarted",
+		Rows: []store.LapRow{{Lane: 1, Place: "1", Time: "06:00.0"}}}}}
+	got := BuildView(sch, fin)
+	if len(got) != 1 || got[0].Progression != "2 to Advance" || got[0].Note != "Restarted" {
+		t.Errorf("BuildView = %+v", got)
+	}
+	if sv := ScheduleView(sch); sv[0].Progression != "2 to Advance" {
+		t.Errorf("ScheduleView progression = %q", sv[0].Progression)
 	}
 }

@@ -36,10 +36,13 @@ type PublishableRace struct {
 	RaceNumber                           int
 	Title, RegattaKey, WinningTime       string
 	ScheduledTime, BoatClass, FlightInfo string
-	Lanes                                map[int]store.ScheduleEntry
-	Rows                                 []Row
-	ApprovedAt, SourceUpdatedAt          time.Time
-	LaneMapHash, Revision                string
+	// Progression is the Heat Sheet's advancement rule, as printed; Note is
+	// the PFT's remark about the race (finish.json).
+	Progression, Note           string
+	Lanes                       map[int]store.ScheduleEntry
+	Rows                        []Row
+	ApprovedAt, SourceUpdatedAt time.Time
+	LaneMapHash, Revision       string
 }
 
 // BuildView joins every approved race in fin against sch, in ascending race
@@ -77,6 +80,7 @@ func BuildView(sch *store.Schedule, fin *store.FinishLog) []PublishableRace {
 		pr.ApprovedAt = approvedAt
 		pr.SourceUpdatedAt = res.UpdatedAt
 		pr.LaneMapHash = res.LaneMapHash
+		pr.Note = res.Note
 		pr.Revision = Revision(pr)
 		out = append(out, pr)
 	}
@@ -112,6 +116,7 @@ func scheduledRace(sr store.ScheduleRace, regattaKey string) PublishableRace {
 		ScheduledTime: sr.ScheduledTime,
 		BoatClass:     sr.BoatClass,
 		FlightInfo:    sr.FlightInfo,
+		Progression:   sr.Progression,
 		Lanes:         sr.Lanes,
 	}
 }
@@ -146,8 +151,11 @@ func joinRows(rows []store.LapRow, lanes map[int]store.ScheduleEntry) []Row {
 
 // Revision hashes only the fields a reader would see - place/lane/school/
 // split/time per row (in stable lane order, so out-of-order input rows still hash
-// identically), plus winningTime and title. An incidental write that changes
-// nothing visible (e.g. UpdatedAt alone) must not move it.
+// identically), plus winningTime and title, and the race's progression and
+// note and each lane's status, seed and athletes. An incidental write that
+// changes nothing visible (e.g. UpdatedAt alone) must not move it. The later
+// fields are hashed only when a race has any, so a race without them keeps
+// the revision it had before they were published.
 func Revision(pr PublishableRace) string {
 	rows := append([]Row(nil), pr.Rows...)
 	sort.Slice(rows, func(i, j int) bool { return laneSortKey(rows[i].Lane) < laneSortKey(rows[j].Lane) })
@@ -157,7 +165,36 @@ func Revision(pr PublishableRace) string {
 	for _, row := range rows {
 		fmt.Fprintf(&b, "%s\x1e%s\x1e%s\x1e%s\x1e%s\x1d", row.Place, row.Lane, row.School, row.Split, row.Time)
 	}
+	if extra := revisionExtras(pr); extra != "" {
+		b.WriteString("\x1c" + extra)
+	}
 	return filesystem.HashBytes([]byte(b.String()))[:16]
+}
+
+// revisionExtras is the race's progression and note and each lane's status,
+// seed and athletes, in lane order - empty when the race has none of them.
+func revisionExtras(pr PublishableRace) string {
+	var b strings.Builder
+	lanes := make([]int, 0, len(pr.Lanes))
+	for lane, e := range pr.Lanes {
+		if e.Status != store.StatusOK || e.Seed != nil || e.Athletes != "" {
+			lanes = append(lanes, lane)
+		}
+	}
+	if pr.Progression == "" && pr.Note == "" && len(lanes) == 0 {
+		return ""
+	}
+	sort.Ints(lanes)
+	fmt.Fprintf(&b, "%s\x1e%s\x1d", pr.Progression, pr.Note)
+	for _, lane := range lanes {
+		e := pr.Lanes[lane]
+		seed := ""
+		if e.Seed != nil {
+			seed = strconv.Itoa(*e.Seed)
+		}
+		fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1d", lane, e.Status, seed, e.Athletes)
+	}
+	return b.String()
 }
 
 // laneSortKey parses a Row's display Lane back to its numeric sort order; a

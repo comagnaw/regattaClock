@@ -267,6 +267,28 @@
       .forEach(function (b) { list.appendChild(el("option", { value: b })); });
   }
 
+  // --- lane details ---------------------------------------------------------
+  function laneOf(race, ln) { return (race.lanes || {})[ln] || {}; }
+
+  // An exhibition boat (lane status EXH) races but takes no place.
+  function placeText(r, l) {
+    return r.place || (l.status === "EXH" ? "EXH" : "");
+  }
+
+  // The Info column: the entry's seed, its printed info (without the seed
+  // number the Heat Sheet printed there) and the rowers' names.
+  function infoText(info, l) {
+    var parts = [];
+    var rest = info || "";
+    if (l.seed !== undefined && l.seed !== null) {
+      parts.push("Seed " + l.seed);
+      rest = rest.replace(/^\s*\d+\b\s*/, "");
+    }
+    if (rest) { parts.push(rest); }
+    if (l.athletes) { parts.push(l.athletes); }
+    return parts.join(SEP);
+  }
+
   // "ACHS (formerly T.C. Williams)": an archive result keeps continuity with
   // the name the school rowed under at the time (formerName, optional).
   function schoolCell(r) {
@@ -360,10 +382,10 @@
         var body = el("tbody", {}, rows.map(function (x) {
           var cls = x.kind + (hit(x) ? " match" : "");
           return el("tr", { "class": cls.trim() }, [
-            el("td", {}, [el("span", { "class": "place", text: x.r.place })]),
+            el("td", {}, [el("span", { "class": "place", text: placeText(x.r, laneOf(race, x.r.lane)) })]),
             el("td", { "class": "num", text: x.r.lane }),
             schoolCell(x.r),
-            el("td", { "class": "info col-info", text: x.r.additionalInfo || "" }),
+            el("td", { "class": "info col-info", text: infoText(x.r.additionalInfo, laneOf(race, x.r.lane)) }),
             el("td", { "class": "num col-split", text: x.r.split }),
             el("td", { "class": "num", text: x.r.time })
           ]);

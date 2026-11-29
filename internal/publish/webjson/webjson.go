@@ -125,8 +125,15 @@ type result struct {
 	Time           string `json:"time"`
 }
 
+// resultOf writes a result row. An exhibition boat's place ("EXH" in
+// finish.json) is written empty: it raced, and keeps its time and split, but
+// takes no place (the lane carries status "EXH").
 func resultOf(row publish.Row) result {
-	return result{Place: row.Place, Lane: row.Lane, School: row.School,
+	place := row.Place
+	if place == string(store.StatusExhibition) {
+		place = ""
+	}
+	return result{Place: place, Lane: row.Lane, School: row.School,
 		AdditionalInfo: row.AdditionalInfo, Split: row.Split, Time: row.Time}
 }
 
@@ -230,13 +237,22 @@ func toScheduled(pr publish.PublishableRace) race {
 		BoatClass:     pr.BoatClass,
 		FlightInfo:    pr.FlightInfo,
 		Status:        StatusScheduled,
-		Lanes:         make(map[string]lane, len(pr.Lanes)),
+		Progression:   pr.Progression,
+		Lanes:         lanesOf(pr.Lanes),
 		Results:       []result{},
 	}
-	for n, e := range pr.Lanes {
-		r.Lanes[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo, Status: string(e.Status)}
-	}
 	return r
+}
+
+// lanesOf is the schedule's lane map as written: school, info and status as
+// printed, plus the seed and athletes the Heat Sheet gave.
+func lanesOf(entries map[int]store.ScheduleEntry) map[string]lane {
+	out := make(map[string]lane, len(entries))
+	for n, e := range entries {
+		out[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo,
+			Status: string(e.Status), Seed: e.Seed, Athletes: e.Athletes}
+	}
+	return out
 }
 
 func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
@@ -247,17 +263,16 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		BoatClass:     pr.BoatClass,
 		FlightInfo:    pr.FlightInfo,
 		WinningTime:   pr.WinningTime,
+		Progression:   pr.Progression,
+		Note:          pr.Note,
 		Revision:      entry.Revision,
 		PublishedAt:   entry.PublishedAt.UTC(),
-		Lanes:         make(map[string]lane, len(pr.Lanes)),
+		Lanes:         lanesOf(pr.Lanes),
 		Results:       make([]result, 0, len(pr.Rows)),
 	}
 	if !pr.ApprovedAt.IsZero() {
 		at := pr.ApprovedAt.UTC()
 		r.ApprovedAt = &at
-	}
-	for n, e := range pr.Lanes {
-		r.Lanes[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo, Status: string(e.Status)}
 	}
 	for _, row := range pr.Rows {
 		r.Results = append(r.Results, resultOf(row))

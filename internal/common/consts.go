@@ -89,6 +89,9 @@ const (
 	RaceDisqualification = "DQ"
 	RaceDidNotFinish     = "DNF"
 	RaceDidNotStart      = "DNS"
+	// RaceExhibition - the place of an exhibition boat: it races and keeps
+	// its time, but takes no place (heat-sheet-metadata.md).
+	RaceExhibition = "EXH"
 
 	RaceOrderOfFinish = "OOF"
 	RacePlace         = "Place"
@@ -355,6 +358,13 @@ const (
 	// and its results folder (internal/regatta publish_results.go,
 	// results-publisher.md).
 	PublishButtonText = "Publish"
+	// Race notes (race_note.go).
+	RaceNoteButtonText         = "Note"
+	RaceNoteSetButtonText      = "Note ✓"
+	RaceNoteTitleFormat        = "Race %d note"
+	RaceNoteLabel              = "Note"
+	RaceNotePlaceholder        = "Published with the race's results, e.g. Restarted after equipment failure in lane 3"
+	RaceNoteNotRecordedMessage = "The race note could not be recorded. Try again in a moment."
 	// Publish Schedule and its refresh (publish_schedule.go).
 	PublishScheduleButtonText          = "Publish Schedule"
 	RefreshPublishedScheduleButtonText = "Refresh Published Schedule"

@@ -198,6 +198,11 @@ type RaceResult struct {
 	Approved   bool
 	ApprovedAt *time.Time
 	UpdatedAt  time.Time
+
+	// Note is the primary finish timer's remark about the race, published
+	// with it ("Restarted after equipment failure in lane 3"). Empty when
+	// none (docs/features/heat-sheet-metadata.md).
+	Note string `json:",omitempty"`
 }
 
 // LapRow is one finish-order row. It is a one-to-one mirror of the in-memory

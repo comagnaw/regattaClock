@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/publish"
 )
 
@@ -171,4 +172,42 @@ func TestWrite_ScheduleOnly(t *testing.T) {
 		t.Errorf("Read() = %+v, %v; want an existing file with nothing published", pub, err)
 	}
 	checkContract(t, "schedule-only Write() output", data)
+}
+
+// What the Heat Sheet and the PFT add: progression and note on the race, seed,
+// athletes and the exhibition status on lanes; an exhibition boat's place
+// ("EXH" in finish.json) is written empty, with its time.
+func TestWrite_HeatSheetMetadata(t *testing.T) {
+	seed := 8
+	races := []publish.PublishableRace{{
+		RaceNumber: 1, Title: "Race 1 - W-2x - Heat 1", BoatClass: "W-2x", FlightInfo: "Heat 1",
+		Progression: "2 to Advance", Note: "Restarted", WinningTime: "06:00.0",
+		Lanes: map[int]store.ScheduleEntry{
+			1: {SchoolName: "Snoopy", AdditionalInfo: "8", Seed: &seed, Athletes: "Brown/Brown"},
+			2: {SchoolName: "Linus", AdditionalInfo: "Exhibition", Status: store.StatusExhibition},
+		},
+		Rows: []publish.Row{
+			{Place: "1", Lane: "1", School: "Snoopy", AdditionalInfo: "8", Time: "06:00.0"},
+			{Place: "EXH", Lane: "2", School: "Linus", AdditionalInfo: "Exhibition", Split: "00:02.0", Time: "06:02.0"},
+		},
+	}}
+	path := filepath.Join(t.TempDir(), "r.json")
+	if err := Write(path, meta, races, publish.Ledger{1: {Revision: "r1", PublishedAt: publishedAt}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	var f file
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	r := f.Races[0]
+	l1, l2 := r.Lanes["1"], r.Lanes["2"]
+	if r.Progression != "2 to Advance" || r.Note != "Restarted" || l1.Seed == nil || *l1.Seed != 8 ||
+		l1.Athletes != "Brown/Brown" || l2.Status != "EXH" {
+		t.Errorf("race = %+v", r)
+	}
+	if ex := r.Results[1]; ex.Place != "" || ex.Time != "06:02.0" {
+		t.Errorf("exhibition result = %+v, want no place and its time", ex)
+	}
+	checkContract(t, "Write() with Heat Sheet metadata", data)
 }

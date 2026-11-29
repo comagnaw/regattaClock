@@ -421,18 +421,42 @@ func (c *Clock) splitEntryOnChangedFunc(row int, timeAdjustment time.Duration) f
 }
 
 // adjustPlaceForNextPlace - iterate over laps and if lap has valid place, ensure each row's place is adjusted
-// to sequential order
+// to sequential order. An exhibition boat (schedule status EXH) takes no
+// place: its place reads EXH and the boats behind it close up.
 func (c *Clock) adjustPlaceForNextPlace() {
 	newPlace := 1
 	for _, lRow := range c.laps {
 		if laneNum := getGoodLaneNum(lRow.oofLaneNum.Text); laneNum != badLaneNum {
-			if c.results.isNextPlace(laneNum) || c.results.isPlace(laneNum) {
+			if c.isExhibition(laneNum) {
+				c.results.updatePlace(laneNum, common.RaceExhibition)
+				lRow.place.Text = common.RaceExhibition
+				continue
+			}
+			// A lane that was an exhibition boat's row before the order of
+			// finish changed is placed again.
+			if c.results.isNextPlace(laneNum) || c.results.isPlace(laneNum) || c.results.place(laneNum) == common.RaceExhibition {
 				c.results.updatePlace(laneNum, strconv.Itoa(newPlace))
 				lRow.place.Text = strconv.Itoa(newPlace)
 				newPlace++
 			}
 		}
 	}
+}
+
+// isExhibition reports whether the schedule marks lane as an exhibition boat.
+func (c *Clock) isExhibition(lane int) bool {
+	return c.raceData.Lanes[lane].Status == reader.StatusExhibition
+}
+
+// hasExhibition reports whether the race has an exhibition boat, so the
+// order of finish is re-placed as lanes are entered.
+func (c *Clock) hasExhibition() bool {
+	for _, e := range c.raceData.Lanes {
+		if e.Status == reader.StatusExhibition {
+			return true
+		}
+	}
+	return false
 }
 
 // adjustPlaceForDQ - using old place number from DQ'd lane, decrease the place for other non-DQ'd lanes
