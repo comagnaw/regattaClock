@@ -257,9 +257,9 @@ the first result:
   the file is rewritten. Every Publish rewrites it, and the one-click refresh
   above closes the gap when the schedule changes between races.
 - **Finals before their heats are done.** A final's lanes may still hold
-  placeholders (`1st`, `2nd`). They publish as printed until the RD fills the
-  draw. The results page should show them as "to be decided", not as schools
-  (see the open question on placeholders).
+  placeholders (`1st`, `2nd`). They publish and show exactly as printed
+  (decided 2026-11-29), until the RD fills the draw and the PFT refreshes the
+  published schedule.
 - **Telling scheduled from "no results recorded".** The archive has a few
   races that were raced but have no results (`entries only`). The explicit
   `scheduled` status keeps an upcoming race apart from those, and from a
@@ -358,10 +358,11 @@ Each phase is its own PR, in this order.
 6. **Cancel race.** Already a TODO; it adds `races[].cancelled`.
 7. **Later: normalization**, with the Heat Sheet Creator persona.
 
-## Open questions
+## Decided later
 
-- **Advancement placeholders:** how unfilled lanes in a final (`1st`, `2nd`
-  waiting for a heat's result) are shown.
 - **The archive tool's normalization code** (`canonEvent`, `progressionOf`,
-  the heat-sheet rules, `canonSchool`) lives on a local, unpushed branch. It
-  should be kept somewhere the Heat Sheet Creator work can reuse it.
+  the heat-sheet rules, `canonSchool`) lives on a local, unpushed branch.
+  Whether and how it is kept for reuse is decided when the Heat Sheet Creator
+  is designed (decided 2026-11-29).
+
+Every other question this design raised is answered in the sections above.
