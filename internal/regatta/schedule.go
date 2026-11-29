@@ -62,7 +62,11 @@ func diffSchedule(old, cur *reader.RegattaData) map[int]scheduleChange {
 		}
 		for lane := 1; lane <= 6; lane++ {
 			ob, nb := o.Lanes[lane], race.Lanes[lane]
-			if ob.SchoolName == nb.SchoolName && ob.AdditionalInfo == nb.AdditionalInfo && ob.Status == nb.Status {
+			// The status compared is the scratch only: an exhibition status is
+			// read from AdditionalInfo, already compared, so a schedule saved
+			// before it was read doesn't flag the lane as changed.
+			scratched := func(e reader.RaceEntry) bool { return e.Status == reader.StatusScratched }
+			if ob.SchoolName == nb.SchoolName && ob.AdditionalInfo == nb.AdditionalInfo && scratched(ob) == scratched(nb) {
 				continue
 			}
 			ch.lanes[lane] = true
@@ -119,12 +123,17 @@ func regattaDataFromSchedule(sch *store.Schedule) *reader.RegattaData {
 			FlightInfo:    race.FlightInfo,
 			BoatCount:     race.BoatCount,
 			Lanes:         make(map[int]reader.RaceEntry, len(race.Lanes)),
+			Progression:   race.Progression,
 		}
 		for lane, entry := range race.Lanes {
 			out.Lanes[lane] = reader.RaceEntry{
 				SchoolName:     entry.SchoolName,
 				AdditionalInfo: entry.AdditionalInfo,
 				Status:         reader.RaceEntryStatus(entry.Status),
+				Seed:           entry.Seed,
+				Athletes:       entry.Athletes,
+				SourceHeat:     entry.SourceHeat,
+				EntryEvent:     entry.EntryEvent,
 			}
 		}
 		rd.Races = append(rd.Races, out)
