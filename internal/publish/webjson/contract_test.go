@@ -1,0 +1,139 @@
+package webjson
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/comagnaw/regattaClock/internal/publish"
+)
+
+// The format contract: file is the one definition of the web results format,
+// for the app's own files and the imported past-results archive alike. Every
+// field a file carries must be one file knows, and must survive a decode and
+// re-encode unchanged - otherwise the archive and the app have drifted apart.
+
+// archiveShape is a made-up file in the archive's shape, carrying every
+// optional field the archive writes (the real archive is not in the repo).
+const archiveShape = "testdata/results-1999-archive-shape.json"
+
+// checkContract decodes data strictly and re-encodes it, failing on any field
+// file does not know and on any field the round trip changes or drops.
+func checkContract(t *testing.T, name string, data []byte) {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var f file
+	if err := dec.Decode(&f); err != nil {
+		t.Errorf("%s: not in the web results format: %v", name, err)
+		return
+	}
+	again, err := json.Marshal(f)
+	if err != nil {
+		t.Fatalf("%s: re-encode: %v", name, err)
+	}
+	var want, got any
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(again, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(want, got) {
+		t.Errorf("%s: a decode and re-encode changes the file:\n want %s\n  got %s", name, data, again)
+	}
+}
+
+func TestFormat_ArchiveShape(t *testing.T) {
+	data, err := os.ReadFile(archiveShape)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkContract(t, archiveShape, data)
+}
+
+// TestFormat_Archive checks every file of a results archive when
+// RESULTS_ARCHIVE_DIR names its folder (sample-source/converted locally); the
+// archive is not in the repo, so it is skipped otherwise.
+func TestFormat_Archive(t *testing.T) {
+	dir := os.Getenv("RESULTS_ARCHIVE_DIR")
+	if dir == "" {
+		t.Skip("set RESULTS_ARCHIVE_DIR to check a results archive")
+	}
+	paths, err := filepath.Glob(filepath.Join(dir, "results-*.json"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no results-*.json in %s (%v)", dir, err)
+	}
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkContract(t, filepath.Base(path), data)
+	}
+	t.Logf("%d archive files in the web results format", len(paths))
+}
+
+func TestFormat_SampleData(t *testing.T) {
+	paths, _ := filepath.Glob(filepath.Join(sampleData, "results-*.json"))
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkContract(t, filepath.Base(path), data)
+	}
+}
+
+func TestRead_ArchiveFileRefused(t *testing.T) {
+	_, err := Read(archiveShape)
+	if !errors.Is(err, publish.ErrArchive) {
+		t.Fatalf("Read(archive file) error = %v, want ErrArchive", err)
+	}
+	if errors.Is(err, publish.ErrForeign) {
+		t.Error("an archive file is refused as archive, not as foreign")
+	}
+}
+
+func TestRead_ScheduledRaceIsNotPublished(t *testing.T) {
+	body := `{"schemaVersion":1,"generator":"regattaClock","regatta":{"regattaKey":"k"},"races":[
+	  {"raceNumber":1,"revision":"r1","results":[{"place":"1","lane":"2","school":"Linus"}]},
+	  {"raceNumber":2,"status":"scheduled","revision":"","results":[],"lanes":{"1":{"school":"Lucy","additionalInfo":"","status":""}}}]}`
+	path := filepath.Join(t.TempDir(), "r.json")
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pub, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := pub.Ledger[1]; !ok {
+		t.Error("published race 1 missing from the ledger")
+	}
+	if _, ok := pub.Ledger[2]; ok {
+		t.Error("scheduled race 2 is in the ledger; it would show as Published before it is raced")
+	}
+	if _, ok := pub.Rows[2]; ok {
+		t.Error("scheduled race 2 has carried-forward rows")
+	}
+}
+
+// The app writes none of the optional fields yet: its own files must read
+// exactly as before.
+func TestWrite_LeavesOptionalFieldsOut(t *testing.T) {
+	data, err := os.ReadFile(writeFixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"source", "sourceFile", "cancelled", "status\": \"scheduled", "progression", "note", "seed", "athletes", "formerName"} {
+		if strings.Contains(string(data), `"`+field+`"`) {
+			t.Errorf("Write() wrote optional field %q:\n%s", field, data)
+		}
+	}
+	checkContract(t, "Write() output", data)
+}

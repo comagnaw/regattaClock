@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "generator": "regattaClock",
+  "source": "import:xlsx",
+  "sourceFile": "1999 Results/Charlie Brown Classic.xlsx",
+  "regatta": {
+    "name": "Charlie Brown Classic",
+    "date": "1999-05-01",
+    "season": "1999",
+    "regattaKey": "0a1b2c3d4e5f"
+  },
+  "publishedAt": "1999-05-01T22:00:00Z",
+  "races": [
+    {
+      "raceNumber": 1,
+      "title": "Race 1 - W-1-4+ - Heat 1",
+      "scheduledTime": "09:00 AM",
+      "boatClass": "W-1-4+",
+      "flightInfo": "Heat 1",
+      "winningTime": "06:16.3",
+      "progression": "Top 3 to Semi Final",
+      "revision": "1111111111111111",
+      "publishedAt": "1999-05-01T22:00:00Z",
+      "lanes": {
+        "1": { "school": "Peppermint Patty Prep", "additionalInfo": "", "status": "SCR" },
+        "2": { "school": "Snoopy High", "additionalInfo": "A C. Brown", "status": "", "seed": 8, "formerName": "Beagle High" },
+        "3": { "school": "Linus Academy", "additionalInfo": "Exhibition", "status": "EXH", "seed": 1, "athletes": "Van Pelt/Van Pelt" }
+      },
+      "results": [
+        { "place": "1", "lane": "2", "school": "Snoopy High", "formerName": "Beagle High", "additionalInfo": "A C. Brown", "split": "", "time": "06:16.3" },
+        { "place": "", "lane": "3", "school": "Linus Academy", "additionalInfo": "Exhibition", "split": "00:05.5", "time": "06:21.8" }
+      ]
+    },
+    {
+      "raceNumber": 2,
+      "title": "Race 2 - M-1x",
+      "scheduledTime": "09:08 AM",
+      "boatClass": "M-1x",
+      "flightInfo": "",
+      "winningTime": "",
+      "note": "Not rowed: the course was closed.",
+      "cancelled": { "reason": "water", "note": "" },
+      "revision": "2222222222222222",
+      "publishedAt": "1999-05-01T22:00:00Z",
+      "lanes": {
+        "1": { "school": "Woodstock School", "additionalInfo": "", "status": "" }
+      },
+      "results": []
+    }
+  ]
+}

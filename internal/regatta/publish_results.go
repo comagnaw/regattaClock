@@ -543,6 +543,8 @@ func publishErrorMessage(path string, err error) string {
 		return fmt.Sprintf(common.PublishLockedFormat, path)
 	case errors.Is(err, publish.ErrForeign):
 		return fmt.Sprintf(common.PublishForeignFormat, path, common.AppTitle)
+	case errors.Is(err, publish.ErrArchive):
+		return fmt.Sprintf(common.PublishArchiveFormat, path)
 	case errors.Is(err, publish.ErrOtherRegatta):
 		return fmt.Sprintf(common.PublishOtherRegattaFormat, path)
 	default:

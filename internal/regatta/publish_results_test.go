@@ -2,6 +2,7 @@ package regatta
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -198,6 +199,9 @@ func TestPublishResults_ForeignWorkbookUntouched(t *testing.T) {
 func TestPublishErrorMessage(t *testing.T) {
 	if got := publishErrorMessage("r.xlsx", spreadsheet.ErrLocked); got == spreadsheet.ErrLocked.Error() {
 		t.Errorf("locked message = %q, want the close-and-retry copy", got)
+	}
+	if got := publishErrorMessage("r.json", fmt.Errorf("r.json: %w", publish.ErrArchive)); got != fmt.Sprintf(common.PublishArchiveFormat, "r.json") {
+		t.Errorf("archive message = %q, want the past-results archive copy", got)
 	}
 	if got := publishErrorMessage("r.xlsx", errors.New("boom")); got != "boom" {
 		t.Errorf("default message = %q", got)

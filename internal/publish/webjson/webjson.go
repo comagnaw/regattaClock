@@ -32,6 +32,16 @@ const SchemaVersion = 1
 // without it as foreign and never overwrites it.
 const Generator = "regattaClock"
 
+// ImportSourcePrefix starts the source of a file converted from past results
+// ("import:xlsx", "import:pdf-grid"). Such a file is part of the results
+// archive: Read refuses it so a publish never overwrites it.
+const ImportSourcePrefix = "import:"
+
+// StatusScheduled marks a race listed with its entries before it has results
+// (races[].status). Such a race is not published: Read keeps it out of the
+// ledger.
+const StatusScheduled = "scheduled"
+
 // Destination is the web-results JSON file as a publish.Destination.
 type Destination struct{}
 
@@ -43,48 +53,84 @@ func (Destination) Write(path string, meta publish.Meta, races []publish.Publish
 	return Write(path, meta, races, ledger)
 }
 
+// file is the web results format, schemaVersion 1: the one definition for
+// the app's own files and the imported past-results archive. Fields marked
+// optional are left out when empty; readers ignore fields they don't know.
+// See examples/web-results/README.md and docs/features/heat-sheet-metadata.md.
 type file struct {
-	SchemaVersion int       `json:"schemaVersion"`
-	Generator     string    `json:"generator"`
-	Regatta       regatta   `json:"regatta"`
-	PublishedAt   time.Time `json:"publishedAt"`
-	Races         []race    `json:"races"`
+	SchemaVersion int    `json:"schemaVersion"`
+	Generator     string `json:"generator"`
+	// Source and SourceFile (optional) name where an imported file came from;
+	// the app's own files have neither.
+	Source      string    `json:"source,omitempty"`
+	SourceFile  string    `json:"sourceFile,omitempty"`
+	Regatta     regatta   `json:"regatta"`
+	PublishedAt time.Time `json:"publishedAt"`
+	Races       []race    `json:"races"`
 }
 
 type regatta struct {
-	Name       string `json:"name"`
-	Date       string `json:"date"`
-	Season     string `json:"season"`
-	RegattaKey string `json:"regattaKey"`
+	Name       string        `json:"name"`
+	Date       string        `json:"date"`
+	Season     string        `json:"season"`
+	RegattaKey string        `json:"regattaKey"`
+	Cancelled  *cancellation `json:"cancelled,omitempty"` // optional: the whole regatta
+}
+
+// cancellation says why a race or regatta did not happen: Reason is
+// "weather", "water" (course conditions) or "other", with Note saying why.
+type cancellation struct {
+	Reason string `json:"reason"`
+	Note   string `json:"note"`
 }
 
 type race struct {
-	RaceNumber    int             `json:"raceNumber"`
-	Title         string          `json:"title"`
-	ScheduledTime string          `json:"scheduledTime"`
-	BoatClass     string          `json:"boatClass"`
-	FlightInfo    string          `json:"flightInfo"`
-	WinningTime   string          `json:"winningTime"`
-	ApprovedAt    *time.Time      `json:"approvedAt,omitempty"`
-	Revision      string          `json:"revision"`
-	PublishedAt   time.Time       `json:"publishedAt"`
-	Lanes         map[string]lane `json:"lanes"`
-	Results       []result        `json:"results"`
+	RaceNumber    int        `json:"raceNumber"`
+	Title         string     `json:"title"`
+	ScheduledTime string     `json:"scheduledTime"`
+	BoatClass     string     `json:"boatClass"`
+	FlightInfo    string     `json:"flightInfo"`
+	WinningTime   string     `json:"winningTime"`
+	ApprovedAt    *time.Time `json:"approvedAt,omitempty"`
+	// Status (optional) is StatusScheduled for a race listed before it has
+	// results; a published race leaves it out.
+	Status      string          `json:"status,omitempty"`
+	Progression string          `json:"progression,omitempty"` // optional: the advancement rule
+	Note        string          `json:"note,omitempty"`        // optional: a remark about the whole race
+	Cancelled   *cancellation   `json:"cancelled,omitempty"`   // optional
+	Revision    string          `json:"revision"`
+	PublishedAt time.Time       `json:"publishedAt"`
+	Lanes       map[string]lane `json:"lanes"`
+	Results     []result        `json:"results"`
 }
 
 type lane struct {
 	School         string `json:"school"`
 	AdditionalInfo string `json:"additionalInfo"`
-	Status         string `json:"status"`
+	Status         string `json:"status"`               // "SCR", "EXH" or empty
+	Seed           *int   `json:"seed,omitempty"`       // optional: the Heat Sheet's seed
+	Athletes       string `json:"athletes,omitempty"`   // optional: rowers' names as printed
+	FormerName     string `json:"formerName,omitempty"` // optional: the school's name at the time
 }
 
 type result struct {
 	Place          string `json:"place"`
 	Lane           string `json:"lane"`
 	School         string `json:"school"`
+	FormerName     string `json:"formerName,omitempty"` // optional
 	AdditionalInfo string `json:"additionalInfo"`
 	Split          string `json:"split"`
 	Time           string `json:"time"`
+}
+
+func resultOf(row publish.Row) result {
+	return result{Place: row.Place, Lane: row.Lane, School: row.School,
+		AdditionalInfo: row.AdditionalInfo, Split: row.Split, Time: row.Time}
+}
+
+func rowOf(res result) publish.Row {
+	return publish.Row{Place: res.Place, Lane: res.Lane, School: res.School,
+		AdditionalInfo: res.AdditionalInfo, Split: res.Split, Time: res.Time}
 }
 
 var (
@@ -185,7 +231,7 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		r.Lanes[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo, Status: string(e.Status)}
 	}
 	for _, row := range pr.Rows {
-		r.Results = append(r.Results, result(row))
+		r.Results = append(r.Results, resultOf(row))
 		// A race carried forward after an un-approve has its published rows
 		// but no current winning time; the first-place row still has it.
 		if r.WinningTime == "" && row.Place == "1" {
@@ -197,7 +243,9 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 
 // Read loads path's ledger and published rows. A missing file is not an
 // error and returns an empty Published; a file that is not a RegattaClock
-// web-results file is publish.ErrForeign.
+// web-results file is publish.ErrForeign, and an imported past-results file
+// is publish.ErrArchive. A race listed as scheduled has no results yet, so it
+// is not part of the ledger.
 func Read(path string) (publish.Published, error) {
 	out := publish.Published{Ledger: publish.Ledger{}, Rows: map[int][]publish.Row{}}
 
@@ -219,14 +267,20 @@ func Read(path string) (publish.Published, error) {
 	if in.SchemaVersion > SchemaVersion {
 		return out, fmt.Errorf("web results %s is schema version %d, newer than this app's %d", path, in.SchemaVersion, SchemaVersion)
 	}
+	if strings.HasPrefix(in.Source, ImportSourcePrefix) {
+		return out, fmt.Errorf("%s: %w", path, publish.ErrArchive)
+	}
 
 	out.Exists = true
 	out.RegattaKey = in.Regatta.RegattaKey
 	for _, r := range in.Races {
+		if r.Status == StatusScheduled {
+			continue
+		}
 		out.Ledger[r.RaceNumber] = publish.LedgerEntry{Revision: r.Revision, PublishedAt: r.PublishedAt}
 		rows := make([]publish.Row, 0, len(r.Results))
 		for _, res := range r.Results {
-			rows = append(rows, publish.Row(res))
+			rows = append(rows, rowOf(res))
 		}
 		out.Rows[r.RaceNumber] = rows
 	}
