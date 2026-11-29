@@ -77,13 +77,10 @@ only as bare numbers in `additionalInfo`.
     `W-2x` race);
   - a scratch keeps today's exact-match rule (`detectStatus`).
 - **No rewording.** The event, flight and school text are stored as printed.
-- **A layout variant (fixed in phase 3):** some 2025 Heat Sheets put a race's
-  number and time on their own row, so the event, schools and info sit one row
-  lower in the 3-row block and the first row is empty in columns C–I. The
-  reader read those races with no event and no boats (2025 Darrell Winslow:
-  21 of 37 races). It now moves such a block up a row. The singles on those
-  sheets print the rower's name in parentheses on the info row (`(Slaats)`),
-  which is read as the athletes.
+- **One layout:** the reader reads the standard Heat Sheet layout, the one in
+  [`examples/`](../../examples/) (`Heat Sheet Input Examples.xlsx`,
+  `Example Heat Sheets and Results With Macros.xlsm`). Other layouts, such as
+  older sheets laid out differently, are not supported.
 
 ## Schedule model (`regattaSchedule.json`, written by the RD)
 

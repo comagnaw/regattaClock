@@ -180,9 +180,6 @@ func (e excel) loadLanes(raceNum, startRow, endRow int) RaceData {
 		}
 	}
 
-	if raceData.RawData.shiftedUp() {
-		raceData.RawData.shiftUp()
-	}
 	raceData.BoatClass = raceData.RawData.getBoatClass()
 	raceData.FlightInfo = raceData.RawData.getFlightInfo()
 	raceData.Progression = raceData.RawData.getProgression()

@@ -24,7 +24,7 @@ func raw(rows ...[]string) RawData {
 func TestParseInfo(t *testing.T) {
 	r := raw(
 		[]string{"W-2x", "Snoopy", "Linus", "Lucy", "Schroeder", "Pig Pen", "Woodstock"},
-		[]string{"Heat 1", "17", "8 Exhibition", "Heat 2", "W-Jr-2x", "scratched", "(Brown)"},
+		[]string{"Heat 1", "17", "8 Exhibition", "Heat 2", "W-Jr-2x", "scratched", "A"},
 		[]string{"3 to Final", "Van Pelt/Van Pelt", "", "", "", "Exhibition", ""},
 	)
 	seed := func(e RaceEntry) string {
@@ -45,8 +45,8 @@ func TestParseInfo(t *testing.T) {
 		{4, "-", StatusOK, "", "", "W-Jr-2x"},
 		// A scratch wins over an exhibition note in the third row.
 		{5, "-", StatusScratched, "", "", ""},
-		// A single's rower printed in parentheses on the info row (2025).
-		{6, "-", StatusOK, "Brown", "", ""},
+		// A boat letter alone is none of these.
+		{6, "-", StatusOK, "", "", ""},
 	} {
 		e := r.getRaceEntryByLane(c.lane)
 		if seed(e) != c.seed || e.Status != c.status || e.Athletes != c.athletes || e.SourceHeat != c.sourceHeat || e.EntryEvent != c.event {
@@ -67,9 +67,9 @@ func TestParseInfo(t *testing.T) {
 	}
 }
 
-// The 2025 Heat Sheets put a race's number and time on their own row, one
-// above the event and schools; the reader moves the block up a row.
-func TestReadExcelFile_ShiftedBlockAndProgression(t *testing.T) {
+// A workbook in the standard layout: the advancement rule, a seed, an
+// exhibition boat and rowers' names are read as printed.
+func TestReadExcelFile_CapturedFields(t *testing.T) {
 	f := excelize.NewFile()
 	defer f.Close()
 	sheet := "Heat Sheet"
@@ -98,15 +98,16 @@ func TestReadExcelFile_ShiftedBlockAndProgression(t *testing.T) {
 	set("C6", "Heat 1")
 	set("D6", "17")
 	set("C7", "3 to Semi Finals")
-	// Race 2: shifted - the first row holds only the number and time.
+	// Race 2: a double with an exhibition boat and rowers' names.
 	merge(8)
 	set("A8", 2)
 	set("B8", "09:07")
-	set("C9", "W-N-4+")
-	set("D9", "Linus")
-	set("E9", "Lucy")
-	set("C10", "Flight 1")
-	set("E10", "Exhibition")
+	set("C8", "W-2x")
+	set("D8", "Linus")
+	set("E8", "Lucy")
+	set("C9", "Flight 1")
+	set("E9", "Exhibition")
+	set("D10", "Van Pelt/Van Pelt")
 
 	path := filepath.Join(t.TempDir(), "capture.xlsx")
 	must(f.SaveAs(path))
@@ -117,12 +118,12 @@ func TestReadExcelFile_ShiftedBlockAndProgression(t *testing.T) {
 		t.Errorf("race 1 = progression %q seed %v; want the rule and seed 17", one.Progression, one.Lanes[1].Seed)
 	}
 	two, _ := raceByNumber(data.Races, 2)
-	if two.BoatClass != "W-N-4+" || two.FlightInfo != "Flight 1" || two.BoatCount != 2 ||
-		two.Lanes[1].SchoolName != "Linus" || two.Lanes[2].Status != StatusExhibition {
-		t.Errorf("shifted race 2 = %q %q boats %d lanes %+v; want W-N-4+ Flight 1, Linus and Lucy (exhibition)",
+	if two.BoatClass != "W-2x" || two.FlightInfo != "Flight 1" || two.BoatCount != 2 ||
+		two.Lanes[1].Athletes != "Van Pelt/Van Pelt" || two.Lanes[2].Status != StatusExhibition {
+		t.Errorf("race 2 = %q %q boats %d lanes %+v; want W-2x Flight 1, Linus's rowers, Lucy as exhibition",
 			two.BoatClass, two.FlightInfo, two.BoatCount, two.Lanes)
 	}
-	if c := data.Captured(); c != (Captured{Progressions: 1, Seeds: 1, Exhibitions: 1}) {
+	if c := data.Captured(); c != (Captured{Progressions: 1, Seeds: 1, Exhibitions: 1, Athletes: 1}) {
 		t.Errorf("Captured() = %+v", c)
 	}
 }

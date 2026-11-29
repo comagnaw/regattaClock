@@ -141,29 +141,6 @@ func (r RawData) getProgression() string {
 	return r[2][0]
 }
 
-// shiftedUp reports a block whose first row is empty in columns C-I while
-// the next row holds the race: the 2025 Heat Sheets put the number and time
-// on their own row, one above the event and schools. The rows are moved up
-// one so they read like any other block (the third row's content - an
-// advancement rule - is then not part of the 3-row merge and is empty).
-func (r RawData) shiftedUp() bool {
-	for _, v := range r[0] {
-		if v != common.EmptyString {
-			return false
-		}
-	}
-	for _, v := range r[1] {
-		if v != common.EmptyString {
-			return true
-		}
-	}
-	return false
-}
-
-func (r RawData) shiftUp() {
-	r[0], r[1], r[2] = r[1], r[2], make([]string, len(r[2]))
-}
-
 // getRaceEntryByLane - for given column (lane), pull raceEntry attributes
 // from the respective row. The Heat Sheet worksheet carries no result data -
 // RaceEntry has no field for it
@@ -292,7 +269,7 @@ type RaceEntry struct {
 	// The parts of the lane's info that are data, read without rewording
 	// (parseInfo); AdditionalInfo keeps the full printed text.
 	Seed       *int   // the entry's seed: a leading number in the info row
-	Athletes   string // rowers' names: the third row, or a parenthesised name in the info row
+	Athletes   string // rowers' names, from the third row
 	SourceHeat string // in a final, the heat the boat came from ("Heat 2")
 	EntryEvent string // a boat class different from the race's ("W-Jr-2x")
 }
@@ -313,14 +290,12 @@ var (
 	reExhibition = regexp.MustCompile(`(?i)\b(?:exhibition|exh|ex)\b`)
 	reSourceHeat = regexp.MustCompile(`(?i)\bheat\s*\d+\b`)
 	reEntryEvent = regexp.MustCompile(`(?i)\b[MW]-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*[x+]?`)
-	reAthletes   = regexp.MustCompile(`\(([^)]+)\)`)
 )
 
 // parseInfo reads the data out of the lane's info row (AdditionalInfo) and
 // third row, as printed: a leading seed number, "Exhibition" (status EXH
 // unless the lane is scratched), the source heat, another event than the
-// race's, and the rowers' names - the third row, or a name in parentheses on
-// the info row (the 2025 singles). Nothing is reworded.
+// race's, and the rowers' names from the third row. Nothing is reworded.
 func (e *RaceEntry) parseInfo(raceClass, third string) {
 	info := e.AdditionalInfo
 	if m := reSeed.FindStringSubmatch(info); m != nil {
@@ -334,11 +309,8 @@ func (e *RaceEntry) parseInfo(raceClass, third string) {
 	if m := reEntryEvent.FindString(info); m != "" && !sameClass(m, raceClass) {
 		e.EntryEvent = m
 	}
-	switch {
-	case third != common.EmptyString && !reExhibition.MatchString(third):
+	if third != common.EmptyString && !reExhibition.MatchString(third) {
 		e.Athletes = third
-	case reAthletes.MatchString(info):
-		e.Athletes = strings.TrimSpace(reAthletes.FindStringSubmatch(info)[1])
 	}
 	if e.Status == StatusOK && (reExhibition.MatchString(info) || reExhibition.MatchString(third)) {
 		e.Status = StatusExhibition
