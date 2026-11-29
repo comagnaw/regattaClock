@@ -3,6 +3,7 @@ package regatta
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
@@ -80,11 +81,22 @@ func (r *Regatta) callback(fromStartup bool) func(fyne.URIReadCloser, error) {
 // selection, so a wrong workbook never lands. onConfirm is what a Yes runs:
 // markExcelStepDone from the setup view (advance the stepper, no write yet), or
 // applyImportedRegatta from a Reload Schedule (write straight through).
+// importConfirmationText is the import confirmation: the regatta, its race
+// count and, when the Heat Sheet carried them, how many advancement rules,
+// seeds, exhibition boats and rowers' names were read.
+func importConfirmationText(rd *reader.RegattaData) string {
+	msg := fmt.Sprintf(common.ConfirmImportedRegattaMessage, rd.Name, rd.Date, rd.ScheduledRaces())
+	if c := rd.Captured(); c.Any() {
+		head, tail, _ := strings.Cut(msg, "\n\n")
+		msg = head + fmt.Sprintf(common.ConfirmImportedCapturedFormat, c.Progressions, c.Seeds, c.Exhibitions, c.Athletes) + "\n\n" + tail
+	}
+	return msg
+}
+
 func (r *Regatta) confirmImportedRegatta(fromStartup bool, onConfirm func()) {
 	dialog.ShowConfirm(
 		common.ConfirmRegattaTitle,
-		fmt.Sprintf(common.ConfirmImportedRegattaMessage,
-			r.RegattaData.Name, r.RegattaData.Date, r.RegattaData.ScheduledRaces()),
+		importConfirmationText(r.RegattaData),
 		func(yes bool) {
 			if !yes {
 				r.loader(fromStartup)

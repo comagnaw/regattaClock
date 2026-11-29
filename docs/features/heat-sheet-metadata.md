@@ -77,10 +77,10 @@ only as bare numbers in `additionalInfo`.
     `W-2x` race);
   - a scratch keeps today's exact-match rule (`detectStatus`).
 - **No rewording.** The event, flight and school text are stored as printed.
-- **A layout variant to detect:** the 2025 Heat Sheets put a single's event in
-  row 1 and its flight in row 2. The archive tool already handles this
-  (`tools/archive-import/heatsheets.go`, `readHeatSheet`); the app reader would
-  read the flight as the event.
+- **One layout:** the reader reads the standard Heat Sheet layout, the one in
+  [`examples/`](../../examples/) (`Heat Sheet Input Examples.xlsx`,
+  `Example Heat Sheets and Results With Macros.xlsm`). Other layouts, such as
+  older sheets laid out differently, are not supported.
 
 ## Schedule model (`regattaSchedule.json`, written by the RD)
 
@@ -348,8 +348,13 @@ Each phase is its own PR, in this order.
    one-click **Refresh Published Schedule** after a schedule change, and the
    results page's scheduled races and "N of M races official". Independent of
    capture, so it came early.
-3. **Capture.** The reader and schedule model: progression, athletes, the
-   row-1 parts and the `EXH` status; `ContentHash`; the RD's import summary.
+3. **Capture (built 2026-11-29).** The reader and schedule model:
+   progression, athletes, the row-1 parts and the `EXH` status;
+   `ContentHash`; the RD's import summary. `LaneMapHash` and the PFT's
+   schedule-change check ignore the `EXH` status (it is read from info they
+   already compare), so an upgrade mid-regatta flags nothing. After upgrading,
+   the RD's next Heat Sheet check offers the new fields once as a schedule
+   change.
 4. **Publish.** `PublishableRace` and web results fields, `Revision`
    coverage, the PFT's exhibition placing, the PFT's race note
    (`RaceResult.Note` and its editor), and the results-page additions

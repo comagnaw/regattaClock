@@ -144,6 +144,9 @@ const (
 	// Excel import, before the schedule is written. Deny returns to file
 	// selection. Args: name, date, scheduled race count.
 	ConfirmImportedRegattaMessage = "%s\n%s\nScheduled races: %d\n\nUse this as the regatta schedule?"
+	// ConfirmImportedCapturedFormat - added to the confirmation when the Heat
+	// Sheet carried advancement rules, seeds, exhibition boats or rowers' names.
+	ConfirmImportedCapturedFormat = "\nAlso read from the Heat Sheet: %d advancement rules, %d seeds, %d exhibition boats, %d lanes with rowers' names."
 	// ResumeDirectorFormat - picker shortcut label; arg is the regatta name.
 	ResumeDirectorFormat = "Resume as Regatta Director — %s"
 
