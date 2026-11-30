@@ -3,7 +3,9 @@ package reader
 import (
 	"fmt"
 	"iter"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -109,16 +111,19 @@ type RaceData struct {
 
 	// FlightInfo - what heat is this race in, if any.
 	FlightInfo string
+
+	// Progression - the race's advancement rule as the Heat Sheet prints it
+	// in the race column's third row ("3 to Semi Finals"), empty when none.
+	// Not reworded (docs/features/heat-sheet-metadata.md).
+	Progression string
 }
 
 // RawData - 3 row x 7 column table which represents sourceData for a race,
 // read from the Heat Sheet worksheet's 3-row block: row 0 is boat class
-// (col 0) and per-lane school name; row 1 is flight/heat info for a team
-// boat (col 0) or a per-lane note - A/B flight, an alternate class,
-// "SCRATCHED" - otherwise; row 2 is a per-lane rower's last name (1x/2x
-// boats only) or an advancement note for a team boat (col 0). Row 2 is
-// captured here but not mapped into RaceEntry - no field for it exists
-// today.
+// (col 0) and per-lane school name; row 1 is flight/heat info (col 0) and a
+// per-lane note - seed, Exhibition, source heat, another event, SCRATCHED;
+// row 2 is the race's advancement rule (col 0, RaceData.Progression) and the
+// per-lane rowers' names (RaceEntry.Athletes).
 type RawData [][]string
 
 // getBoatClass - position 0x0 of table holds BoatClass value
@@ -129,6 +134,11 @@ func (r RawData) getBoatClass() string {
 // getFlightInfo - position 1x0 of table holds FlightInfo value
 func (r RawData) getFlightInfo() string {
 	return r[1][0]
+}
+
+// getProgression - position 2x0 holds the advancement rule, as printed.
+func (r RawData) getProgression() string {
+	return r[2][0]
 }
 
 // getRaceEntryByLane - for given column (lane), pull raceEntry attributes
@@ -142,6 +152,7 @@ func (r RawData) getRaceEntryByLane(lane int) RaceEntry {
 	raceEntry.SchoolName = r[0][lane]
 	raceEntry.AdditionalInfo = r[1][lane]
 	raceEntry.Status = detectStatus(raceEntry.AdditionalInfo)
+	raceEntry.parseInfo(r[0][0], r[2][lane])
 	return raceEntry
 }
 
@@ -249,11 +260,18 @@ type RaceEntry struct {
 	// AdditionalInfo - this may represent rower name or A vs B boat for school with multiple boats in race
 	AdditionalInfo string
 
-	// Status - this lane's status at schedule time (e.g. scratched),
-	// detected from AdditionalInfo at import (detectStatus). Same-shaped
-	// but distinct type from store.ScheduleEntryStatus - reader must never
-	// import store (regattaData.go's own package doc).
+	// Status - this lane's status at schedule time (scratched, exhibition),
+	// detected from AdditionalInfo at import (detectStatus, parseInfo). Same-
+	// shaped but distinct type from store.ScheduleEntryStatus - reader must
+	// never import store (regattaData.go's own package doc).
 	Status RaceEntryStatus
+
+	// The parts of the lane's info that are data, read without rewording
+	// (parseInfo); AdditionalInfo keeps the full printed text.
+	Seed       *int   // the entry's seed: a leading number in the info row
+	Athletes   string // rowers' names, from the third row
+	SourceHeat string // in a final, the heat the boat came from ("Heat 2")
+	EntryEvent string // a boat class different from the race's ("W-Jr-2x")
 }
 
 // RaceEntryStatus mirrors store.ScheduleEntryStatus - see that type's doc
@@ -262,9 +280,50 @@ type RaceEntry struct {
 type RaceEntryStatus string
 
 const (
-	StatusOK        RaceEntryStatus = ""
-	StatusScratched RaceEntryStatus = "SCR"
+	StatusOK         RaceEntryStatus = ""
+	StatusScratched  RaceEntryStatus = "SCR"
+	StatusExhibition RaceEntryStatus = "EXH"
 )
+
+var (
+	reSeed       = regexp.MustCompile(`^\s*(\d{1,3})\b`)
+	reExhibition = regexp.MustCompile(`(?i)\b(?:exhibition|exh|ex)\b`)
+	reSourceHeat = regexp.MustCompile(`(?i)\bheat\s*\d+\b`)
+	reEntryEvent = regexp.MustCompile(`(?i)\b[MW]-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*[x+]?`)
+)
+
+// parseInfo reads the data out of the lane's info row (AdditionalInfo) and
+// third row, as printed: a leading seed number, "Exhibition" (status EXH
+// unless the lane is scratched), the source heat, another event than the
+// race's, and the rowers' names from the third row. Nothing is reworded.
+func (e *RaceEntry) parseInfo(raceClass, third string) {
+	info := e.AdditionalInfo
+	if m := reSeed.FindStringSubmatch(info); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			e.Seed = &n
+		}
+	}
+	if m := reSourceHeat.FindString(info); m != "" {
+		e.SourceHeat = m
+	}
+	if m := reEntryEvent.FindString(info); m != "" && !sameClass(m, raceClass) {
+		e.EntryEvent = m
+	}
+	if third != common.EmptyString && !reExhibition.MatchString(third) {
+		e.Athletes = third
+	}
+	if e.Status == StatusOK && (reExhibition.MatchString(info) || reExhibition.MatchString(third)) {
+		e.Status = StatusExhibition
+	}
+}
+
+// sameClass compares two boat classes ignoring case, spaces and a "+".
+func sameClass(a, b string) bool {
+	norm := func(s string) string {
+		return strings.ToLower(strings.NewReplacer(" ", "", "+", "").Replace(s))
+	}
+	return norm(a) == norm(b)
+}
 
 // detectStatus derives a RaceEntryStatus from a lane's raw AdditionalInfo
 // text - exact match only (not substring), against every spelling an RD is
@@ -283,4 +342,38 @@ func detectStatus(additionalInfo string) RaceEntryStatus {
 
 func (r RaceEntry) isEmptyEntry() bool {
 	return r.SchoolName == common.EmptyString
+}
+
+// Captured counts what an import read from the Heat Sheet beyond schools and
+// lanes, for the Regatta Director's import confirmation.
+type Captured struct {
+	Progressions, Seeds, Exhibitions, Athletes int
+}
+
+// Any reports whether anything was captured.
+func (c Captured) Any() bool {
+	return c.Progressions+c.Seeds+c.Exhibitions+c.Athletes > 0
+}
+
+// Captured counts the races with an advancement rule and the lanes with a
+// seed, an exhibition boat, or rowers' names.
+func (r *RegattaData) Captured() Captured {
+	var c Captured
+	for _, race := range r.Races {
+		if race.Progression != common.EmptyString {
+			c.Progressions++
+		}
+		for _, e := range race.Lanes {
+			if e.Seed != nil {
+				c.Seeds++
+			}
+			if e.Status == StatusExhibition {
+				c.Exhibitions++
+			}
+			if e.Athletes != common.EmptyString {
+				c.Athletes++
+			}
+		}
+	}
+	return c
 }

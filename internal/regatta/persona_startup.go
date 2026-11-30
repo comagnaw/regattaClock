@@ -743,14 +743,16 @@ func (r *Regatta) onScheduleChanged(sch *store.Schedule) {
 	r.RegattaData = regattaDataFromSchedule(sch)
 	r.schedule = sch
 	changed := diffSchedule(old, r.RegattaData)
+	setChanged := r.raceSetChanged()
 
-	if r.raceSetChanged() {
+	if setChanged {
 		r.showRaceTree()
 	} else {
 		r.refreshAllRows()
 	}
 	r.applyScheduleConflicts(changed)
 	r.pushScheduleToOpenClocks(changed)
+	r.noteScheduleChangeForPublish(len(changed) > 0 || setChanged)
 }
 
 func (r *Regatta) onPeerStartChanged(log *store.StartLog) {

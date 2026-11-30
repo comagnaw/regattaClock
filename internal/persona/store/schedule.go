@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
@@ -41,6 +42,9 @@ type ScheduleRace struct {
 	FlightInfo    string
 	BoatCount     int
 	Lanes         map[int]ScheduleEntry // lane number (1-6) -> entry
+	// Progression is the advancement rule as the Heat Sheet prints it ("3 to
+	// Semi Finals"); empty when none (docs/features/heat-sheet-metadata.md).
+	Progression string `json:",omitempty"`
 }
 
 // ScheduleEntry is one lane's schedule assignment.
@@ -48,6 +52,12 @@ type ScheduleEntry struct {
 	SchoolName     string
 	AdditionalInfo string
 	Status         ScheduleEntryStatus
+	// The data in the Heat Sheet's info and third rows, as printed
+	// (reader.RaceEntry.parseInfo); AdditionalInfo keeps the full info text.
+	Seed       *int   `json:",omitempty"`
+	Athletes   string `json:",omitempty"`
+	SourceHeat string `json:",omitempty"`
+	EntryEvent string `json:",omitempty"`
 }
 
 // ScheduleEntryStatus is a lane's status at schedule time - not a finish-time
@@ -55,13 +65,14 @@ type ScheduleEntry struct {
 // "one attribute, one writer" principle - schedule-data-model.md). A small,
 // store-owned vocabulary, not a reuse of internal/regattacentral.LaneStatus:
 // that enum models RegattaCentral's own post-race ResultStatusType and is a
-// separate concern to reconcile later. Room to grow (e.g. Exhibition)
-// without a redesign; only Scratched is wired up today.
+// separate concern to reconcile later. Scratched and Exhibition are wired
+// up; an exhibition boat races but takes no place.
 type ScheduleEntryStatus string
 
 const (
-	StatusOK        ScheduleEntryStatus = ""
-	StatusScratched ScheduleEntryStatus = "SCR"
+	StatusOK         ScheduleEntryStatus = ""
+	StatusScratched  ScheduleEntryStatus = "SCR"
+	StatusExhibition ScheduleEntryStatus = "EXH"
 )
 
 // ScheduleFromRegattaData projects a freshly imported RegattaData onto the slim
@@ -93,12 +104,17 @@ func ScheduleFromRegattaData(rd *reader.RegattaData) *Schedule {
 			FlightInfo:    race.FlightInfo,
 			BoatCount:     race.BoatCount,
 			Lanes:         make(map[int]ScheduleEntry, len(race.Lanes)),
+			Progression:   race.Progression,
 		}
 		for lane, entry := range race.Lanes {
 			out.Lanes[lane] = ScheduleEntry{
 				SchoolName:     entry.SchoolName,
 				AdditionalInfo: entry.AdditionalInfo,
 				Status:         ScheduleEntryStatus(entry.Status),
+				Seed:           entry.Seed,
+				Athletes:       entry.Athletes,
+				SourceHeat:     entry.SourceHeat,
+				EntryEvent:     entry.EntryEvent,
 			}
 		}
 		sch.Races = append(sch.Races, out)
@@ -111,7 +127,8 @@ func (s *Schedule) Key() string { return RegattaKey(s.Name, s.Date) }
 
 // ContentHash is a canonical fingerprint of the schedule's meaningful payload -
 // name, date, and every race's number, scheduled time, class, flight, boat
-// count and ordered lane assignments - excluding Origin metadata. Two schedules with the same
+// count, advancement rule, ordered lane assignments and each lane's seed,
+// athletes, source heat, entry event and status - excluding Origin metadata. Two schedules with the same
 // ContentHash describe the same regatta program regardless of which workbook
 // (or workbook save) produced them; the Regatta Director's origin-refresh
 // detector compares this, not the Excel file hash (persona-plan.md 3b).
@@ -122,8 +139,21 @@ func (s *Schedule) ContentHash() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\x00%s\x1d", s.Name, s.Date)
 	for _, r := range races {
-		fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1e%d\x1e%s\x1d",
-			r.RaceNumber, r.ScheduledTime, r.BoatClass, r.FlightInfo, r.BoatCount, r.LaneMapHash())
+		fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1e%d\x1e%s\x1e%s\x1d",
+			r.RaceNumber, r.ScheduledTime, r.BoatClass, r.FlightInfo, r.BoatCount, r.LaneMapHash(), r.Progression)
+		lanes := make([]int, 0, len(r.Lanes))
+		for lane := range r.Lanes {
+			lanes = append(lanes, lane)
+		}
+		sort.Ints(lanes)
+		for _, lane := range lanes {
+			e := r.Lanes[lane]
+			seed := ""
+			if e.Seed != nil {
+				seed = strconv.Itoa(*e.Seed)
+			}
+			fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1e%s\x1e%s\x1f", lane, seed, e.Athletes, e.SourceHeat, e.EntryEvent, e.Status)
+		}
 	}
 	return filesystem.HashBytes([]byte(b.String()))[:16]
 }
@@ -133,7 +163,11 @@ func (s *Schedule) ContentHash() string {
 // lane order - a scratch (Status: StatusScratched) is covered by this, same
 // as any other lane-content change. BoatClass and FlightInfo are deliberately
 // excluded - they change the race title, not which boat is in which lane, and
-// do not invalidate an approved order of finish.
+// do not invalidate an approved order of finish. So are an exhibition status
+// and the info row's parsed parts (seed, athletes, ...): they are read from
+// AdditionalInfo, which is already covered, and leaving them out means a
+// schedule saved before they were read hashes the same - an upgrade marks
+// no committed result stale.
 //
 // Stamped onto a RaceResult when it is written (RaceResult.LaneMapHash) so a
 // later schedule change to the lane map is detectable after the fact, including
@@ -150,7 +184,11 @@ func (r ScheduleRace) LaneMapHash() string {
 	sort.Ints(lanes)
 	for _, lane := range lanes {
 		e := r.Lanes[lane]
-		fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1f", lane, e.SchoolName, e.AdditionalInfo, e.Status)
+		status := e.Status
+		if status == StatusExhibition {
+			status = StatusOK
+		}
+		fmt.Fprintf(&b, "%d\x1e%s\x1e%s\x1e%s\x1f", lane, e.SchoolName, e.AdditionalInfo, status)
 	}
 	return filesystem.HashBytes([]byte(b.String()))[:12]
 }

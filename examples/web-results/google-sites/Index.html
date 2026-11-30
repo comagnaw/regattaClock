@@ -13,13 +13,15 @@
   :root {
     --bg: #f6f7f9; --card: #ffffff; --ink: #1b1f24; --muted: #5d6670;
     --line: #dde1e6; --accent: #0b5cad; --hi: #fff3bf; --scr: #8a929b;
-    --gold: #f2c94c; --silver: #c9ced6; --bronze: #d9a066;
+    --head: #f2c94c; --head-ink: #1b1f24; --cancel: #b3261e;
+    --bar: #eef1f5;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #111418; --card: #1a1f25; --ink: #e8ebef; --muted: #9aa3ad;
       --line: #2c333b; --accent: #6cb0ff; --hi: #4a4118; --scr: #6b737c;
-      --gold: #b8962e; --silver: #7d838c; --bronze: #9a6a3c;
+      --head: #c9a227; --head-ink: #111418; --cancel: #ff8a80;
+      --bar: #141920;
     }
   }
   * { box-sizing: border-box; }
@@ -29,11 +31,18 @@
   }
   header {
     position: sticky; top: 0; z-index: 1; background: var(--card);
-    border-bottom: 1px solid var(--line); padding: 12px 16px;
+    border-bottom: 3px solid var(--head); padding: 14px 16px 0; text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
   }
-  h1 { margin: 0 0 2px; font-size: 1.3rem; }
+  h1 { margin: 0 0 4px; font-size: clamp(1.4rem, 1rem + 2vw, 2rem); line-height: 1.2; }
   .meta { color: var(--muted); font-size: .85rem; }
-  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #filters-toggle { display: none; }
+  /* The filters sit in their own band, set off from the title above. */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin: 12px -16px 0; padding: 10px 16px; background: var(--bar);
+    border-top: 1px solid var(--line); text-align: left;
+  }
   .controls label { display: flex; flex-direction: column; font-size: .75rem; color: var(--muted); }
   select, input, button {
     font: inherit; color: var(--ink); background: var(--bg);
@@ -41,7 +50,6 @@
   }
   input[type=search] { min-width: 200px; }
   button { cursor: pointer; align-self: flex-end; }
-  a.full { align-self: flex-end; padding: 6px 2px; color: var(--accent); font-size: .85rem; }
   main { max-width: 900px; margin: 0 auto; padding: 12px 16px 40px; }
   .race {
     background: var(--card); border: 1px solid var(--line); border-radius: 8px;
@@ -51,37 +59,75 @@
     margin: 0; padding: 10px 12px; font-size: 1rem; display: flex;
     justify-content: space-between; gap: 8px; flex-wrap: wrap;
     border-bottom: 1px solid var(--line);
+    background: var(--head); color: var(--head-ink);
   }
-  .race h2 small { font-weight: normal; color: var(--muted); }
+  .race h2 small { font-weight: normal; color: var(--head-ink); opacity: .8; }
+  /* A race listed before it has results: its entries, under a quieter header. */
+  .race.scheduled h2 { background: var(--bar); color: var(--ink); }
+  .race.scheduled h2 small { color: var(--muted); opacity: 1; }
+  .prog {
+    display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 4px;
+    font-size: .75rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent);
+    background: var(--card);
+  }
   .note { padding: 6px 12px 0; color: var(--muted); font-size: .85rem; }
+  .cancel { padding: 8px 12px; color: var(--cancel); font-weight: 600; }
+  .status.cancel { padding: 24px; }
+  tr.entry td { color: var(--muted); }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--line); }
   th { font-size: .75rem; text-transform: uppercase; color: var(--muted); font-weight: 600; }
   tr:last-child td { border-bottom: 0; }
   td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .place { display: inline-block; min-width: 2.2em; text-align: center; border-radius: 4px; font-weight: 600; }
-  .p1 { background: var(--gold); } .p2 { background: var(--silver); } .p3 { background: var(--bronze); }
   tr.scr td { color: var(--scr); font-style: italic; }
   tr.match td { background: var(--hi); }
   .info { color: var(--muted); font-size: .85rem; }
+  .former { color: var(--muted); font-size: .85rem; }
   .status { padding: 24px; text-align: center; color: var(--muted); }
   .error { color: #c0392b; }
   @media (max-width: 560px) {
+    /* On a phone the header is one slim pinned bar - the regatta's name and a
+       Filters button showing what is filtered. The button opens the filters
+       below it: season, regatta and Reload; then School; then Event. */
+    header { padding: 8px 12px 0; }
+    .titlebar { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+    h1 {
+      flex: 1; min-width: 0; margin: 0; font-size: 1.1rem; text-align: left;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #filters-toggle {
+      display: block; flex: 0 1 auto; max-width: 55%; padding: 5px 10px; font-size: .85rem;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #filters-toggle.active { border-color: var(--accent); color: var(--accent); }
+    header:not(.open) .meta, header:not(.open) .controls { display: none; }
+    .meta { text-align: left; padding-bottom: 6px; }
+    .controls { margin: 0 -12px; padding: 10px 12px; }
+    .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; }
+    .controls label.grow { grid-column: 1 / -1; }
+    #reload { grid-column: 3; grid-row: 1; }
+    select, input[type=search] { min-width: 0; width: 100%; }
     .col-info, .col-split { display: none; }
+    .former { display: block; }
     th, td { padding: 6px 8px; }
   }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="title">Regatta Results</h1>
+<header id="header">
+  <div class="titlebar">
+    <h1 id="title">Regatta Results</h1>
+    <button type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
+  </div>
   <div class="meta" id="meta">Loading...</div>
-  <div class="controls">
+  <div class="controls" id="filters">
     <label>Season <select id="season"></select></label>
     <label>Regatta <select id="regatta"></select></label>
-    <label>School <input type="search" id="school" placeholder="Filter by school"></label>
+    <label class="grow">School <input type="search" id="school" placeholder="Filter by school"></label>
+    <label class="grow">Event <input type="search" id="event" placeholder="Filter by event, e.g. M-1-8" list="events"></label>
+    <datalist id="events"></datalist>
     <button type="button" id="reload" title="Fetch the latest published results">Reload</button>
-    <a class="full" id="full" href="#" target="_blank" rel="noopener">Open full page</a>
   </div>
 </header>
 <main id="races"><div class="status">Loading results...</div></main>
@@ -94,7 +140,8 @@
 (function () {
   "use strict";
 
-  // Query parameters + the web app's /exec URL, injected by doGet() in Code.gs.
+  // Injected by doGet() in Code.gs: the query parameters, plus the regatta list
+  // and the first regatta's results, so the first view needs no server calls.
   var INITIAL = <?!= initial ?>;
   // Middle dot as an escape, not a literal, so the source stays pure ASCII.
   var SEP = " \u00B7 ";
@@ -126,22 +173,20 @@
 
   function option(value, label) { return el("option", { value: value, text: label }); }
 
-  // --- URL state: ?season=2026&regatta=<regattaKey>&school=<text> ----------
+  // --- URL state: ?season=2026&regatta=<regattaKey>&school=<text>&event=<text>
   function readQuery() {
-    return { season: INITIAL.season, regatta: INITIAL.regatta, school: INITIAL.school || "" };
+    return { season: INITIAL.season, regatta: INITIAL.regatta, school: INITIAL.school || "",
+             event: INITIAL.event || "" };
   }
-  // Keeps the "Open full page" link - and, when opened directly at /exec, the
-  // address bar - pointing at the current selection. Inside a Google Sites
-  // embed the outer page URL never changes (see README).
+  // Keeps the address bar pointing at the current selection when the page is
+  // opened directly at /exec. Inside a Google Sites embed the outer page URL
+  // never changes (see README).
   function writeQuery() {
     var params = {};
     if ($("season").value) { params.season = $("season").value; }
     if ($("regatta").value) { params.regatta = $("regatta").value; }
     if ($("school").value) { params.school = $("school").value; }
-    var q = Object.keys(params).map(function (k) {
-      return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
-    }).join("&");
-    $("full").href = INITIAL.appUrl + (q ? "?" + q : "");
+    if ($("event").value) { params.event = $("event").value; }
     try { google.script.history.replace(null, params); } catch (e) { /* not fatal */ }
   }
 
@@ -164,7 +209,9 @@
     state.index.regattas
       .filter(function (g) { return g.season === $("season").value; })
       .sort(function (a, b) { return b.date.localeCompare(a.date); })
-      .forEach(function (g) { r.appendChild(option(g.regattaKey, g.date + " - " + g.name)); });
+      .forEach(function (g) {
+        r.appendChild(option(g.regattaKey, g.date + " - " + g.name + (g.cancelled ? " (cancelled)" : "")));
+      });
     if (want) { r.value = want; }
     if (!r.value && r.options.length) { r.selectedIndex = 0; }
   }
@@ -175,61 +222,189 @@
   }
 
   // --- rendering ----------------------------------------------------------
-  function placeClass(p) { return /^[123]$/.test(p) ? "place p" + p : "place"; }
+  // "Cancelled · Weather"; "other" shows its note.
+  var REASONS = { weather: "Weather", water: "Water / course conditions" };
+  function cancelText(c) {
+    var why = c.reason === "other" ? (c.note || "Other")
+      : (REASONS[c.reason] || c.reason) + (c.note ? " (" + c.note + ")" : "");
+    return "Cancelled" + SEP + why;
+  }
+
+  // --- event filter ---------------------------------------------------------
+  // A coach follows one event through the day: "M-1-8" shows its heats,
+  // semi-finals and finals. A combined race matches through any of its parts:
+  // "W-1x & M-1x" is found by "M-1x", and "M-2/Jr-4+" by "M-Jr-4" (one gender
+  // and one boat, classes joined with "/").
+  function eventKey(s) { return s.toLowerCase().replace(/\s+/g, "").replace(/\+/g, ""); }
+  function eventNames(boatClass) {
+    var names = [boatClass];
+    boatClass.split(" & ").forEach(function (part) {
+      names.push(part);
+      var m = /^([MW])-(.+)-([^-]+)$/.exec(part.trim());
+      if (m && m[2].indexOf("/") >= 0) {
+        m[2].split("/").forEach(function (c) { names.push(m[1] + "-" + c + "-" + m[3]); });
+      }
+    });
+    return names.map(eventKey);
+  }
+  // A typed size is the coxed boat: "M-1-4" finds the fours, not the quads
+  // ("M-1-4x"); "M-1" still finds every M-1 event.
+  function eventMatches(race, needle) {
+    var sized = /\d$/.test(needle);
+    return eventNames(race.boatClass || "").some(function (n) {
+      for (var i = n.indexOf(needle); i >= 0; i = n.indexOf(needle, i + 1)) {
+        if (!sized || n.charAt(i + needle.length) !== "x") { return true; }
+      }
+      return false;
+    });
+  }
+  // The regatta's events, offered as the Event box is typed in.
+  function fillEvents(data) {
+    var list = $("events"), seen = {};
+    list.innerHTML = "";
+    data.races.map(function (r) { return r.boatClass || ""; })
+      .filter(function (b) { return b && !seen[b] && (seen[b] = true); })
+      .sort()
+      .forEach(function (b) { list.appendChild(el("option", { value: b })); });
+  }
+
+  // --- lane details ---------------------------------------------------------
+  function laneOf(race, ln) { return (race.lanes || {})[ln] || {}; }
+
+  // An exhibition boat (lane status EXH) races but takes no place.
+  function placeText(r, l) {
+    return r.place || (l.status === "EXH" ? "EXH" : "");
+  }
+
+  // The Info column: the entry's seed, its printed info (without the seed
+  // number the Heat Sheet printed there) and the rowers' names.
+  function infoText(info, l) {
+    var parts = [];
+    var rest = info || "";
+    if (l.seed !== undefined && l.seed !== null) {
+      parts.push("Seed " + l.seed);
+      rest = rest.replace(/^\s*\d+\b\s*/, "");
+    }
+    if (rest) { parts.push(rest); }
+    if (l.athletes) { parts.push(l.athletes); }
+    return parts.join(SEP);
+  }
+
+  // "ACHS (formerly T.C. Williams)": an archive result keeps continuity with
+  // the name the school rowed under at the time (formerName, optional).
+  function schoolCell(r) {
+    return el("td", {}, [
+      document.createTextNode(r.school),
+      r.formerName ? el("span", { "class": "former", text: " (formerly " + r.formerName + ")" }) : null
+    ]);
+  }
 
   function rowsFor(race) {
-    // Finish order first, then any scheduled lane with no result (a scratch).
-    var rows = race.results.map(function (x) { return { r: x, scr: false }; });
+    // Finish order first, then every entered lane without a result: a scratch,
+    // or a boat in a race that was cancelled or has no results yet.
+    var rows = race.results.map(function (x) { return { r: x, kind: "" }; });
+    var placed = {};
+    race.results.forEach(function (x) { placed[x.lane] = true; });
     Object.keys(race.lanes || {}).sort(function (a, b) { return a - b; }).forEach(function (ln) {
       var e = race.lanes[ln];
-      if (e.status === "SCR") {
-        rows.push({ scr: true, r: { place: "SCR", lane: ln, school: e.school,
-                                    additionalInfo: e.additionalInfo, split: "", time: "" } });
-      }
+      if (placed[ln]) { return; }
+      var scr = e.status === "SCR";
+      rows.push({ kind: scr ? "scr" : "entry", r: { place: scr ? "SCR" : "", lane: ln, school: e.school,
+                                                     formerName: e.formerName, additionalInfo: e.additionalInfo,
+                                                     split: "", time: "" } });
     });
     return rows;
   }
 
+  // The phone's Filters button names what is filtered: "Filters: W-1-4 · Robinson".
+  function updateFiltersToggle() {
+    var on = [$("event").value.trim(), $("school").value.trim()].filter(Boolean);
+    var b = $("filters-toggle");
+    b.textContent = on.length ? "Filters: " + on.join(SEP) : "Filters";
+    b.classList.toggle("active", on.length > 0);
+  }
+
   function render() {
+    updateFiltersToggle();
     var main = $("races"), data = state.results;
     main.innerHTML = "";
-    if (!data) { return; }
+    if (!data) {
+      if (state.index && !state.index.regattas.length) {
+        $("meta").textContent = "";
+        main.appendChild(el("div", { "class": "status", text: "No regatta results have been published yet." }));
+      }
+      return;
+    }
 
     $("title").textContent = data.regatta.name + " Results";
-    $("meta").textContent = data.regatta.date + SEP + data.races.length +
-      " race" + (data.races.length === 1 ? "" : "s") + " published" + SEP + "updated " +
+    // A race listed before it has results is "scheduled"; the count says how
+    // many of the day's races are official once the schedule is published.
+    var official = data.races.filter(function (r) { return r.status !== "scheduled"; }).length;
+    var count = official === data.races.length
+      ? official + " race" + (official === 1 ? "" : "s") + " published"
+      : official + " of " + data.races.length + " races official";
+    $("meta").textContent = data.regatta.date + SEP + count + SEP + "updated " +
       new Date(data.publishedAt).toLocaleString();
     document.title = data.regatta.name + " Results";
 
+    if (data.regatta.cancelled) {
+      $("meta").textContent = data.regatta.date + SEP + cancelText(data.regatta.cancelled);
+      main.appendChild(el("div", { "class": "status cancel", text: "This regatta was " +
+        cancelText(data.regatta.cancelled).replace("Cancelled", "cancelled") + "." }));
+      return;
+    }
+
+    fillEvents(data);
     var needle = $("school").value.trim().toLowerCase();
+    var eventNeedle = eventKey($("event").value.trim());
     var shown = 0;
+    // Archive races can share a number ("Race 27A" and "Race 27B" are both 27);
+    // the sort keeps file order for ties and each section gets its own anchor.
+    var anchors = {};
+    var anchorFor = function (n) {
+      anchors[n] = (anchors[n] || 0) + 1;
+      return "race-" + n + (anchors[n] > 1 ? "-" + anchors[n] : "");
+    };
 
     data.races.slice().sort(function (a, b) { return a.raceNumber - b.raceNumber; })
       .forEach(function (race) {
+        if (eventNeedle && !eventMatches(race, eventNeedle)) { return; }
         var rows = rowsFor(race);
-        var hit = function (x) { return needle && x.r.school.toLowerCase().indexOf(needle) >= 0; };
+        // A renamed school also matches its name at the time ("Williams" finds
+        // ACHS rows from before the rename).
+        var hit = function (x) {
+          return needle && [x.r.school, x.r.formerName || ""].some(function (n) {
+            return n.toLowerCase().indexOf(needle) >= 0;
+          });
+        };
         if (needle && !rows.some(hit)) { return; }
         shown++;
 
         var body = el("tbody", {}, rows.map(function (x) {
-          var cls = (x.scr ? "scr " : "") + (hit(x) ? "match" : "");
+          var cls = x.kind + (hit(x) ? " match" : "");
           return el("tr", { "class": cls.trim() }, [
-            el("td", {}, [el("span", { "class": x.scr ? "place" : placeClass(x.r.place), text: x.r.place })]),
+            el("td", {}, [el("span", { "class": "place", text: placeText(x.r, laneOf(race, x.r.lane)) })]),
             el("td", { "class": "num", text: x.r.lane }),
-            el("td", { text: x.r.school }),
-            el("td", { "class": "info col-info", text: x.r.additionalInfo || "" }),
+            schoolCell(x.r),
+            el("td", { "class": "info col-info", text: infoText(x.r.additionalInfo, laneOf(race, x.r.lane)) }),
             el("td", { "class": "num col-split", text: x.r.split }),
             el("td", { "class": "num", text: x.r.time })
           ]);
         }));
 
-        main.appendChild(el("section", { "class": "race", id: "race-" + race.raceNumber }, [
+        var scheduled = race.status === "scheduled";
+        main.appendChild(el("section", { "class": scheduled ? "race scheduled" : "race", id: anchorFor(race.raceNumber) }, [
           el("h2", {}, [
-            el("span", { text: race.title }),
-            el("small", { text: race.scheduledTime + (race.winningTime ? SEP + "winner " + race.winningTime : "") })
+            el("span", {}, [
+              el("span", { text: race.title }),
+              race.progression ? el("span", { "class": "prog", text: race.progression }) : null
+            ]),
+            el("small", { text: race.scheduledTime + (scheduled ? SEP + "Scheduled"
+              : race.winningTime ? SEP + "winner " + race.winningTime : "") })
           ]),
+          race.cancelled ? el("div", { "class": "cancel", text: cancelText(race.cancelled) }) : null,
           race.note ? el("div", { "class": "note", text: race.note }) : null,
-          el("table", {}, [
+          rows.length === 0 ? null : el("table", {}, [
             el("thead", {}, [el("tr", {}, ["Place", "Lane", "School", "Info", "Split", "Time"].map(function (h) {
               var c = h === "Info" ? "col-info" : h === "Split" ? "col-split" : "";
               return el("th", c ? { "class": c, text: h } : { text: h });
@@ -240,8 +415,11 @@
       });
 
     if (!shown) {
+      var ev = $("event").value.trim(), sc = $("school").value.trim();
       main.appendChild(el("div", { "class": "status",
-        text: needle ? "No results for \"" + $("school").value + "\"." : "No races published yet." }));
+        text: ev && sc ? "No races for \"" + ev + "\" with \"" + sc + "\"."
+          : ev ? "No races for \"" + ev + "\"."
+          : sc ? "No results for \"" + sc + "\"." : "No races published yet." }));
     }
   }
 
@@ -252,11 +430,19 @@
   }
 
   // --- loading ------------------------------------------------------------
+  // Data that came with the page, each used once (Reload always asks again).
+  function prefetched(key, file) {
+    var v = INITIAL[key];
+    if (!v || (file !== undefined && v.file !== file)) { return null; }
+    INITIAL[key] = null;
+    return Promise.resolve(file !== undefined ? v.data : v);
+  }
+
   function loadRegatta() {
     var entry = selectedEntry();
     if (!entry) { state.results = null; render(); return Promise.resolve(); }
     $("meta").textContent = "Loading " + entry.name + "...";
-    return server("getResults", entry.file).then(function (data) {
+    return (prefetched("results", entry.file) || server("getResults", entry.file)).then(function (data) {
       if (data.schemaVersion !== 1) { throw new Error("unsupported schemaVersion " + data.schemaVersion); }
       if (data.regatta.regattaKey !== entry.regattaKey) {
         throw new Error(entry.name + " file belongs to a different regatta (" + data.regatta.name + ")");
@@ -269,7 +455,7 @@
   function loadAll() {
     var q = readQuery();
     var keep = { season: $("season").value || q.season, regatta: $("regatta").value || q.regatta };
-    return server("getIndex").then(function (idx) {
+    return (prefetched("index") || server("getIndex")).then(function (idx) {
       if (idx.schemaVersion !== 1) { throw new Error("unsupported index schemaVersion " + idx.schemaVersion); }
       state.index = idx;
       fillSeasons(keep.season);
@@ -282,9 +468,19 @@
   $("season").addEventListener("change", function () { fillRegattas(); writeQuery(); loadRegatta().catch(showError); });
   $("regatta").addEventListener("change", function () { writeQuery(); loadRegatta().catch(showError); });
   $("school").addEventListener("input", function () { writeQuery(); render(); });
-  $("reload").addEventListener("click", loadAll);
+  $("event").addEventListener("input", function () { writeQuery(); render(); });
+  // Phone: the Filters button opens and closes the filter panel.
+  $("filters-toggle").addEventListener("click", function () {
+    var open = $("header").classList.toggle("open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  $("reload").addEventListener("click", function () {
+    INITIAL.index = INITIAL.results = null; // Reload always asks the server
+    loadAll();
+  });
 
   $("school").value = readQuery().school;
+  $("event").value = readQuery().event;
   loadAll();
 })();
 </script>

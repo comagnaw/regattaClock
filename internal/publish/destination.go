@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 )
 
 // Destination renders the publish view into one external form - the results
@@ -36,6 +38,12 @@ var ErrLocked = errors.New("results file is open in another program")
 // discard someone else's work.
 var ErrForeign = errors.New("not a RegattaClock results file")
 
+// ErrArchive is returned by Read for a file converted from past results (the
+// results archive: its source starts with "import:"). It looks like one of the
+// app's own files, but a publish must never overwrite it: regenerating would
+// drop the archive's races and fields the app doesn't write.
+var ErrArchive = errors.New("results file is part of the past-results archive")
+
 // ErrOtherRegatta is returned when an existing results file belongs to a
 // different regatta than the one being published - e.g. last year's regatta
 // of the same name, in a folder carried over from it. Merging into it would
@@ -47,6 +55,10 @@ var ErrOtherRegatta = errors.New("results file belongs to a different regatta")
 // can refuse to merge into another regatta's file.
 type Meta struct {
 	Name, Date, RegattaKey string
+	// WrittenAt is when this publish happens. A destination that lists
+	// scheduled races uses it as the file's time while no race has results
+	// yet (Publish Schedule before the first race).
+	WrittenAt time.Time
 }
 
 // LedgerEntry records one published race: the Revision the public copy was
@@ -60,7 +72,7 @@ type LedgerEntry struct {
 type Ledger map[int]LedgerEntry
 
 // Published is what an existing output says has been published: its ledger,
-// plus each ledger race's lane rows as published. Rows lets a republish carry
+// plus each ledger race's lane rows (or cancellation) as published. Rows lets a republish carry
 // forward a race that is in the ledger but no longer approved, instead of
 // blanking a result the public has already seen. Exists is false (and
 // everything else empty) when there was no file.
@@ -69,6 +81,9 @@ type Published struct {
 	RegattaKey string
 	Ledger     Ledger
 	Rows       map[int][]Row
+	// Cancelled is each ledger race published as cancelled, so a republish
+	// carries the cancellation forward like Rows. At is not recorded.
+	Cancelled map[int]store.Cancellation
 }
 
 // CheckRegatta returns ErrOtherRegatta when an existing output is not

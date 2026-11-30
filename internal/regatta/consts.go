@@ -79,6 +79,12 @@ const (
 	// publishColWidth - the primary finish timer's Publish button beside Time
 	// Race (fits "Re-publish").
 	publishColWidth = float32(120)
+	// noteColWidth - the primary finish timer's race Note button, between
+	// Time Race and Publish.
+	noteColWidth = float32(80)
+	// cancelColWidth - the primary finish timer's Cancel Race / Un-cancel
+	// button, after Time Race.
+	cancelColWidth = float32(110)
 
 	// viewResultsColWidth - the Director/Awards "View Results" button (fits
 	// the button plus the inset).

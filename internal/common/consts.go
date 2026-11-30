@@ -89,6 +89,9 @@ const (
 	RaceDisqualification = "DQ"
 	RaceDidNotFinish     = "DNF"
 	RaceDidNotStart      = "DNS"
+	// RaceExhibition - the place of an exhibition boat: it races and keeps
+	// its time, but takes no place (heat-sheet-metadata.md).
+	RaceExhibition = "EXH"
 
 	RaceOrderOfFinish = "OOF"
 	RacePlace         = "Place"
@@ -144,6 +147,9 @@ const (
 	// Excel import, before the schedule is written. Deny returns to file
 	// selection. Args: name, date, scheduled race count.
 	ConfirmImportedRegattaMessage = "%s\n%s\nScheduled races: %d\n\nUse this as the regatta schedule?"
+	// ConfirmImportedCapturedFormat - added to the confirmation when the Heat
+	// Sheet carried advancement rules, seeds, exhibition boats or rowers' names.
+	ConfirmImportedCapturedFormat = "\nAlso read from the Heat Sheet: %d advancement rules, %d seeds, %d exhibition boats, %d lanes with rowers' names."
 	// ResumeDirectorFormat - picker shortcut label; arg is the regatta name.
 	ResumeDirectorFormat = "Resume as Regatta Director — %s"
 
@@ -351,16 +357,52 @@ const (
 	// Results publishing - the Primary Finish Timer's per-race Publish button
 	// and its results folder (internal/regatta publish_results.go,
 	// results-publisher.md).
-	PublishButtonText         = "Publish"
-	PublishedButtonText       = "Published"
-	RepublishButtonText       = "Re-publish"
-	ChooseFolderButtonText    = "Choose Folder"
-	LaterButtonText           = "Later"
-	PublishFailedTitle        = "Results not published"
-	PublishLockedFormat       = "%s could not be written - it may be open in another program (close it and try again), or the folder may be read-only."
-	PublishForeignFormat      = "%s already exists and was not written by %s, so it was left untouched. Move or rename it, or choose a different results folder."
-	PublishDestinationFormat  = "Publishing to %s is not available yet."
-	PublishOtherRegattaFormat = "%s belongs to a different regatta, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
+	PublishButtonText = "Publish"
+	// The optional school list (school_list.go).
+	SchoolListLabel           = "School list"
+	SchoolListIntro           = "Optional. A school list (JSON) names each school one way in the web results, and adds a renamed school's former name. The workbook and this app keep the Heat Sheet's names."
+	NoSchoolListText          = "None - school names publish as printed"
+	ChooseFileButtonText      = "Choose File"
+	SchoolListNotLoadedFormat = "The school list could not be loaded, so the web results were not written: %v"
+	// Race notes (race_note.go).
+	RaceNoteButtonText         = "Note"
+	RaceNoteSetButtonText      = "Note ✓"
+	RaceNoteTitleFormat        = "Race %d note"
+	RaceNoteLabel              = "Note"
+	RaceNotePlaceholder        = "Published with the race's results, e.g. Restarted after equipment failure in lane 3"
+	RaceNoteNotRecordedMessage = "The race note could not be recorded. Try again in a moment."
+	// Cancelling a race (cancel_race.go). The reason labels match the
+	// results pages' wording.
+	CancelRaceButtonText         = "Cancel Race"
+	UncancelRaceButtonText       = "Un-cancel"
+	CancelRaceTitleFormat        = "Cancel race %d"
+	CancelRaceIntro              = "A cancelled race is published as cancelled, with the reason, in place of results. Any times already recorded are kept, unpublished, in case it is un-cancelled."
+	CancelRaceReasonLabel        = "Reason"
+	CancelRaceNoteLabel          = "Note"
+	CancelRaceNotePlaceholder    = "Required for Other, e.g. Course blocked by a barge"
+	CancelRaceConfirmText        = "Cancel Race"
+	KeepRaceButtonText           = "Keep Race"
+	UncancelRaceTitleFormat      = "Un-cancel race %d"
+	UncancelRaceMessageFormat    = "Race %d is cancelled (%s). Un-cancel it so it can be timed?\n\nThe published results keep showing it as cancelled until it is approved and published again."
+	CancelRaceNotRecordedMessage = "The race's cancellation could not be recorded. Try again in a moment."
+	CancelledPrefix              = "Cancelled: "
+	CancelWeatherLabel           = "Weather"
+	CancelWaterLabel             = "Water / course conditions"
+	CancelOtherLabel             = "Other"
+	// Publish Schedule and its refresh (publish_schedule.go).
+	PublishScheduleButtonText          = "Publish Schedule"
+	RefreshPublishedScheduleButtonText = "Refresh Published Schedule"
+	PublishedScheduleChangedBanner     = "The schedule has changed since it was published. Refresh the published schedule so the results show the current entries."
+	PublishedButtonText                = "Published"
+	RepublishButtonText                = "Re-publish"
+	ChooseFolderButtonText             = "Choose Folder"
+	LaterButtonText                    = "Later"
+	PublishFailedTitle                 = "Results not published"
+	PublishLockedFormat                = "%s could not be written - it may be open in another program (close it and try again), or the folder may be read-only."
+	PublishForeignFormat               = "%s already exists and was not written by %s, so it was left untouched. Move or rename it, or choose a different results folder."
+	PublishDestinationFormat           = "Publishing to %s is not available yet."
+	PublishArchiveFormat               = "%s is a past-results archive file, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
+	PublishOtherRegattaFormat          = "%s belongs to a different regatta, so it was left untouched. Choose a different results folder (Configuration screen), or move that file."
 
 	// Results destination kinds (internal/publish/destinations,
 	// publish-destinations.md) and the per-destination folder prompts.

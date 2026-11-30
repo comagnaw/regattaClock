@@ -182,6 +182,7 @@ func (e excel) loadLanes(raceNum, startRow, endRow int) RaceData {
 
 	raceData.BoatClass = raceData.RawData.getBoatClass()
 	raceData.FlightInfo = raceData.RawData.getFlightInfo()
+	raceData.Progression = raceData.RawData.getProgression()
 
 	for lane := 1; lane <= 6; lane++ {
 		entry := raceData.RawData.getRaceEntryByLane(lane)

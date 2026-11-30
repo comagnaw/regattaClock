@@ -15,6 +15,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/publish/destinations"
+	"github.com/comagnaw/regattaClock/internal/schools"
 	"github.com/comagnaw/regattaClock/internal/text"
 )
 
@@ -32,8 +33,9 @@ func (r *Regatta) publishDestinationsItem() *fyne.MenuItem {
 
 // publishDraft is the dialog's working copy: nothing is saved until Save.
 type publishDraft struct {
-	enabled map[string]bool
-	dirs    map[string]string
+	enabled    map[string]bool
+	dirs       map[string]string
+	schoolList string // the optional school list's path, "" for none
 }
 
 // showPublishDestinations opens the destinations dialog: one row per kind - a
@@ -46,7 +48,7 @@ func (r *Regatta) showPublishDestinations() {
 		return
 	}
 
-	draft := publishDraft{enabled: map[string]bool{}, dirs: map[string]string{}}
+	draft := publishDraft{enabled: map[string]bool{}, dirs: map[string]string{}, schoolList: r.finishLog.SchoolList()}
 	for _, id := range r.finishLog.PublishDestinations() {
 		draft.enabled[id] = true
 	}
@@ -55,6 +57,8 @@ func (r *Regatta) showPublishDestinations() {
 		draft.dirs[k.ID] = r.savedResultsDir(k.ID)
 		rows.Add(r.destinationRow(k, &draft))
 	}
+	rows.Add(widget.NewSeparator())
+	rows.Add(r.schoolListRow(&draft))
 
 	saveBtn := widget.NewButton(common.SaveButtonText, nil)
 	saveBtn.Importance = widget.HighImportance
@@ -68,7 +72,13 @@ func (r *Regatta) showPublishDestinations() {
 			dialog.NewInformation(common.PublishDestinationsTitle, problem, r.window).Show()
 			return
 		}
-		if r.setPublishSettings(kinds, draft.dirs) {
+		if draft.schoolList != common.EmptyString {
+			if _, err := schools.Load(draft.schoolList); err != nil {
+				dialog.NewInformation(common.PublishDestinationsTitle, fmt.Sprintf(common.SchoolListNotLoadedFormat, err), r.window).Show()
+				return
+			}
+		}
+		if r.setPublishSettings(kinds, draft.dirs) && r.setSchoolList(draft.schoolList) {
 			d.Hide()
 		}
 	}
@@ -175,6 +185,7 @@ func (r *Regatta) setPublishSettings(kinds []string, dirs map[string]string) boo
 	r.refreshAllRows()
 	r.loadPublishedLedgers()
 	r.refreshPublishSummary()
+	r.refreshPublishScheduleButton()
 	return true
 }
 

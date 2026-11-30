@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -400,10 +401,10 @@ func (r *Regatta) publishRace(n int) {
 		}
 	}
 	if len(missing) > 0 {
-		r.ensureResultsDirs(missing, nil, func() { r.publishTargets(n) })
+		r.ensureResultsDirs(missing, nil, func() { r.publishTargets(n, false) })
 		return
 	}
-	r.publishTargets(n)
+	r.publishTargets(n, false)
 }
 
 // publishTarget is one destination a publish writes, resolved on the UI
@@ -416,12 +417,17 @@ type publishTarget struct {
 // publishTargets snapshots the schedule and approved results on the UI
 // goroutine and writes each ready destination off it, independently: a
 // locked workbook does not stop the web results going out. Every Publish
-// button is disabled while one is in flight.
-func (r *Regatta) publishTargets(n int) {
+// button is disabled while one is in flight. scheduleOnly is Publish
+// Schedule: n is 0 (no race's results are added) and only the destinations
+// that list every scheduled race are written.
+func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 	if r.publishing || r.schedule == nil {
 		return
 	}
 	kinds := r.enabledKinds()
+	if scheduleOnly {
+		kinds = r.scheduleKinds()
+	}
 	labelled := len(kinds) > 1
 	var targets []publishTarget
 	var problems []string
@@ -442,19 +448,48 @@ func (r *Regatta) publishTargets(n int) {
 		return
 	}
 
+	// The school list, for the destinations that take one: loaded now, and
+	// those destinations skipped if it can't be (never published with
+	// different names).
+	var mapSchools func([]publish.PublishableRace) ([]publish.PublishableRace, []string)
+	if slices.ContainsFunc(targets, func(t publishTarget) bool { return t.kind.TakesSchoolList }) {
+		m, err := r.schoolMapper()
+		if err != nil {
+			applog.Error("school list not loaded", "component", "publish", "error", err)
+			problems = append(problems, fmt.Sprintf(common.SchoolListNotLoadedFormat, err))
+			targets = slices.DeleteFunc(targets, func(t publishTarget) bool { return t.kind.TakesSchoolList })
+			if len(targets) == 0 {
+				r.showPublishError(strings.Join(problems, "\n\n"))
+				return
+			}
+		}
+		mapSchools = m
+	}
+
+	now := time.Now()
 	meta := r.publishMeta()
+	meta.WrittenAt = now
 	skeleton := publish.ScheduleView(r.schedule)
 	approved := publish.BuildView(r.schedule, r.finishLog)
-	now := time.Now()
 
 	r.setPublishing(true)
 	r.publishes.Go(func() {
 		ledgers := make([]publish.Ledger, len(targets))
 		errs := make([]error, len(targets))
+		unknown := make([][]string, len(targets))
 		for i, t := range targets {
-			ledgers[i], errs[i] = publishResults(t.kind.New(), t.path, n, meta, skeleton, approved, now)
+			var mapper func([]publish.PublishableRace) []publish.PublishableRace
+			if t.kind.TakesSchoolList && mapSchools != nil {
+				mapper = func(races []publish.PublishableRace) []publish.PublishableRace {
+					out, names := mapSchools(races)
+					unknown[i] = names
+					return out
+				}
+			}
+			ledgers[i], errs[i] = publishResultsWith(t.kind.New(), t.path, n, meta, skeleton, approved, now, mapper)
 		}
 		fyne.Do(func() {
+			scheduleWritten := false
 			for i, t := range targets {
 				if errs[i] != nil {
 					applog.Error("results publish failed", "component", "publish", "race", n, "kind", t.kind.ID, "path", t.path, "error", errs[i])
@@ -465,8 +500,20 @@ func (r *Regatta) publishTargets(n int) {
 					problems = append(problems, msg)
 					continue
 				}
-				applog.Info("results published", "component", "publish", "race", n, "kind", t.kind.ID, "path", t.path)
+				applog.Info("results published", "component", "publish", "race", n, "schedule", scheduleOnly, "kind", t.kind.ID, "path", t.path)
+				if len(unknown[i]) > 0 {
+					// Published as printed; listed so the school list's owner
+					// can add them.
+					applog.Warn("school names not in the school list", "component", "publish", "kind", t.kind.ID, "names", unknown[i])
+				}
 				r.setLedger(t.kind.ID, ledgers[i])
+				scheduleWritten = scheduleWritten || t.kind.TakesSchedule
+			}
+			// Any publish rewrites every scheduled race, so a successful one
+			// also answers a pending schedule refresh.
+			if scheduleWritten && len(problems) == 0 {
+				r.scheduleRefreshPending = false
+				r.refreshScheduleRefreshBanner()
 			}
 			r.setPublishing(false)
 			if len(problems) > 0 {
@@ -481,6 +528,15 @@ func (r *Regatta) publishTargets(n int) {
 // the ledger now in the file. Output belonging to another regatta
 // (meta.RegattaKey) is refused, never merged into or overwritten.
 func publishResults(dest publish.Destination, path string, n int, meta publish.Meta, skeleton, approved []publish.PublishableRace, now time.Time) (publish.Ledger, error) {
+	return publishResultsWith(dest, path, n, meta, skeleton, approved, now, nil)
+}
+
+// publishResultsWith is publishResults with mapSchools, when not nil,
+// applied to the races just before they are written: the school list's names
+// for a destination that takes it. The ledger is unaffected - revisions come
+// from the printed names.
+func publishResultsWith(dest publish.Destination, path string, n int, meta publish.Meta, skeleton, approved []publish.PublishableRace, now time.Time,
+	mapSchools func([]publish.PublishableRace) []publish.PublishableRace) (publish.Ledger, error) {
 	prev, err := dest.Read(path)
 	if err != nil {
 		return nil, err
@@ -489,6 +545,9 @@ func publishResults(dest publish.Destination, path string, n int, meta publish.M
 		return nil, err
 	}
 	races, ledger := mergePublished(n, skeleton, approved, prev, now)
+	if mapSchools != nil {
+		races = mapSchools(races)
+	}
 	if err := dest.Write(path, meta, races, ledger); err != nil {
 		return nil, err
 	}
@@ -501,9 +560,10 @@ func publishResults(dest publish.Destination, path string, n int, meta publish.M
 //   - still approved: rendered from the current result, so a correction made
 //     since it was published goes out too (its ledger entry is re-stamped only
 //     when its Revision actually moved);
-//   - no longer approved: its previously published rows are carried forward
-//     from the old workbook, so an un-approve never silently erases a result
-//     the public has already seen.
+//   - no longer approved (or cancelled): its previously published rows, or
+//     cancellation, are carried forward from the old output, so an
+//     un-approve or un-cancel never silently erases what the public has
+//     already seen.
 //
 // A ledger race that is no longer on the schedule has no block and drops out.
 func mergePublished(n int, skeleton, approved []publish.PublishableRace, prev publish.Published, now time.Time) ([]publish.PublishableRace, publish.Ledger) {
@@ -530,6 +590,9 @@ func mergePublished(n int, skeleton, approved []publish.PublishableRace, prev pu
 		}
 		if wasPublished {
 			races[i].Rows = prev.Rows[num]
+			if c, ok := prev.Cancelled[num]; ok {
+				races[i].Cancelled = &c
+			}
 			ledger[num] = old
 		}
 	}
@@ -543,6 +606,8 @@ func publishErrorMessage(path string, err error) string {
 		return fmt.Sprintf(common.PublishLockedFormat, path)
 	case errors.Is(err, publish.ErrForeign):
 		return fmt.Sprintf(common.PublishForeignFormat, path, common.AppTitle)
+	case errors.Is(err, publish.ErrArchive):
+		return fmt.Sprintf(common.PublishArchiveFormat, path)
 	case errors.Is(err, publish.ErrOtherRegatta):
 		return fmt.Sprintf(common.PublishOtherRegattaFormat, path)
 	default:
@@ -557,6 +622,7 @@ func (r *Regatta) showPublishError(msg string) {
 func (r *Regatta) setPublishing(on bool) {
 	r.publishing = on
 	r.refreshAllRows()
+	r.refreshPublishScheduleButton()
 }
 
 // publishState is what a publisher's row button shows for one race.
@@ -567,7 +633,7 @@ type publishState struct {
 }
 
 // derivePublishState maps a race's approval and published revision to its
-// button: nothing to publish until approved (store.CanPublish); "Published"
+// button: nothing to publish until approved or cancelled (store.CanPublish); "Published"
 // while the workbook matches the current result (still pressable, to force a
 // rewrite); "Re-publish", highlighted, once the approved result has moved on.
 func derivePublishState(canPublish bool, revision, publishedRev string, published bool) publishState {

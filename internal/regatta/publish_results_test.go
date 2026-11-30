@@ -2,8 +2,10 @@ package regatta
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,6 +200,9 @@ func TestPublishResults_ForeignWorkbookUntouched(t *testing.T) {
 func TestPublishErrorMessage(t *testing.T) {
 	if got := publishErrorMessage("r.xlsx", spreadsheet.ErrLocked); got == spreadsheet.ErrLocked.Error() {
 		t.Errorf("locked message = %q, want the close-and-retry copy", got)
+	}
+	if got := publishErrorMessage("r.json", fmt.Errorf("r.json: %w", publish.ErrArchive)); got != fmt.Sprintf(common.PublishArchiveFormat, "r.json") {
+		t.Errorf("archive message = %q, want the past-results archive copy", got)
 	}
 	if got := publishErrorMessage("r.xlsx", errors.New("boom")); got != "boom" {
 		t.Errorf("default message = %q", got)
@@ -451,5 +456,184 @@ func TestSetResultsDir_NewKindKeepsLegacyWorkbookFolder(t *testing.T) {
 	}
 	if got := r.App.Preferences().String(common.PrefResultsDir); got == web {
 		t.Error("web folder overwrote the workbook's last-used preference")
+	}
+}
+
+func readWeb(t *testing.T, r *Regatta) publish.Published {
+	t.Helper()
+	k, _ := destinations.ByID(store.DestinationWebJSON)
+	pub, err := k.New().Read(r.resultsPath(store.DestinationWebJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pub
+}
+
+func publishScheduleAndWait(t *testing.T, r *Regatta) {
+	t.Helper()
+	r.publishSchedule()
+	stopWithTimeout(t, r.publishes.Wait)
+}
+
+func TestPublishSchedule_WritesScheduleDestinationsOnly(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON, store.DestinationRegattaCentral)
+	if r.publishScheduleBtn == nil || r.publishScheduleBtn.Disabled() {
+		t.Fatal("Publish Schedule missing or disabled for the primary finish timer")
+	}
+	publishScheduleAndWait(t, r)
+
+	if pub := readWeb(t, r); !pub.Exists || len(pub.Ledger) != 0 {
+		t.Errorf("web results = %+v; want the schedule written with no race published", pub)
+	}
+	if _, err := os.Stat(r.resultsPath(store.DestinationSpreadsheet)); err != nil {
+		t.Errorf("workbook not written: %v", err)
+	}
+	// Nothing was published, so no race's button claims it was.
+	if b := r.rows[1].publishBtn; b.Text != common.PublishButtonText {
+		t.Errorf("race 1 button = %q, want Publish", b.Text)
+	}
+}
+
+func TestPublishSchedule_KeepsPublishedResults(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+	publishAndWait(t, r, 1)
+	publishScheduleAndWait(t, r)
+
+	pub := readWeb(t, r)
+	if _, ok := pub.Ledger[1]; !ok || len(pub.Rows[1]) != 2 {
+		t.Errorf("race 1 after Publish Schedule = %+v; want its published results kept", pub)
+	}
+	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText {
+		t.Errorf("race 1 button = %q, want Published", b.Text)
+	}
+}
+
+func TestScheduleRefresh_OfferedOnlyOnceTheScheduleIsPublished(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+
+	r.noteScheduleChangeForPublish(true)
+	if r.scheduleRefreshPending || r.scheduleRefreshBanner.root.Visible() {
+		t.Fatal("refresh offered before anything was published")
+	}
+
+	publishScheduleAndWait(t, r)
+	r.noteScheduleChangeForPublish(false)
+	if r.scheduleRefreshPending {
+		t.Error("refresh offered without a schedule change")
+	}
+	r.noteScheduleChangeForPublish(true)
+	if !r.scheduleRefreshPending || !r.scheduleRefreshBanner.root.Visible() {
+		t.Fatal("refresh not offered after the published schedule changed")
+	}
+
+	// The one click answers it.
+	publishScheduleAndWait(t, r)
+	if r.scheduleRefreshPending || r.scheduleRefreshBanner.root.Visible() {
+		t.Error("refresh still offered after the schedule was republished")
+	}
+}
+
+func TestPublishSchedule_PrimaryFinishTimerOnly(t *testing.T) {
+	sch := twoRaceSchedule()
+	root := seedRegatta(t, sch)
+	app := test.NewTempApp(t)
+	r := NewTimer(app)
+	stopWatch(t, r)
+	r.startSession(timerSession(t, "sft", root), sch)
+	quiescePublisher(t, r)
+	if r.publishScheduleBtn != nil {
+		t.Error("Publish Schedule shown to the secondary finish timer")
+	}
+}
+
+func TestRaceNote_RecordedAndRepublished(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationWebJSON)
+	if b := r.rows[1].noteBtn; b == nil || b.Disabled() {
+		t.Fatal("Note button missing or disabled on an approved race")
+	}
+	if b := r.rows[2].noteBtn; !b.Disabled() {
+		t.Error("Note button enabled on a race without an approved result")
+	}
+	publishAndWait(t, r, 1)
+
+	if !r.setRaceNote(1, "  Restarted after equipment failure  ") {
+		t.Fatal("setRaceNote() not recorded")
+	}
+	saved, err := store.LoadFinish(r.session)
+	if err != nil || saved.Races[1].Note != "Restarted after equipment failure" {
+		t.Fatalf("finish.json note = %q, %v", saved.Races[1].Note, err)
+	}
+	if b := r.rows[1].publishBtn; b.Text != common.RepublishButtonText {
+		t.Errorf("publish button = %q, want Re-publish after the note changed", b.Text)
+	}
+	if b := r.rows[1].noteBtn; b.Text != common.RaceNoteSetButtonText {
+		t.Errorf("note button = %q, want it marked", b.Text)
+	}
+	publishAndWait(t, r, 1)
+	data, _ := os.ReadFile(r.resultsPath(store.DestinationWebJSON))
+	if !strings.Contains(string(data), "Restarted after equipment failure") {
+		t.Errorf("published file has no note:\n%s", data)
+	}
+}
+
+func writeSchoolList(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "schools.json")
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The school list names schools in the web results only; the workbook keeps
+// the Heat Sheet's names.
+func TestSchoolList_WebResultsOnly(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON)
+	list := writeSchoolList(t, `{"schools": {"Alpha Academy": ["A"]},
+	  "renamed": {"Alpha Academy": [{"name": "Old Alpha", "until": "2030-07-01"}]}}`)
+	if !r.setSchoolList(list) {
+		t.Fatal("setSchoolList() not recorded")
+	}
+	if saved, err := store.LoadFinish(r.session); err != nil || saved.SchoolList() != list {
+		t.Fatalf("finish.json school list = %q, %v", saved.SchoolList(), err)
+	}
+	publishAndWait(t, r, 1)
+
+	web, _ := os.ReadFile(r.resultsPath(store.DestinationWebJSON))
+	if !strings.Contains(string(web), `"school": "Alpha Academy"`) || !strings.Contains(string(web), `"formerName": "Old Alpha"`) {
+		t.Errorf("web results do not use the school list:\n%s", web)
+	}
+	k, _ := destinations.ByID(store.DestinationSpreadsheet)
+	pub, err := k.New().Read(r.resultsPath(store.DestinationSpreadsheet))
+	if err != nil || len(pub.Rows[1]) == 0 {
+		t.Fatalf("workbook = %+v, %v", pub, err)
+	}
+	for _, row := range pub.Rows[1] {
+		if row.School == "Alpha Academy" {
+			t.Error("the workbook used the school list")
+		}
+	}
+	// Published under the school list's names, the race is still Published.
+	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText {
+		t.Errorf("button = %q, want Published", b.Text)
+	}
+}
+
+func TestSchoolList_UnloadableSkipsWebResults(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON)
+	list := writeSchoolList(t, `{"schools": {"Alpha Academy": []}}`)
+	if !r.setSchoolList(list) {
+		t.Fatal("setSchoolList() not recorded")
+	}
+	if err := os.WriteFile(list, []byte("not a list"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	publishAndWait(t, r, 1)
+
+	if _, err := os.Stat(r.resultsPath(store.DestinationWebJSON)); err == nil {
+		t.Error("web results written without a usable school list")
+	}
+	if _, err := os.Stat(r.resultsPath(store.DestinationSpreadsheet)); err != nil {
+		t.Errorf("workbook not written: %v", err)
 	}
 }

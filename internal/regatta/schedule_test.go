@@ -223,3 +223,32 @@ func TestMigrationIsNoOpWhenScheduleExists(t *testing.T) {
 		t.Error("second launch renamed a legacy file it should have ignored")
 	}
 }
+
+// An exhibition status newly read from unchanged info is not a schedule
+// change (a schedule saved before the status was read must not raise the
+// PFT's conflict banner).
+func TestDiffSchedule_ExhibitionStatusAloneIsNoChange(t *testing.T) {
+	old := &reader.RegattaData{Races: []reader.RaceData{{RaceNumber: 1, Lanes: map[int]reader.RaceEntry{
+		2: {SchoolName: "Linus", AdditionalInfo: "Exhibition"},
+	}}}}
+	cur := &reader.RegattaData{Races: []reader.RaceData{{RaceNumber: 1, Lanes: map[int]reader.RaceEntry{
+		2: {SchoolName: "Linus", AdditionalInfo: "Exhibition", Status: reader.StatusExhibition},
+	}}}}
+	if got := diffSchedule(old, cur); len(got) != 0 {
+		t.Errorf("diffSchedule = %+v, want no change", got)
+	}
+}
+
+func TestImportConfirmationText(t *testing.T) {
+	rd := reader.NewRegattaData()
+	rd.Name, rd.Date = "Capture", "Saturday, April 18, 2026"
+	rd.Races = []reader.RaceData{{RaceNumber: 1, BoatCount: 1, Lanes: map[int]reader.RaceEntry{1: {SchoolName: "Snoopy"}}}}
+	if got := importConfirmationText(rd); strings.Contains(got, "Also read") {
+		t.Errorf("summary shown with nothing captured: %q", got)
+	}
+	rd.Races[0].Progression = "2 to Final"
+	got := importConfirmationText(rd)
+	if !strings.Contains(got, "1 advancement rules") || !strings.HasSuffix(got, "Use this as the regatta schedule?") {
+		t.Errorf("confirmation = %q", got)
+	}
+}
