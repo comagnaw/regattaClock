@@ -1,6 +1,6 @@
 # Regatta history: analytics across published results (side project)
 
-**Status: prototype, phase 1 (2026-11-30).** This is not part of the regattaClock app. The prototype is [`examples/web-results/history/`](../../examples/web-results/history/README.md).
+**Status: phase 2 built (2026-11-30): the local prototype, and the same page on Google Sites.** This is not part of the regattaClock app. It's in [`examples/web-results/history/`](../../examples/web-results/history/README.md).
 
 ## Why
 
@@ -57,13 +57,16 @@ Over the archive it reports:
 - 155,821 seats;
 - boat classes 1x, 2x, 4x, 4+ and 8+, with 23,692 of the boats classed (all but the 16 unknown).
 
-## Phase 2: on Google Sites (only if phase 1 proves useful)
+## Phase 2: on Google Sites (built)
+
+Setup and details: [`examples/web-results/history/google-sites/`](../../examples/web-results/history/google-sites/README.md).
 
 - **A separate Apps Script project.** It's not the results web app, so neither affects the other.
-  - `History.gs` is a copy of `history.js`, which is written to run there unchanged.
-  - `Code.gs` reads the same Drive results folder as [the results page](../../examples/web-results/google-sites/README.md) does.
-- **Rebuilding:** nightly, or by hand after a regatta. The output `history.json` is kept in a folder the script owns, not the PFT's synced results folder.
-- **The page:** `doGet` serves the page with the history embedded, and it's embedded in Google Sites like the results page.
+  - `History.gs` and `History.html` are copies of `history.js` and `history.html`, unchanged: one implementation and one page for both phases.
+  - `Code.gs` reads the same Drive results folder as [the results page](../../examples/web-results/google-sites/README.md) does, and never writes to it.
+- **Rebuilding:** a nightly trigger rebuilds only when a results file was added or changed; `rebuild` can be run by hand after a regatta. The history is saved to the script's own `regatta-history.json` in My Drive, which it can write under the `drive.file` scope; it has read-only access to everything else.
+- **The page:** `doGet` fills the page's two `application/json` blocks with the saved history (through a cache) and the view to open (`?view=boats&boat=8%2B&season=2025`), so a visit is one short execution and never waits for a build. It's embedded in Google Sites like the results page.
+- **Checked** by `google-sites.test.js`, which runs `Code.gs` and `history.js` together against stand-ins for the Google services, and by rendering the filled page. Not yet run in a real Apps Script project.
 
 ## Open questions
 

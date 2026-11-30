@@ -87,7 +87,7 @@ Placeholders. Each needs its own design pass (requirements, constraints, a
 
 Built on the published results, never part of regattaClock itself.
 
-- [ ] **Regatta history** — school placings by round, longest participation, and boats / athletes (seats) / events per regatta and season, from the published `results-*.json`; no athlete names. Phase 1 (local prototype) built; Phase 2 (its own Apps Script page on Google Sites) only if phase 1 proves useful — [regatta-history.md](regatta-history.md)
+- [ ] **Regatta history** — school placings by round and by boat class, longest participation, and races / boats / athletes (seats) per regatta and season, from the published `results-*.json`; no athlete names. Phase 1 (local prototype) and phase 2 (its own Apps Script page on Google Sites) built; still to do: deploy it on the club's site, and decide which views matter — [regatta-history.md](regatta-history.md)
 
 ## Integrations
 
