@@ -24,6 +24,9 @@ import (
 // underlying LapRow has no lane assignment (Lane == 0).
 type Row struct {
 	Place, Lane, School, AdditionalInfo, Split, Time string
+	// FormerName is the school's name at the time, set only by WithSchools
+	// for a destination that takes a school list.
+	FormerName string
 }
 
 // PublishableRace is the publish-ready view of one approved race - every
@@ -38,8 +41,11 @@ type PublishableRace struct {
 	ScheduledTime, BoatClass, FlightInfo string
 	// Progression is the Heat Sheet's advancement rule, as printed; Note is
 	// the PFT's remark about the race (finish.json).
-	Progression, Note           string
-	Lanes                       map[int]store.ScheduleEntry
+	Progression, Note string
+	Lanes             map[int]store.ScheduleEntry
+	// FormerNames is lane -> the school's name at the time, set only by
+	// WithSchools (renamed schools, when a school list is configured).
+	FormerNames                 map[int]string
 	Rows                        []Row
 	ApprovedAt, SourceUpdatedAt time.Time
 	LaneMapHash, Revision       string

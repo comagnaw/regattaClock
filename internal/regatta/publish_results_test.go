@@ -575,3 +575,65 @@ func TestRaceNote_RecordedAndRepublished(t *testing.T) {
 		t.Errorf("published file has no note:\n%s", data)
 	}
 }
+
+func writeSchoolList(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "schools.json")
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The school list names schools in the web results only; the workbook keeps
+// the Heat Sheet's names.
+func TestSchoolList_WebResultsOnly(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON)
+	list := writeSchoolList(t, `{"schools": {"Alpha Academy": ["A"]},
+	  "renamed": {"Alpha Academy": [{"name": "Old Alpha", "until": "2030-07-01"}]}}`)
+	if !r.setSchoolList(list) {
+		t.Fatal("setSchoolList() not recorded")
+	}
+	if saved, err := store.LoadFinish(r.session); err != nil || saved.SchoolList() != list {
+		t.Fatalf("finish.json school list = %q, %v", saved.SchoolList(), err)
+	}
+	publishAndWait(t, r, 1)
+
+	web, _ := os.ReadFile(r.resultsPath(store.DestinationWebJSON))
+	if !strings.Contains(string(web), `"school": "Alpha Academy"`) || !strings.Contains(string(web), `"formerName": "Old Alpha"`) {
+		t.Errorf("web results do not use the school list:\n%s", web)
+	}
+	k, _ := destinations.ByID(store.DestinationSpreadsheet)
+	pub, err := k.New().Read(r.resultsPath(store.DestinationSpreadsheet))
+	if err != nil || len(pub.Rows[1]) == 0 {
+		t.Fatalf("workbook = %+v, %v", pub, err)
+	}
+	for _, row := range pub.Rows[1] {
+		if row.School == "Alpha Academy" {
+			t.Error("the workbook used the school list")
+		}
+	}
+	// Published under the school list's names, the race is still Published.
+	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText {
+		t.Errorf("button = %q, want Published", b.Text)
+	}
+}
+
+func TestSchoolList_UnloadableSkipsWebResults(t *testing.T) {
+	r, _ := startedMultiPublisher(t, store.DestinationSpreadsheet, store.DestinationWebJSON)
+	list := writeSchoolList(t, `{"schools": {"Alpha Academy": []}}`)
+	if !r.setSchoolList(list) {
+		t.Fatal("setSchoolList() not recorded")
+	}
+	if err := os.WriteFile(list, []byte("not a list"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	publishAndWait(t, r, 1)
+
+	if _, err := os.Stat(r.resultsPath(store.DestinationWebJSON)); err == nil {
+		t.Error("web results written without a usable school list")
+	}
+	if _, err := os.Stat(r.resultsPath(store.DestinationSpreadsheet)); err != nil {
+		t.Errorf("workbook not written: %v", err)
+	}
+}

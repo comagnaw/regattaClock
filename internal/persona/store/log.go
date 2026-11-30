@@ -99,6 +99,10 @@ const (
 type PublishSettings struct {
 	Destinations []string          `json:",omitempty"`
 	Dirs         map[string]string `json:",omitempty"`
+	// SchoolList is the path of the PFT's optional school list
+	// (internal/schools): the web results name schools as it does. Empty for
+	// none - school names publish as the Heat Sheet prints them.
+	SchoolList string `json:",omitempty"`
 }
 
 // PublishDestinations is the enabled destination kinds, defaulting to the
@@ -137,6 +141,20 @@ func (f *FinishLog) SetPublishDir(kind, dir string) {
 
 // SetPublishDestinations records the enabled destination kinds, migrating a
 // legacy ResultsDir into Publish first.
+// SchoolList is the configured school list's path, or "" for none.
+func (f *FinishLog) SchoolList() string {
+	if f == nil || f.Publish == nil {
+		return ""
+	}
+	return f.Publish.SchoolList
+}
+
+// SetSchoolList records the school list's path ("" for none).
+func (f *FinishLog) SetSchoolList(path string) {
+	f.migratePublish()
+	f.Publish.SchoolList = path
+}
+
 func (f *FinishLog) SetPublishDestinations(kinds []string) {
 	f.migratePublish()
 	f.Publish.Destinations = append([]string(nil), kinds...)
@@ -158,7 +176,7 @@ func (p *PublishSettings) Clone() *PublishSettings {
 	if p == nil {
 		return nil
 	}
-	out := &PublishSettings{Destinations: append([]string(nil), p.Destinations...)}
+	out := &PublishSettings{Destinations: append([]string(nil), p.Destinations...), SchoolList: p.SchoolList}
 	if p.Dirs != nil {
 		out.Dirs = maps.Clone(p.Dirs)
 	}

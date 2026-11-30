@@ -55,7 +55,39 @@ Anything that can read JSON can show these results. Readers **must ignore fields
 | `athletes` (in lanes) | Optional. The rowers' names as the Heat Sheet prints them, e.g. `Smith/Jones` in a double. The page shows them in the Info column. |
 | `races[].results[]` | Finish order: `{place, lane, school, additionalInfo, split, time}`. `place` is `1`–`6`, or `DQ`, `DNF` or `DNS`, or empty for an exhibition boat, which keeps its time and split. Results also carry the optional `formerName`. |
 | `additionalInfo` (in lanes and results) | Free text about that entry, often empty: usually the coxswain's or sculler's name as the heat sheet prints it. See [What `additionalInfo` holds](#what-additionalinfo-holds) for the forms used. |
-| `formerName` (in lanes and results) | Optional. The name a school rowed under at the time, when it has since been renamed. `school` is always the current name, so one school's results line up across the years. The page shows `ACHS (formerly T.C. Williams)`, and the school filter matches either name. Imported past results carry it; the app doesn't write it yet, and will only when an optional school list is configured. |
+| `formerName` (in lanes and results) | Optional. The name a school rowed under at the time, when it has since been renamed. `school` is always the current name, so one school's results line up across the years. The page shows `ACHS (formerly T.C. Williams)`, and the school filter matches either name. Imported past results carry it. The app writes it only when the PFT has chosen a [school list](#school-list-optional); otherwise `school` is the Heat Sheet's name. |
+
+### School list (optional)
+
+A school list lets the web results name each school one way, whatever the
+Heat Sheet printed, and add a renamed school's `formerName`. The PFT chooses
+the file in **Publish Destinations**. Without one, `school` is the name the
+Heat Sheet printed. Only the web results use it: the results workbook and the
+app itself keep the Heat Sheet's names.
+
+It is a JSON file in the same shape as the past-results archive's list:
+
+```json
+{
+  "schools": {
+    "ACHS": ["TC Williams", "TCW"],
+    "Washington-Liberty": ["W-L", "Wash-Lee"]
+  },
+  "renamed": {
+    "ACHS": [{ "name": "T.C. Williams", "until": "2021-07-01" }]
+  }
+}
+```
+
+- `schools`: each school's name, and the other spellings it appears under.
+  Matching ignores case, periods, apostrophes, hyphens and extra spaces, and a
+  trailing boat letter stays on the entry (`TCW B` → `ACHS B`).
+- `renamed`: a school's earlier names, each with `until`, the first day of the
+  new name. A regatta before that date shows the earlier name as `formerName`.
+- Keys starting with `_` are comments.
+
+A name the list doesn't have publishes as printed and is listed in the app's
+log, so whoever keeps the list can add it.
 
 ### What `additionalInfo` holds
 
