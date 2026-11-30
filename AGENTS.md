@@ -178,6 +178,24 @@ Releases are cut from the release branch for the active line — today always
 
 `test.yml` does not run on tags, so make sure `main` is green before tagging.
 
+### Dependency updates and the release toolchain
+
+`release.yml` pins the **Fyne packaging tool** (`go install
+fyne.io/tools/cmd/fyne@vX.Y.Z` in `build-macos`) rather than `@latest`: a tools
+release can change how `fyne package` builds (v1.7.5 began building the darwin
+universal binary itself, which broke the `v0.12.0-beta` macOS job). The pin is
+moved deliberately, as part of a dependency update:
+
+1. `make update-deps` (`go get -u ./...` and `go mod tidy`) on a branch from
+   `develop`, then build, vet and test.
+2. Check for a newer `fyne.io/tools` release
+   (`go list -m -versions fyne.io/tools`) and read its changelog. If there is
+   one, bump the pin in `release.yml` and adjust the build steps to match.
+3. Whether or not the pin moved, run the release build on the branch before
+   merging - `gh workflow run release.yml --ref <branch>` - and check that it
+   passes (the `release` job is skipped: no tag). A Fyne library update can
+   break packaging as well as the tool can.
+
 `cmd/regattaClock/FyneApp.toml` + `-app-version` (fed from the `version` file in
 CI, pre-release suffix stripped) is a separate OS-level version resource — the
 Windows `VERSIONINFO` and the macOS `CFBundleShortVersionString`. It is derived,

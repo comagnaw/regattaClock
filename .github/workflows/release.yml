@@ -65,8 +65,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.1'
+      # Pinned, not @latest: a new fyne tools release changed how this job's
+      # `fyne package` builds (v1.7.5 made darwin universal on its own).
       - name: Install Fyne
-        run: go install fyne.io/tools/cmd/fyne@latest
+        run: go install fyne.io/tools/cmd/fyne@v1.7.5
       - name: Build universal DMG
         run: |
           set -euo pipefail
@@ -80,17 +82,11 @@ jobs:
           # (values are space-free). A CI tag build is on the tag and clean, so
           # BuildCount=0 / BuildDirty=false.
           export GOFLAGS="-ldflags=-X=${LDPKG}.Version=${VER} -ldflags=-X=${LDPKG}.BuildCommit=${{ github.sha }} -ldflags=-X=${LDPKG}.BuildDate=${BUILT} -ldflags=-X=${LDPKG}.BuildBranch=${{ github.ref_name }} -ldflags=-X=${LDPKG}.BuildUser=github-actions -ldflags=-X=${LDPKG}.Project=regattaClock -ldflags=-X=${LDPKG}.ExeName=regattaClock -ldflags=-X=${LDPKG}.RepoURL=${REPO_URL} -ldflags=-X=${LDPKG}.BuildCount=0 -ldflags=-X=${LDPKG}.BuildDirty=false"
-          GOARCH=amd64 fyne package -os darwin -app-id com.github.comagnaw.regattaClock -app-version "${APP_VER}" -release -src ./cmd/regattaClock/
-          mv regattaClock.app regattaClock-intel.app
-          GOARCH=arm64 fyne package -os darwin -app-id com.github.comagnaw.regattaClock -app-version "${APP_VER}" -release -src ./cmd/regattaClock/
-          mv regattaClock.app regattaClock-arm.app
-          mkdir -p regattaClock.app/Contents/MacOS
-          lipo -create -output regattaClock.app/Contents/MacOS/regattaClock \
-            regattaClock-intel.app/Contents/MacOS/regattaClock \
-            regattaClock-arm.app/Contents/MacOS/regattaClock
-          cp -r regattaClock-intel.app/Contents/Resources regattaClock.app/Contents/
-          cp regattaClock-intel.app/Contents/Info.plist regattaClock.app/Contents/
-          rm -rf regattaClock-intel.app regattaClock-arm.app
+          # fyne tools v1.7.5+ builds amd64 and arm64 and joins them with lipo
+          # itself, keeping GOFLAGS' -ldflags on both builds.
+          fyne package -os darwin -app-id com.github.comagnaw.regattaClock -app-version "${APP_VER}" -release -src ./cmd/regattaClock/
+          ARCHS=$(lipo -archs regattaClock.app/Contents/MacOS/regattaClock)
+          [ "$ARCHS" = "x86_64 arm64" ] || { echo "not a universal binary: $ARCHS"; exit 1; }
           hdiutil create -volname "Regatta Clock" -srcfolder regattaClock.app -ov -format UDZO \
             "dist/regattaClock-${VER}-macos-universal.dmg"
       - uses: actions/upload-artifact@v7

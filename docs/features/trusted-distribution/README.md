@@ -28,7 +28,7 @@ set.
 | OS | Job | Build | Output | Signed? |
 |----|-----|-------|--------|---------|
 | Windows | `build-windows` (`windows-latest`, MinGW) | native `fyne package -os windows` | `regattaClock-<version>-windows-amd64-portable.zip` + Inno Setup `…-windows-setup.exe` | not yet (scaffolded) |
-| macOS | `build-macos` (`macos-latest`) | `fyne package -os darwin -release` per arch → `lipo` universal → `hdiutil` DMG | `regattaClock-<version>-macos-universal.dmg` | no |
+| macOS | `build-macos` (`macos-latest`) | `fyne package -os darwin -release` (universal: fyne tools builds both arches and `lipo`s them) → `hdiutil` DMG | `regattaClock-<version>-macos-universal.dmg` | no |
 | both | `provenance` (`ubuntu-latest`) | — | `SHA256SUMS` + `attest-build-provenance` over every file | n/a |
 
 **Done:** the zero‑cost verifiability baseline (`SHA256SUMS` + provenance attestations); native
@@ -78,8 +78,8 @@ What users see today:
 
 - **C1** The Windows binary is cross‑compiled on Linux (`fyne-cross`, Docker). The signer must
   run on Linux (`osslsigncode` / `jsign`) or a separate `windows-latest` job must be added.
-- **C2** The macOS binary is `lipo`‑merged from two arch slices; sign the merged binary and
-  bundle, not the slices.
+- **C2** The macOS binary is `lipo`‑merged from two arch slices (by `fyne package`); sign the
+  merged binary and bundle, not the slices.
 - **C3** CA/Browser Forum rules since June 2023 require publicly‑trusted code‑signing private
   keys to live on FIPS 140‑2 hardware or in a cloud HSM. A plain `.pfx` file is no longer an
   option for a public certificate (it is still fine for an internal one).
