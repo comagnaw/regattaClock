@@ -75,8 +75,8 @@ test('buildHistory counts boats, seats, placings and participation', () => {
   const reg = h.regattas[0];
   // Race 1: Snoopy + Linus raced (Lucy SCR, Pig Pen DNS) = 2 x 9 seats.
   // Race 2: three boats raced, EXH included: 1 + 2 + unknown.
-  assert.deepEqual([reg.races, reg.cancelledRaces, reg.boats, reg.athletes, reg.unknownSeats, reg.events, reg.schools],
-    [2, 1, 5, 21, 1, 2, 3]);
+  assert.deepEqual([reg.races, reg.cancelledRaces, reg.boats, reg.athletes, reg.unknownSeats, reg.schools],
+    [2, 1, 5, 21, 1, 3]);
 
   const by = Object.fromEntries(h.schools.map((s) => [s.school, s]));
   assert.deepEqual(by.Linus.placings.final, [1, 0, 0]);

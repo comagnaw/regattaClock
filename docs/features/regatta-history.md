@@ -14,7 +14,7 @@ That history can answer questions no single results page does:
 - which schools win Finals, season by season;
 - which schools have taken part longest;
 - which boat classes each school races most, and where it places in each (added 2026-11-30);
-- how many boats, athletes and events each regatta and season had.
+- how many races, boats and athletes each regatta and season had.
 
 ## What it must not do
 
@@ -29,7 +29,7 @@ The counting rules are in [the prototype's README](../../examples/web-results/hi
 - **Boats:** boats that raced. Exhibition, DQ and DNF count; scratched and DNS don't.
 - **Athletes:** seats raced (8+ = 9, 4+ = 5, 4x = 4, 2x = 2, 1x = 1; a bare 4 or 8 is coxed).
 - **Races:** every race rowed (heats, flights, semi-finals and finals), not scheduled or cancelled. The measure of how busy a regatta or season was.
-- **Events:** the distinct events raced, as published (`W-1-8+`), each counted once per regatta or season. Shown last: less telling than races, and two spellings of one event count twice.
+- **Events are not counted** (dropped 2026-11-30). A season's distinct events can't be added up from its regattas, so the figure confused more than it told; races measure how busy a season was.
 - **Boat class:** the boat alone, without gender or level (`1x`, `2x`, `4x`, `4+`, `8+`), so `M-1-8+` and `W-Jr-8+` are both `8+`.
 - **Placings:** 1st, 2nd and 3rd by round:
   - Final and Grand Final, the headline;

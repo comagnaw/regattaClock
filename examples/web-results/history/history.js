@@ -134,11 +134,10 @@ function emptyPlacings() {
 
 function counts() {
   return { regattas: 0, races: 0, cancelledRaces: 0, boats: 0, athletes: 0, unknownSeats: 0,
-           events: {}, schools: {} };
+           schools: {} };
 }
 
 function finishCounts(c) {
-  c.events = Object.keys(c.events).length;
   c.schools = Object.keys(c.schools).length;
   return c;
 }
@@ -190,7 +189,6 @@ function buildHistory(files, generatedAt) {
       if (race.status === 'scheduled') { return; }
       if (race.cancelled) { rc.cancelledRaces++; sc.cancelledRaces++; return; }
       rc.races++; sc.races++;
-      rc.events[race.boatClass] = true; sc.events[race.boatClass] = true;
 
       var dns = {};
       (race.results || []).forEach(function (res) { if (res.place === 'DNS') { dns[res.lane] = true; } });
