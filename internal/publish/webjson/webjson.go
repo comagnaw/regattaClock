@@ -133,12 +133,12 @@ func resultOf(row publish.Row) result {
 	if place == string(store.StatusExhibition) {
 		place = ""
 	}
-	return result{Place: place, Lane: row.Lane, School: row.School,
+	return result{Place: place, Lane: row.Lane, School: row.School, FormerName: row.FormerName,
 		AdditionalInfo: row.AdditionalInfo, Split: row.Split, Time: row.Time}
 }
 
 func rowOf(res result) publish.Row {
-	return publish.Row{Place: res.Place, Lane: res.Lane, School: res.School,
+	return publish.Row{Place: res.Place, Lane: res.Lane, School: res.School, FormerName: res.FormerName,
 		AdditionalInfo: res.AdditionalInfo, Split: res.Split, Time: res.Time}
 }
 
@@ -238,7 +238,7 @@ func toScheduled(pr publish.PublishableRace) race {
 		FlightInfo:    pr.FlightInfo,
 		Status:        StatusScheduled,
 		Progression:   pr.Progression,
-		Lanes:         lanesOf(pr.Lanes),
+		Lanes:         lanesOf(pr.Lanes, pr.FormerNames),
 		Results:       []result{},
 	}
 	return r
@@ -246,11 +246,11 @@ func toScheduled(pr publish.PublishableRace) race {
 
 // lanesOf is the schedule's lane map as written: school, info and status as
 // printed, plus the seed and athletes the Heat Sheet gave.
-func lanesOf(entries map[int]store.ScheduleEntry) map[string]lane {
+func lanesOf(entries map[int]store.ScheduleEntry, formers map[int]string) map[string]lane {
 	out := make(map[string]lane, len(entries))
 	for n, e := range entries {
 		out[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo,
-			Status: string(e.Status), Seed: e.Seed, Athletes: e.Athletes}
+			Status: string(e.Status), Seed: e.Seed, Athletes: e.Athletes, FormerName: formers[n]}
 	}
 	return out
 }
@@ -267,7 +267,7 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		Note:          pr.Note,
 		Revision:      entry.Revision,
 		PublishedAt:   entry.PublishedAt.UTC(),
-		Lanes:         lanesOf(pr.Lanes),
+		Lanes:         lanesOf(pr.Lanes, pr.FormerNames),
 		Results:       make([]result, 0, len(pr.Rows)),
 	}
 	if !pr.ApprovedAt.IsZero() {

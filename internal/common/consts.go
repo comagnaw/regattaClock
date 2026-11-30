@@ -358,6 +358,12 @@ const (
 	// and its results folder (internal/regatta publish_results.go,
 	// results-publisher.md).
 	PublishButtonText = "Publish"
+	// The optional school list (school_list.go).
+	SchoolListLabel           = "School list"
+	SchoolListIntro           = "Optional. A school list (JSON) names each school one way in the web results, and adds a renamed school's former name. The workbook and this app keep the Heat Sheet's names."
+	NoSchoolListText          = "None - school names publish as printed"
+	ChooseFileButtonText      = "Choose File"
+	SchoolListNotLoadedFormat = "The school list could not be loaded, so the web results were not written: %v"
 	// Race notes (race_note.go).
 	RaceNoteButtonText         = "Note"
 	RaceNoteSetButtonText      = "Note ✓"

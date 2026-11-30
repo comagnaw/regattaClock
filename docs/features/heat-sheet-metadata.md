@@ -143,8 +143,11 @@ In [schedule.go](../../internal/persona/store/schedule.go):
   the list. It is the archive tool's `schoolKey`, `canonSchool` and
   `formerNameOn` logic moved into the app.
 - **Shipped data:** none. The archive's list can be offered as an example file.
-- **Unknown names** publish as printed, and the publish report lists them so
-  the list's owner can add aliases.
+- **Unknown names** publish as printed, and are listed in the app's log on
+  each publish so the list's owner can add aliases.
+- **A list that can't be loaded** stops the web results from being written,
+  with the reason shown; other destinations are written as usual. Names are
+  never published from a half-read list.
 - **Where it applies:** the web results only. The Excel results workbook and
   the app's own screens keep the Heat Sheet's names.
 
@@ -361,8 +364,10 @@ Each phase is its own PR, in this order.
    (seed, `EXH`). `Revision` adds the new fields only when a race has any, so
    after the upgrade only races that gain published content show
    **Re-publish**.
-5. **School list.** `internal/schools`, the PFT setting, and the school names
-   and `formerName` in the web results.
+5. **School list (built 2026-11-29).** `internal/schools`, the PFT setting
+   (Publish Destinations → School list, recorded in `finish.json`), and the
+   school names and `formerName` in the web results. The archive's own
+   `schools.json` loads as a school list unchanged.
 6. **Cancel race.** Already a TODO; it adds `races[].cancelled`.
 7. **Later: normalization**, with the Heat Sheet Creator persona.
 

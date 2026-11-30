@@ -211,3 +211,30 @@ func TestWrite_HeatSheetMetadata(t *testing.T) {
 	}
 	checkContract(t, "Write() with Heat Sheet metadata", data)
 }
+
+func TestWrite_FormerNames(t *testing.T) {
+	races := []publish.PublishableRace{{
+		RaceNumber: 1, Title: "Race 1 - W-2x", WinningTime: "06:00.0",
+		Lanes:       map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy High"}},
+		FormerNames: map[int]string{1: "Beagle High"},
+		Rows:        []publish.Row{{Place: "1", Lane: "1", School: "Snoopy High", FormerName: "Beagle High", Time: "06:00.0"}},
+	}}
+	path := filepath.Join(t.TempDir(), "r.json")
+	if err := Write(path, meta, races, publish.Ledger{1: {Revision: "r1", PublishedAt: publishedAt}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	var f file
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	if f.Races[0].Lanes["1"].FormerName != "Beagle High" || f.Races[0].Results[0].FormerName != "Beagle High" {
+		t.Errorf("race = %+v", f.Races[0])
+	}
+	// A carried-forward row keeps its former name.
+	pub, err := Read(path)
+	if err != nil || pub.Rows[1][0].FormerName != "Beagle High" {
+		t.Errorf("Read() rows = %+v, %v", pub.Rows[1], err)
+	}
+	checkContract(t, "Write() with former names", data)
+}

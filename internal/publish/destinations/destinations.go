@@ -24,8 +24,12 @@ type Kind struct {
 	// for a destination that should only ever carry results (RegattaCentral:
 	// no API calls spent on races not yet rowed).
 	TakesSchedule bool
-	Available     bool
-	New           func() publish.Destination
+	// TakesSchoolList: the destination publishes school names from the
+	// PFT's optional school list, with former names (the web results only;
+	// the workbook keeps the Heat Sheet's names).
+	TakesSchoolList bool
+	Available       bool
+	New             func() publish.Destination
 }
 
 // Kinds is every destination kind, in display order. New kinds are added by
@@ -41,12 +45,13 @@ var Kinds = []Kind{
 		New:           func() publish.Destination { return spreadsheet.Destination{} },
 	},
 	{
-		ID:            store.DestinationWebJSON,
-		Label:         common.DestinationWebJSONLabel,
-		NeedsFolder:   true,
-		TakesSchedule: true,
-		Available:     true,
-		New:           func() publish.Destination { return webjson.Destination{} },
+		ID:              store.DestinationWebJSON,
+		Label:           common.DestinationWebJSONLabel,
+		NeedsFolder:     true,
+		TakesSchedule:   true,
+		TakesSchoolList: true,
+		Available:       true,
+		New:             func() publish.Destination { return webjson.Destination{} },
 	},
 	{
 		ID:    store.DestinationRegattaCentral,

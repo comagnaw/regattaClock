@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -447,6 +448,24 @@ func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 		return
 	}
 
+	// The school list, for the destinations that take one: loaded now, and
+	// those destinations skipped if it can't be (never published with
+	// different names).
+	var mapSchools func([]publish.PublishableRace) ([]publish.PublishableRace, []string)
+	if slices.ContainsFunc(targets, func(t publishTarget) bool { return t.kind.TakesSchoolList }) {
+		m, err := r.schoolMapper()
+		if err != nil {
+			applog.Error("school list not loaded", "component", "publish", "error", err)
+			problems = append(problems, fmt.Sprintf(common.SchoolListNotLoadedFormat, err))
+			targets = slices.DeleteFunc(targets, func(t publishTarget) bool { return t.kind.TakesSchoolList })
+			if len(targets) == 0 {
+				r.showPublishError(strings.Join(problems, "\n\n"))
+				return
+			}
+		}
+		mapSchools = m
+	}
+
 	now := time.Now()
 	meta := r.publishMeta()
 	meta.WrittenAt = now
@@ -457,8 +476,17 @@ func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 	r.publishes.Go(func() {
 		ledgers := make([]publish.Ledger, len(targets))
 		errs := make([]error, len(targets))
+		unknown := make([][]string, len(targets))
 		for i, t := range targets {
-			ledgers[i], errs[i] = publishResults(t.kind.New(), t.path, n, meta, skeleton, approved, now)
+			var mapper func([]publish.PublishableRace) []publish.PublishableRace
+			if t.kind.TakesSchoolList && mapSchools != nil {
+				mapper = func(races []publish.PublishableRace) []publish.PublishableRace {
+					out, names := mapSchools(races)
+					unknown[i] = names
+					return out
+				}
+			}
+			ledgers[i], errs[i] = publishResultsWith(t.kind.New(), t.path, n, meta, skeleton, approved, now, mapper)
 		}
 		fyne.Do(func() {
 			scheduleWritten := false
@@ -473,6 +501,11 @@ func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 					continue
 				}
 				applog.Info("results published", "component", "publish", "race", n, "schedule", scheduleOnly, "kind", t.kind.ID, "path", t.path)
+				if len(unknown[i]) > 0 {
+					// Published as printed; listed so the school list's owner
+					// can add them.
+					applog.Warn("school names not in the school list", "component", "publish", "kind", t.kind.ID, "names", unknown[i])
+				}
 				r.setLedger(t.kind.ID, ledgers[i])
 				scheduleWritten = scheduleWritten || t.kind.TakesSchedule
 			}
@@ -495,6 +528,15 @@ func (r *Regatta) publishTargets(n int, scheduleOnly bool) {
 // the ledger now in the file. Output belonging to another regatta
 // (meta.RegattaKey) is refused, never merged into or overwritten.
 func publishResults(dest publish.Destination, path string, n int, meta publish.Meta, skeleton, approved []publish.PublishableRace, now time.Time) (publish.Ledger, error) {
+	return publishResultsWith(dest, path, n, meta, skeleton, approved, now, nil)
+}
+
+// publishResultsWith is publishResults with mapSchools, when not nil,
+// applied to the races just before they are written: the school list's names
+// for a destination that takes it. The ledger is unaffected - revisions come
+// from the printed names.
+func publishResultsWith(dest publish.Destination, path string, n int, meta publish.Meta, skeleton, approved []publish.PublishableRace, now time.Time,
+	mapSchools func([]publish.PublishableRace) []publish.PublishableRace) (publish.Ledger, error) {
 	prev, err := dest.Read(path)
 	if err != nil {
 		return nil, err
@@ -503,6 +545,9 @@ func publishResults(dest publish.Destination, path string, n int, meta publish.M
 		return nil, err
 	}
 	races, ledger := mergePublished(n, skeleton, approved, prev, now)
+	if mapSchools != nil {
+		races = mapSchools(races)
+	}
 	if err := dest.Write(path, meta, races, ledger); err != nil {
 		return nil, err
 	}
