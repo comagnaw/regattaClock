@@ -42,6 +42,11 @@ const (
 	// StateApproved - primary team only. Referee Approval has been clicked.
 	// Unreachable for the secondary team.
 	StateApproved
+
+	// StateCancelled - primary team only. The primary finish timer cancelled
+	// the race (RaceResult.Cancelled); it takes precedence over every other
+	// state, since whatever timing was recorded will not be used.
+	StateCancelled
 )
 
 // DeriveTeamState computes one team's canonical state from its own
@@ -49,6 +54,8 @@ const (
 // full per-team milestone ladder this implements.
 func DeriveTeamState(start StartRecord, res RaceResult) TeamState {
 	switch {
+	case res.Cancelled != nil:
+		return StateCancelled
 	case res.Approved:
 		return StateApproved
 	case res.WinningTime != "":
@@ -85,16 +92,33 @@ func (s TeamState) DisplayText(team persona.Team) string {
 		return "Saved"
 	case StateApproved:
 		return "Official"
+	case StateCancelled:
+		return "Cancelled"
 	default:
 		return "Pending Start"
 	}
 }
 
-// CanPublish reports whether a race's result is official and ready for a
-// downstream consumer (a race-tree "View Results"/"Publish" button, or a
-// future persona's own gate) to act on.
+// StatusText is the race tree's status for one team's race: the state's
+// DisplayText, except that a cancelled race says why ("Cancelled: Weather").
+func StatusText(start StartRecord, res RaceResult, team persona.Team) string {
+	if res.Cancelled != nil {
+		return res.Cancelled.Text()
+	}
+	return DeriveTeamState(start, res).DisplayText(team)
+}
+
+// CanPublish reports whether a race is ready for the public: an approved
+// result, or a cancellation (published in place of results). It gates the
+// PFT's Publish and Note buttons.
 func CanPublish(res RaceResult) bool {
-	return res.Approved
+	return HasOfficialResult(res) || res.Cancelled != nil
+}
+
+// HasOfficialResult reports whether a race has an approved result to show -
+// the gate for a "View Results" button. A cancelled race has none.
+func HasOfficialResult(res RaceResult) bool {
+	return res.Approved && res.Cancelled == nil
 }
 
 // CanTrackWallClock reports whether a race has a recorded start time, the

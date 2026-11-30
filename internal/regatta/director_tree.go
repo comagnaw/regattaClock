@@ -76,7 +76,7 @@ func (r *Regatta) refreshDirectorRow(row *raceRow) {
 	// same reason boatCount/scheduledTime are refreshed here rather than set
 	// once in newRaceRow.
 	if row.resultsBtn != nil {
-		if store.CanPublish(res) {
+		if store.HasOfficialResult(res) {
 			row.resultsBtn.Enable()
 		} else {
 			row.resultsBtn.Disable()
@@ -101,7 +101,7 @@ func (r *Regatta) directorStartCells(n int) (restarts, start string) {
 // directorFinishCells returns the winning-time and status text for race n
 // from the primary team's timing files, plus the RaceResult itself so a
 // caller (refreshDirectorRow, gating the View Results button via
-// store.CanPublish) doesn't need to re-fetch it. Status always reflects the
+// store.HasOfficialResult) doesn't need to re-fetch it. Status always reflects the
 // canonical team state (race-state-machine.md), not just whether the finish
 // timer has begun - the RD sees "On the Water" the moment the ST records a
 // start, same as every other persona's tree, via the zero-value RaceResult

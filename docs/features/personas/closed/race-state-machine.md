@@ -178,6 +178,7 @@ render one shared vocabulary via `TeamState.DisplayText(team)`
 | `StatePendingApproval` | **Pending Approval** | *(unreachable)* | Primary team only: `RaceResult.StoppedAt != nil`, `WinningTime == ""`, not yet `Approved` — the primary FT clicked Stop, awaiting Referee Approval. Genuinely reachable from persisted data (see the `PendingApproval` explanation above), not a live-only preview. |
 | `StateSaved` | *(unreachable)* | **Saved** | Secondary team only: `WinningTime != ""`, not yet `Approved` — Save and Close clicked. This *is* their terminal state, not "pending" — `WinningTime` is only ever written for the primary team together with `Approved = true` in the same atomic write (`persistFinish`), so this combination cannot occur for primary at all. |
 | `StateApproved` | **Official** | *(unreachable)* | Referee Approval clicked — `RaceResult.Approved = true`. |
+| `StateCancelled` | **Cancelled: *reason*** (e.g. "Cancelled: Weather") | *(unreachable)* | The primary FT's **Cancel Race** — `RaceResult.Cancelled != nil`. Takes precedence over every other state; any timing recorded before it is kept but unused. `store.StatusText` adds the reason. Added 2026-11-29. |
 
 **"Official" terminology is an open research item, not fully settled.**
 "Official" matches RegattaCentral's own vocabulary and the referee's real
@@ -259,6 +260,7 @@ ordinary Phase 0 `Scheduled` only once the RD applies it.
 | Stop / awaiting approval | `RaceResult.StoppedAt` | **Primary Finish Timer only** | `timing/primary/finish.json` | `recordStop` — clock Stop click (`internal/clock/persist.go`); never set for the secondary team |
 | Winning time / lap rows | `RaceResult.WinningTime`, `.Rows` | Finish Timer (own team) | same | `persistFinish` (`internal/clock/persist.go`) |
 | Official approval | `RaceResult.Approved`, `.ApprovedAt` | **Primary Finish Timer only** | `timing/primary/finish.json` | Referee Approval → `persistFinish(true)` (`internal/clock/buttons.go`'s `refereeApprovalFunc`) |
+| Cancellation | `RaceResult.Cancelled` | **Primary Finish Timer only** | `timing/primary/finish.json` | **Cancel Race** / **Un-cancel** → `setRaceCancelled` (`internal/regatta/cancel_race.go`) |
 | Secondary commit (never official) | `RaceResult.Approved` (permanently `false`) | Secondary Finish Timer | `timing/secondary/finish.json` | Save and Close → `persistFinish(false)` (`buttons.go`'s `initSave`) |
 | Downstream publish/post tracking | e.g. `{raceNumber: Revision}` | REP / SOM / STM, each independently | Per consumer, **not** a `regattaData` results file. REP (built) keeps its ledger in the published workbook's hidden `_regattaClock` sheet. SOM and STM are expected to use Fyne `Preferences`. | The consumer's own publish action |
 

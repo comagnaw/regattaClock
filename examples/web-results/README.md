@@ -46,7 +46,7 @@ Anything that can read JSON can show these results. Readers **must ignore fields
 | `races[].winningTime` | The winner's time. |
 | `races[].approvedAt`, `races[].publishedAt` | When the referee approved it, and when it was published (UTC). |
 | `races[].revision` | Changes whenever anything visible in the race changes. |
-| `races[].cancelled` | Optional. `{reason, note}` for a race that was cancelled: `reason` is `weather`, `water` (water / course conditions) or `other` (then `note` says why). Its `results` are empty; its `lanes` still list the boats entered. |
+| `races[].cancelled` | Optional. `{reason, note}` for a race that was cancelled: `reason` is `weather`, `water` (water / course conditions) or `other` (then `note` says why). Its `results` are empty; its `lanes` still list the boats entered. The PFT writes it when it cancels a race (**Cancel Race**). |
 | `regatta.cancelled` | Optional. The same shape for a regatta cancelled outright. Its `races` list is empty. |
 | `races[].progression` | Optional. A heat's advancement rule, e.g. `Top 3 to Final` or `Top 2 to Final, Next 2 to Petite Final`. Imported past results use one wording: the first rule is `Top N to <round>` and each later one `Next N to <round>` (the places just behind), with `N` a plain number and the round `Final`, `Semi Final`, `Petite Final` or `Grand Final`. The app writes the Heat Sheet's wording as printed (`3 to Semi Finals`). The page shows it after the race title. |
 | `races[].note` | Optional. A remark about the whole race, e.g. `No splits recorded. Only order of finish and winning time.` The page shows it under the race title. The PFT adds it with a race's **Note** button; imported past results carry it too. |

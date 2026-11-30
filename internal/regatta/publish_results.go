@@ -560,9 +560,10 @@ func publishResultsWith(dest publish.Destination, path string, n int, meta publi
 //   - still approved: rendered from the current result, so a correction made
 //     since it was published goes out too (its ledger entry is re-stamped only
 //     when its Revision actually moved);
-//   - no longer approved: its previously published rows are carried forward
-//     from the old workbook, so an un-approve never silently erases a result
-//     the public has already seen.
+//   - no longer approved (or cancelled): its previously published rows, or
+//     cancellation, are carried forward from the old output, so an
+//     un-approve or un-cancel never silently erases what the public has
+//     already seen.
 //
 // A ledger race that is no longer on the schedule has no block and drops out.
 func mergePublished(n int, skeleton, approved []publish.PublishableRace, prev publish.Published, now time.Time) ([]publish.PublishableRace, publish.Ledger) {
@@ -589,6 +590,9 @@ func mergePublished(n int, skeleton, approved []publish.PublishableRace, prev pu
 		}
 		if wasPublished {
 			races[i].Rows = prev.Rows[num]
+			if c, ok := prev.Cancelled[num]; ok {
+				races[i].Cancelled = &c
+			}
 			ledger[num] = old
 		}
 	}
@@ -629,7 +633,7 @@ type publishState struct {
 }
 
 // derivePublishState maps a race's approval and published revision to its
-// button: nothing to publish until approved (store.CanPublish); "Published"
+// button: nothing to publish until approved or cancelled (store.CanPublish); "Published"
 // while the workbook matches the current result (still pressable, to force a
 // rewrite); "Re-publish", highlighted, once the approved result has moved on.
 func derivePublishState(canPublish bool, revision, publishedRev string, published bool) publishState {

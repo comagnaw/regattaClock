@@ -11,6 +11,7 @@ import (
 
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/filesystem"
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/publish"
 )
 
@@ -26,7 +27,7 @@ var ErrOtherRegatta = publish.ErrOtherRegatta
 // Read loads path's ledger and published rows. A missing file is not an
 // error - nothing has been published yet - and returns an empty Published.
 func Read(path string) (Published, error) {
-	out := Published{Ledger: Ledger{}, Rows: map[int][]publish.Row{}}
+	out := Published{Ledger: Ledger{}, Rows: map[int][]publish.Row{}, Cancelled: map[int]store.Cancellation{}}
 
 	f, err := excelize.OpenFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -64,6 +65,13 @@ func Read(path string) (Published, error) {
 			entry.PublishedAt, _ = time.Parse(time.RFC3339, row[2])
 		}
 		out.Ledger[n] = entry
+		if len(row) > ledgerCancelledCol-1 && row[ledgerCancelledCol-1] != common.EmptyString {
+			c := store.Cancellation{Reason: row[ledgerCancelledCol-1]}
+			if len(row) > ledgerCancelNoteCol-1 {
+				c.Note = row[ledgerCancelNoteCol-1]
+			}
+			out.Cancelled[n] = c
+		}
 	}
 
 	sheet := common.ResultsSheetName
@@ -77,7 +85,9 @@ func Read(path string) (Published, error) {
 		if err != nil {
 			continue
 		}
-		if _, published := out.Ledger[n]; published {
+		if _, cancelled := out.Cancelled[n]; cancelled {
+			out.Rows[n] = []publish.Row{} // its Place row holds the cancellation, not results
+		} else if _, published := out.Ledger[n]; published {
 			out.Rows[n] = readBlockRows(f, sheet, origin)
 		}
 	}

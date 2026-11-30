@@ -346,3 +346,46 @@ func TestBuildView_CarriesProgressionAndNote(t *testing.T) {
 		t.Errorf("ScheduleView progression = %q", sv[0].Progression)
 	}
 }
+
+func TestBuildView_CancelledRaceHasNoResults(t *testing.T) {
+	res := approvedResult() // timing recorded before the cancellation
+	res.Approved, res.ApprovedAt = false, nil
+	res.Cancelled = &store.Cancellation{Reason: store.CancelWeather}
+	fin := &store.FinishLog{Races: map[int]store.RaceResult{1: res}}
+
+	got := BuildView(sampleSchedule(), fin)
+	if len(got) != 1 {
+		t.Fatalf("BuildView() = %+v, want the cancelled race", got)
+	}
+	pr := got[0]
+	if pr.Cancelled == nil || pr.Cancelled.Reason != store.CancelWeather || len(pr.Rows) != 0 ||
+		pr.WinningTime != "" || len(pr.Lanes) != 2 {
+		t.Errorf("cancelled race = %+v, want its cancellation and lanes, no results", pr)
+	}
+}
+
+func TestRevision_CoversCancellation(t *testing.T) {
+	base := PublishableRace{Title: "Race 2"}
+	weather := base
+	weather.Cancelled = &store.Cancellation{Reason: store.CancelWeather}
+	water := base
+	water.Cancelled = &store.Cancellation{Reason: store.CancelWater}
+	noted := base
+	noted.Cancelled = &store.Cancellation{Reason: store.CancelWeather, Note: "lightning"}
+	at := weather
+	at.Cancelled = &store.Cancellation{Reason: store.CancelWeather, At: time.Now()}
+
+	revs := map[string]bool{}
+	for _, pr := range []PublishableRace{base, weather, water, noted} {
+		revs[Revision(pr)] = true
+	}
+	if len(revs) != 4 {
+		t.Errorf("revisions not all distinct: %v", revs)
+	}
+	if Revision(at) != Revision(weather) {
+		t.Error("the cancellation's time moved the revision; only what the public sees should")
+	}
+	if Revision(base) != oldRevision(base) {
+		t.Error("a race that was never cancelled changed revision")
+	}
+}

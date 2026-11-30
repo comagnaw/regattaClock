@@ -292,3 +292,38 @@ func TestLayout_MatchesExampleWorkbook(t *testing.T) {
 		}
 	}
 }
+
+func TestWrite_CancelledRace(t *testing.T) {
+	races := fixtureRaces()
+	races[1].Cancelled = &store.Cancellation{Reason: store.CancelWeather, Note: "lightning"}
+	path := filepath.Join(t.TempDir(), "results.xlsx")
+	ledger := Ledger{
+		1: {Revision: "abc123", PublishedAt: publishedAt},
+		2: {Revision: "def456", PublishedAt: publishedAt},
+	}
+	if err := Write(path, Meta{Name: "R", Date: "D", RegattaKey: "k"}, races, ledger); err != nil {
+		t.Fatal(err)
+	}
+	f := openT(t, path)
+	origin := BlockOrigin(1)
+	if v, _ := f.GetCellValue(common.ResultsSheetName, cell(FirstLaneCol, origin+RowPlace)); v != "Cancelled: Weather (lightning)" {
+		t.Errorf("race 2 place row = %q", v)
+	}
+	if v, _ := f.GetCellValue(common.ResultsSheetName, cell(LaneCol(3), origin+RowSchool)); v != "Lucy" {
+		t.Errorf("race 2 lane 3 = %q, want its entry kept", v)
+	}
+
+	pub, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := pub.Cancelled[2]; !ok || c.Reason != store.CancelWeather || c.Note != "lightning" {
+		t.Errorf("Read() cancelled = %+v", pub.Cancelled)
+	}
+	if len(pub.Rows[2]) != 0 {
+		t.Errorf("Read() rows for the cancelled race = %+v, want none", pub.Rows[2])
+	}
+	if _, ok := pub.Cancelled[1]; ok || len(pub.Rows[1]) != 2 {
+		t.Errorf("race 1 = cancelled %v, rows %+v; want its results", ok, pub.Rows[1])
+	}
+}

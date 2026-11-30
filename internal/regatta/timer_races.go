@@ -40,6 +40,7 @@ type raceRow struct {
 	timeBtn    *widget.Button // finish timer
 	publishBtn *widget.Button // primary finish timer
 	noteBtn    *widget.Button // primary finish timer: the race note
+	cancelBtn  *widget.Button // primary finish timer: Cancel Race / Un-cancel
 	resultsBtn *widget.Button // director, awards
 }
 
@@ -111,7 +112,9 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 			row.publishBtn.Disable()
 			row.noteBtn = widget.NewButton(common.RaceNoteButtonText, func() { r.editRaceNote(n) })
 			row.noteBtn.Disable()
-			action = fixedCell(r.finishActionWidth(), container.NewGridWithColumns(3, row.timeBtn, row.noteBtn, row.publishBtn))
+			row.cancelBtn = widget.NewButton(common.CancelRaceButtonText, func() { r.toggleCancelRace(n) })
+			action = fixedCell(r.finishActionWidth(),
+				container.NewGridWithColumns(4, row.timeBtn, row.cancelBtn, row.noteBtn, row.publishBtn))
 		}
 
 	case persona.RoleDirector, persona.RoleAwards:
@@ -225,9 +228,9 @@ func (r *Regatta) refreshStartRow(row *raceRow) {
 }
 
 // raceProgressStatus maps a team's timing state to the shared display text
-// every race tree uses.
+// every race tree uses ("Cancelled: Weather" for a cancelled race).
 func raceProgressStatus(start store.StartRecord, res store.RaceResult, team persona.Team) string {
-	return store.DeriveTeamState(start, res).DisplayText(team)
+	return store.StatusText(start, res, team)
 }
 
 // raceLockedByFinish reports whether the finish timer has begun race n (a
@@ -268,14 +271,15 @@ func (r *Regatta) refreshFinishRow(row *raceRow) {
 	row.progress.SetText(raceProgressStatus(rec, res, r.session.Team))
 	r.refreshPublishButton(row, res)
 	r.refreshNoteButton(row, res)
+	r.refreshCancelButton(row, res)
 }
 
 // finishActionWidth is a finish timer row's action cell: Time Race, plus
-// Publish for the primary finish timer. Shared by the row and the header so
+// Cancel Race, Note and Publish for the primary finish timer. Shared by the row and the header so
 // the columns stay aligned.
 func (r *Regatta) finishActionWidth() float32 {
 	if r.isPublisher() {
-		return timeRaceColWidth + noteColWidth + publishColWidth
+		return timeRaceColWidth + cancelColWidth + noteColWidth + publishColWidth
 	}
 	return timeRaceColWidth
 }
