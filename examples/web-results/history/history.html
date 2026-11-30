@@ -59,7 +59,7 @@
   th.sorted.asc::after { content: " \25B4"; }
   tr.school { cursor: pointer; }
   tr.school:hover td { background: var(--bar); }
-  tr.detail td { background: var(--bar); padding: 0; }
+  tr.detail > td { background: var(--bar); padding: 0; }
   tr.detail table { font-size: .85rem; }
   .former { color: var(--muted); font-size: .8rem; }
   .g { color: var(--gold); } .s { color: var(--silver); } .b { color: var(--bronze); }
@@ -179,20 +179,26 @@
       { label: "Flight 1/2/3", get: function (s) { return sumPlace(s.placings.flight); }, text: function (s) { return placing(s.placings.flight); } },
       { label: "1sts, any race", get: function (s) { return s.firsts; } }
     ];
-    var open = {};
-    var t = table("schools", cols, rows, function (s, tr, body, width) {
-      tr.className = "school";
-      tr.onclick = function () {
-        if (open[s.school]) { body.removeChild(open[s.school]); delete open[s.school]; return; }
-        var d = el("tr", { "class": "detail" }, [el("td", { colspan: String(width) }, [
-          el("div", { "class": "sub", text: "By season" }), seasonDetail(s),
-          el("div", { "class": "sub", text: "By boat class" + (season ? SEP + season : ", all seasons") }), boatDetail(s)])]);
-        tr.parentNode.insertBefore(d, tr.nextSibling);
-        open[s.school] = d;
-      };
-    });
+    var t = table("schools", cols, rows, expandable(function (s) {
+      return [el("div", { "class": "sub", text: "By season" }), seasonDetail(s),
+              el("div", { "class": "sub", text: "By boat class" + (season ? SEP + season : ", all seasons") }), boatDetail(s)];
+    }));
     return card("Schools" + (season ? SEP + season : ""), t,
       rows.length + " schools. Click a school for its record by season and by boat class. Athletes are seats raced (rowers plus coxswains), not different people.");
+  }
+
+  // expandable makes each table row open (and close) a detail row below it,
+  // filled by detail(row).
+  function expandable(detail) {
+    return function (r, tr, body, width) {
+      var d = null;
+      tr.className = "school";
+      tr.onclick = function () {
+        if (d) { body.removeChild(d); d = null; return; }
+        d = el("tr", { "class": "detail" }, [el("td", { colspan: String(width) }, detail(r))]);
+        tr.parentNode.insertBefore(d, tr.nextSibling);
+      };
+    };
   }
 
   function seasonDetail(s) {
@@ -297,8 +303,22 @@
   function viewSeasons() {
     var cols = [{ label: "Season", get: function (r) { return r.season; } },
                 { label: "Regattas", get: function (r) { return r.regattas; } }].concat(countCols);
-    return card("Seasons", table("seasons", cols, state.data.seasons),
-      "Events are distinct events raced in the season, as published.");
+    return card("Seasons", table("seasons", cols, state.data.seasons, expandable(regattaDetail)),
+      "Click a season for its regattas. Events are distinct events raced in the season, as published.");
+  }
+
+  // A season's counts broken out by regatta, in date order.
+  function regattaDetail(y) {
+    var rows = state.data.regattas.filter(function (r) { return r.season === y.season; });
+    var cols = [{ label: "Regatta" }, { label: "Date" }].concat(countCols);
+    return [el("div", { "class": "sub", text: y.season + SEP + rows.length + (rows.length === 1 ? " regatta" : " regattas") }),
+      el("table", {}, [
+        el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.label, title: c.title || "" }); }))]),
+        el("tbody", {}, rows.map(function (r) {
+          return el("tr", {}, [el("td", { text: r.name + (r.cancelled ? SEP + "cancelled" : "") }), el("td", { text: r.date })]
+            .concat(countCols.map(function (c) { return el("td", { text: num(c.get(r)) }); })));
+        }))
+      ])];
   }
 
   function viewRegattas() {

@@ -46,7 +46,7 @@ The counting rules are in [the prototype's README](../../examples/web-results/hi
   - **Mix of classes:** each school's boats in each class, as a share of all its boats. Sort a class to see who races it most.
   - **One class** (for example 1x): its schools ranked by Final placings, with each school's boats and share in that class.
 - **Longest participation.**
-- **Seasons.**
+- **Seasons:** click a season for its counts by regatta.
 - **Regattas.**
 
 Over the archive it reports:
