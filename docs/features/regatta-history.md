@@ -13,6 +13,7 @@ That history can answer questions no single results page does:
 
 - which schools win Finals, season by season;
 - which schools have taken part longest;
+- which boat classes each school races most, and where it places in each (added 2026-11-30);
 - how many boats, athletes and events each regatta and season had.
 
 ## What it must not do
@@ -28,6 +29,7 @@ The counting rules are in [the prototype's README](../../examples/web-results/hi
 - **Boats:** boats that raced. Exhibition, DQ and DNF count; scratched and DNS don't.
 - **Athletes:** seats raced (8+ = 9, 4+ = 5, 4x = 4, 2x = 2, 1x = 1; a bare 4 or 8 is coxed).
 - **Events:** the distinct events raced, as published.
+- **Boat class:** the boat alone, without gender or level (`1x`, `2x`, `4x`, `4+`, `8+`), so `M-1-8+` and `W-Jr-8+` are both `8+`.
 - **Placings:** 1st, 2nd and 3rd by round:
   - Final and Grand Final, the headline;
   - each flight's top 3 (decided 2026-11-30);
@@ -37,9 +39,12 @@ The counting rules are in [the prototype's README](../../examples/web-results/hi
 
 ## Phase 1: try it locally (built)
 
-`build-history.js` runs over a folder of results files and writes `history.json`, and `history.html` shows it. The page has four views, with a season filter and a school filter:
+`build-history.js` runs over a folder of results files and writes `history.json`, and `history.html` shows it. The page has five views, with a season filter and a school filter:
 
-- **Schools:** sortable; click a school for its season-by-season record.
+- **Schools:** sortable; click a school for its record by season and by boat class.
+- **Boat classes:**
+  - **Mix of classes:** each school's boats in each class, as a share of all its boats. Sort a class to see who races it most.
+  - **One class** (for example 1x): its schools ranked by Final placings, with each school's boats and share in that class.
 - **Longest participation.**
 - **Seasons.**
 - **Regattas.**
@@ -48,7 +53,8 @@ Over the archive it reports:
 
 - 115 regattas and 111 schools;
 - 23,708 boats raced, with seats unknown for 16 boats in races mixing boat sizes;
-- 155,821 seats.
+- 155,821 seats;
+- boat classes 1x, 2x, 4x, 4+ and 8+, with 23,692 of the boats classed (all but the 16 unknown).
 
 ## Phase 2: on Google Sites (only if phase 1 proves useful)
 
@@ -60,6 +66,6 @@ Over the archive it reports:
 
 ## Open questions
 
-- **Which views matter most** once you've used phase 1? For example: a school's record by event, or head-to-head between schools.
+- **Which views matter most** once you've used phase 1? For example: a school's record by full event (`W-1-8+` rather than `8+`), boat-class trends by season, or head-to-head between schools.
 - **Should a race with no flight count as a Final** when it's the only race of its event at the regatta? There are 279 such races in the archive. Today they count as "Other".
 - **Whether to publish it at all,** or keep it as a tool for the organizers.

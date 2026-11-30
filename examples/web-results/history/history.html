@@ -64,6 +64,9 @@
   .former { color: var(--muted); font-size: .8rem; }
   .g { color: var(--gold); } .s { color: var(--silver); } .b { color: var(--bronze); }
   .status { padding: 24px; text-align: center; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+  .chips button[aria-pressed=true] { background: var(--head); color: var(--head-ink); border-color: var(--head); }
+  .sub { color: var(--muted); font-size: .8rem; padding: 8px 8px 2px; text-align: left; }
 </style>
 </head>
 <body>
@@ -72,6 +75,7 @@
   <div class="meta" id="meta">Loading…</div>
   <nav id="tabs">
     <button data-view="schools">Schools</button>
+    <button data-view="boats">Boat classes</button>
     <button data-view="participation">Longest participation</button>
     <button data-view="seasons">Seasons</button>
     <button data-view="regattas">Regattas</button>
@@ -87,7 +91,7 @@
   "use strict";
   var SEP = " · ";
   var ROUND_LABELS = { final: "Final", flight: "Flight", heat: "Heat", semi: "Semi-final", petite: "Petite Final", other: "Other" };
-  var state = { data: null, view: "schools", sort: {} };
+  var state = { data: null, view: "schools", sort: {}, boat: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs, kids) {
@@ -104,16 +108,20 @@
       el("span", { "class": "s", text: num(p[1]) }), " / ", el("span", { "class": "b", text: num(p[2]) })]);
   }
 
+  function firstsOf(placings) {
+    var n = 0;
+    state.data.rounds.forEach(function (r) { n += placings[r][0]; });
+    return n;
+  }
+
   // A school's figures for the chosen season, or all seasons.
   function schoolView(s, season) {
     if (!season) { return s; }
     var y = s.bySeason[season];
     if (!y || !y.boats) { return null; }
-    var firsts = 0;
-    state.data.rounds.forEach(function (r) { firsts += y.placings[r][0]; });
     return { school: s.school, formerNames: s.formerNames, seasons: 1, firstSeason: season, lastSeason: season,
              longestRun: null, regattas: y.regattas, boats: y.boats, athletes: y.athletes,
-             placings: y.placings, firsts: firsts, bySeason: s.bySeason };
+             placings: y.placings, firsts: firstsOf(y.placings), byBoat: y.byBoat, bySeason: s.bySeason };
   }
 
   // A sortable table: cols are {label, get, text?}; rows are objects.
@@ -149,11 +157,16 @@
   }
   function sumPlace(p) { return p[0] * 10000 + p[1] * 100 + p[2]; }
 
-  function viewSchools() {
+  // The schools for the chosen season that match the School filter.
+  function schoolRows() {
     var season = $("season").value, q = $("school").value.trim().toLowerCase();
-    var rows = state.data.schools.map(function (s) { return schoolView(s, season); }).filter(function (s) {
+    return state.data.schools.map(function (s) { return schoolView(s, season); }).filter(function (s) {
       return s && (!q || (s.school + " " + s.formerNames.join(" ")).toLowerCase().indexOf(q) >= 0);
     });
+  }
+
+  function viewSchools() {
+    var season = $("season").value, rows = schoolRows();
     var cols = [
       { label: "School", get: function (s) { return s.school; }, text: schoolCell },
       { label: "Seasons", get: function (s) { return s.seasons; } },
@@ -171,13 +184,15 @@
       tr.className = "school";
       tr.onclick = function () {
         if (open[s.school]) { body.removeChild(open[s.school]); delete open[s.school]; return; }
-        var d = el("tr", { "class": "detail" }, [el("td", { colspan: String(width) }, [seasonDetail(s)])]);
+        var d = el("tr", { "class": "detail" }, [el("td", { colspan: String(width) }, [
+          el("div", { "class": "sub", text: "By season" }), seasonDetail(s),
+          el("div", { "class": "sub", text: "By boat class" + (season ? SEP + season : ", all seasons") }), boatDetail(s)])]);
         tr.parentNode.insertBefore(d, tr.nextSibling);
         open[s.school] = d;
       };
     });
     return card("Schools" + (season ? SEP + season : ""), t,
-      rows.length + " schools. Click a school for its season-by-season record. Athletes are seats raced (rowers plus coxswains), not different people.");
+      rows.length + " schools. Click a school for its record by season and by boat class. Athletes are seats raced (rowers plus coxswains), not different people.");
   }
 
   function seasonDetail(s) {
@@ -192,6 +207,64 @@
           el("td", { text: num(v.athletes) })].concat(rounds.map(function (r) { return el("td", {}, [placing(v.placings[r])]); })));
       }))
     ]);
+  }
+
+  function boatDetail(s) {
+    var rounds = state.data.rounds;
+    var boats = state.data.boats.filter(function (b) { return s.byBoat[b]; });
+    return el("table", {}, [
+      el("thead", {}, [el("tr", {}, ["Boat class", "Boats", "Share", "Athletes"].concat(rounds.map(function (r) { return ROUND_LABELS[r] + " 1/2/3"; }))
+        .map(function (h) { return el("th", { text: h }); }))]),
+      el("tbody", {}, boats.map(function (b) {
+        var v = s.byBoat[b];
+        return el("tr", {}, [el("td", { text: b }), el("td", { text: num(v.boats) }), el("td", { text: pct(v.boats, s.boats) }),
+          el("td", { text: num(v.athletes) })].concat(rounds.map(function (r) { return el("td", {}, [placing(v.placings[r])]); })));
+      }))
+    ]);
+  }
+
+  function pct(n, of) { return of ? Math.round(100 * n / of) + "%" : ""; }
+
+  // Boat classes: the mix of classes each school races, or one class's
+  // placings. A school's share is its boats in a class out of all its boats.
+  function viewBoats() {
+    var season = $("season").value, boats = state.data.boats, boat = state.boat;
+    if (boat && boats.indexOf(boat) < 0) { boat = state.boat = ""; }
+    var chips = el("div", { "class": "chips" }, [""].concat(boats).map(function (b) {
+      return el("button", { "aria-pressed": String(b === boat), text: b || "Mix of classes",
+        onclick: function () { state.boat = b; setHash(); render(); } });
+    }));
+    var title = "Boat classes" + (boat ? SEP + boat : "") + (season ? SEP + season : "");
+    var cols, rows, note;
+    if (!boat) {
+      rows = schoolRows();
+      cols = [{ label: "School", get: function (s) { return s.school; }, text: schoolCell },
+              { label: "Boats", get: function (s) { return s.boats; } }].concat(boats.map(function (b) {
+        function n(s) { return s.byBoat[b] ? s.byBoat[b].boats : 0; }
+        return { label: b, title: "Share of the school's boats in " + b + "; sort to see who races it most",
+          get: function (s) { return s.boats ? n(s) / s.boats : 0; },
+          text: function (s) { return n(s) ? el("span", {}, [pct(n(s), s.boats), el("div", { "class": "former", text: num(n(s)) + (n(s) === 1 ? " boat" : " boats") })]) : ""; } };
+      }));
+      note = "Each school's boats by class, as a share of all its boats raced. Pick a class for its placings.";
+    } else {
+      rows = schoolRows().filter(function (s) { return s.byBoat[boat]; }).map(function (s) {
+        var v = s.byBoat[boat];
+        return { school: s.school, formerNames: s.formerNames, boats: v.boats, share: v.boats / s.boats,
+                 placings: v.placings, firsts: firstsOf(v.placings) };
+      });
+      if (!state.sort["boat-" + boat]) { state.sort["boat-" + boat] = { col: 3, asc: false }; }
+      cols = [{ label: "School", get: function (s) { return s.school; }, text: schoolCell },
+              { label: "Boats", get: function (s) { return s.boats; } },
+              { label: "Share", title: "Share of the school's boats raced in " + boat, get: function (s) { return s.share; },
+                text: function (s) { return Math.round(100 * s.share) + "%"; } },
+              { label: "Final 1/2/3", get: function (s) { return sumPlace(s.placings.final); }, text: function (s) { return placing(s.placings.final); } },
+              { label: "Flight 1/2/3", get: function (s) { return sumPlace(s.placings.flight); }, text: function (s) { return placing(s.placings.flight); } },
+              { label: "1sts, any race", get: function (s) { return s.firsts; } }];
+      note = rows.length + " schools raced " + boat + ". Share is the part of a school's boats raced in " + boat + ".";
+    }
+    var c = card(title, table(boat ? "boat-" + boat : "boat-mix", cols, rows), note);
+    c.insertBefore(chips, c.children[1]);
+    return c;
   }
 
   function viewParticipation() {
@@ -241,11 +314,16 @@
     return el("section", { "class": "card" }, [el("h2", { text: title }), note ? el("div", { "class": "note", text: note }) : null, body]);
   }
 
+  // The view's link: #schools, #boats or #boats/8+.
+  function setHash() {
+    history.replaceState(null, "", "#" + state.view + (state.view === "boats" && state.boat ? "/" + state.boat : ""));
+  }
+
   function render() {
     var main = $("main");
     main.textContent = "";
     Array.prototype.forEach.call($("tabs").children, function (b) { b.setAttribute("aria-selected", String(b.dataset.view === state.view)); });
-    var views = { schools: viewSchools, participation: viewParticipation, seasons: viewSeasons, regattas: viewRegattas };
+    var views = { schools: viewSchools, boats: viewBoats, participation: viewParticipation, seasons: viewSeasons, regattas: viewRegattas };
     main.appendChild(views[state.view]());
   }
 
@@ -258,10 +336,11 @@
     $("season").onchange = render;
     $("school").oninput = render;
     Array.prototype.forEach.call($("tabs").children, function (b) {
-      b.onclick = function () { state.view = b.dataset.view; history.replaceState(null, "", "#" + state.view); render(); };
+      b.onclick = function () { state.view = b.dataset.view; setHash(); render(); };
     });
-    var hash = location.hash.slice(1);
-    if (["schools", "participation", "seasons", "regattas"].indexOf(hash) >= 0) { state.view = hash; }
+    var hash = decodeURIComponent(location.hash.slice(1)).split("/");
+    if (["schools", "boats", "participation", "seasons", "regattas"].indexOf(hash[0]) >= 0) { state.view = hash[0]; }
+    if (state.view === "boats" && hash[1]) { state.boat = hash[1]; }
     render();
   }
 

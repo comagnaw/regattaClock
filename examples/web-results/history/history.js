@@ -4,7 +4,7 @@
  * buildHistory(files) turns parsed web results files (results-*.json,
  * schemaVersion 1, as regattaClock publishes them) into one history object:
  * per school, per season and per regatta counts, and 1st/2nd/3rd placings by
- * round. It reads only the published files and never an athlete's name: the
+ * round and by boat class. It reads only the published files and never an athlete's name: the
  * athlete count is the seats in each boat that raced, from its boat class.
  *
  * Plain functions with no Node or browser APIs, so the same file runs in Node
@@ -33,35 +33,47 @@ function roundOf(flightInfo) {
   return 'other';
 }
 
+// Boat classes in the order the page shows them; any other class follows.
+var BOAT_ORDER = ['1x', '2x', '4x', '4+', '8+'];
+
 /**
- * seatsOf is the number of athletes in one boat code: the rowers ("4" in
- * "4x"), plus one for a coxswain ("+"). A bare 4 or 8 is a coxed boat, as
- * Heat Sheets print it ("M-1-4"). 0 when code names no boat.
+ * boatCode is one boat code written the same way: "4x", "4+", "8+". A bare
+ * 4 or 8 is a coxed boat, as Heat Sheets print it ("M-1-4"); a bare 1 or 2
+ * is a sculling boat. '' when code names no boat.
  */
-function seatsOf(code) {
+function boatCode(code) {
   var m = /^(\d)([x+-]?)$/.exec(String(code || '').trim());
-  if (!m) { return 0; }
-  var rowers = Number(m[1]);
-  if (m[2] === '+' || (m[2] === '' && (rowers === 4 || rowers === 8))) { return rowers + 1; }
-  return rowers;
+  if (!m) { return ''; }
+  var type = m[2] || (m[1] === '4' || m[1] === '8' ? '+' : 'x');
+  return m[1] + type;
 }
 
 /**
- * boatSizes lists the distinct seat counts an event names: one for
+ * seatsOf is the number of athletes in one boat code: the rowers ("4" in
+ * "4x"), plus one for a coxswain ("+"). 0 when code names no boat.
+ */
+function seatsOf(code) {
+  var c = boatCode(code);
+  if (!c) { return 0; }
+  return Number(c.charAt(0)) + (c.charAt(1) === '+' ? 1 : 0);
+}
+
+/**
+ * boatCodes lists the distinct boat classes an event names: one for
  * "M-1-4+", two for "W-1x & M-2x" or "M-1-4x/2x". The boat is the last
  * "-"-separated part of each event; "/" between boats lists several.
  */
-function boatSizes(event) {
-  var sizes = [];
+function boatCodes(event) {
+  var codes = [];
   String(event || '').split(/\s*&\s*/).forEach(function (part) {
     var dash = part.lastIndexOf('-');
     var boats = (dash >= 0 ? part.slice(dash + 1) : part).split('/');
     boats.forEach(function (b) {
-      var n = seatsOf(b);
-      if (n > 0 && sizes.indexOf(n) < 0) { sizes.push(n); }
+      var c = boatCode(b);
+      if (c && codes.indexOf(c) < 0) { codes.push(c); }
     });
   });
-  return sizes;
+  return codes;
 }
 
 // A boat code written with its type ("2x", "4+", as in "W-Jr-2x" or
@@ -69,22 +81,28 @@ function boatSizes(event) {
 var INFO_BOAT = /(?:^|[\s\-.])(\d)([xX+])(?=$|[\s,)])/g;
 
 /**
- * laneSeats is the athletes in one boat: the race's event when it names one
- * boat size; in a race mixing sizes ("W-1x & M-2x"), the boat the entry's
- * info names, if it is one of the race's sizes. 0 when unknown. Only a boat
- * code is taken from the info - nothing else in it is used or kept.
+ * laneBoat is the boat class of one entry: the race's event when it names
+ * one boat class; in a race mixing classes ("W-1x & M-2x"), the boat the
+ * entry's info names, if it is one of the race's classes. '' when unknown.
+ * Only a boat code is taken from the info - nothing else in it is used or
+ * kept.
  */
-function laneSeats(raceEvent, additionalInfo) {
-  var sizes = boatSizes(raceEvent);
-  if (sizes.length === 1) { return sizes[0]; }
+function laneBoat(raceEvent, additionalInfo) {
+  var codes = boatCodes(raceEvent);
+  if (codes.length === 1) { return codes[0]; }
   var info = String(additionalInfo || ''), found = [], m;
   INFO_BOAT.lastIndex = 0;
   while ((m = INFO_BOAT.exec(info)) !== null) {
-    var n = seatsOf(m[1] + m[2].toLowerCase());
-    if (found.indexOf(n) < 0) { found.push(n); }
+    var c = boatCode(m[1] + m[2].toLowerCase());
+    if (found.indexOf(c) < 0) { found.push(c); }
   }
-  if (found.length === 1 && (sizes.length === 0 || sizes.indexOf(found[0]) >= 0)) { return found[0]; }
-  return 0;
+  if (found.length === 1 && (codes.length === 0 || codes.indexOf(found[0]) >= 0)) { return found[0]; }
+  return '';
+}
+
+/** laneSeats is the athletes in one entry's boat; 0 when unknown. */
+function laneSeats(raceEvent, additionalInfo) {
+  return seatsOf(laneBoat(raceEvent, additionalInfo));
 }
 
 /** acceptFile reports whether data is a results file this code reads. */
@@ -145,7 +163,7 @@ function longestRun(attended, allSeasons) {
  * passed in so a build is reproducible.
  */
 function buildHistory(files, generatedAt) {
-  var regattas = [], seasons = {}, schools = {};
+  var regattas = [], seasons = {}, schools = {}, seenBoats = {};
   var skipped = 0;
 
   var accepted = files.filter(function (f) {
@@ -177,11 +195,14 @@ function buildHistory(files, generatedAt) {
       var dns = {};
       (race.results || []).forEach(function (res) { if (res.place === 'DNS') { dns[res.lane] = true; } });
 
+      var boatOfLane = {};
       Object.keys(race.lanes || {}).forEach(function (laneNo) {
         var lane = race.lanes[laneNo];
+        var boat = laneBoat(race.boatClass, lane.additionalInfo);
+        boatOfLane[laneNo] = boat;
         if (lane.status === 'SCR' || dns[laneNo]) { return; }
         var school = lane.school || '';
-        var seats = laneSeats(race.boatClass, lane.additionalInfo);
+        var seats = seatsOf(boat);
         [rc, sc].forEach(function (c) {
           c.boats++;
           c.athletes += seats;
@@ -194,6 +215,10 @@ function buildHistory(files, generatedAt) {
         var ss = schoolSeason(s, season);
         s.boats++; ss.boats++;
         s.athletes += seats; ss.athletes += seats;
+        if (boat) {
+          [byBoat(s, boat), byBoat(ss, boat)].forEach(function (b) { b.boats++; b.athletes += seats; });
+          seenBoats[boat] = true;
+        }
         attendedHere[school] = true;
       });
 
@@ -205,6 +230,11 @@ function buildHistory(files, generatedAt) {
         var ss = schoolSeason(s, season);
         s.placings[round][place - 1]++;
         ss.placings[round][place - 1]++;
+        var boat = boatOfLane[res.lane] || laneBoat(race.boatClass, '');
+        if (boat) {
+          byBoat(s, boat).placings[round][place - 1]++;
+          byBoat(ss, boat).placings[round][place - 1]++;
+        }
       });
     });
 
@@ -238,6 +268,7 @@ function buildHistory(files, generatedAt) {
     schemaVersion: HISTORY_SCHEMA_VERSION,
     generatedAt: generatedAt || '',
     rounds: ROUNDS,
+    boats: boatList(seenBoats),
     skippedFiles: skipped,
     totals: {
       regattas: regattas.length,
@@ -255,16 +286,28 @@ function buildHistory(files, generatedAt) {
 function schoolRecord(schools, name) {
   if (!schools[name]) {
     schools[name] = { school: name, formerNames: [], regattas: 0, boats: 0, athletes: 0,
-                      placings: emptyPlacings(), bySeason: {} };
+                      placings: emptyPlacings(), byBoat: {}, bySeason: {} };
   }
   return schools[name];
 }
 
 function schoolSeason(s, season) {
   if (!s.bySeason[season]) {
-    s.bySeason[season] = { regattas: 0, boats: 0, athletes: 0, placings: emptyPlacings() };
+    s.bySeason[season] = { regattas: 0, boats: 0, athletes: 0, placings: emptyPlacings(), byBoat: {} };
   }
   return s.bySeason[season];
+}
+
+// byBoat is a school's (or a school-season's) record in one boat class.
+function byBoat(rec, boat) {
+  if (!rec.byBoat[boat]) { rec.byBoat[boat] = { boats: 0, athletes: 0, placings: emptyPlacings() }; }
+  return rec.byBoat[boat];
+}
+
+// boatList is the boat classes raced, in BOAT_ORDER, then any others sorted.
+function boatList(seen) {
+  var known = BOAT_ORDER.filter(function (b) { return seen[b]; });
+  return known.concat(Object.keys(seen).filter(function (b) { return known.indexOf(b) < 0; }).sort());
 }
 
 function sum(rows, field) {
@@ -274,7 +317,7 @@ function sum(rows, field) {
 // Node (build-history.js, the tests); Apps Script has no `module`.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    buildHistory: buildHistory, roundOf: roundOf, seatsOf: seatsOf, boatSizes: boatSizes,
-    laneSeats: laneSeats, acceptFile: acceptFile, longestRun: longestRun, ROUNDS: ROUNDS
+    buildHistory: buildHistory, roundOf: roundOf, boatCode: boatCode, seatsOf: seatsOf, boatCodes: boatCodes,
+    laneBoat: laneBoat, laneSeats: laneSeats, acceptFile: acceptFile, longestRun: longestRun, ROUNDS: ROUNDS
   };
 }

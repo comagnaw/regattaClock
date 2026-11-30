@@ -3,6 +3,7 @@
 A season-by-season view across every regatta in the web results:
 
 - each school's 1st, 2nd and 3rd places by round;
+- each school's mix of boat classes (1x to 8+), and its placings in each;
 - the schools that have taken part longest;
 - boats, athletes and events per regatta and per season.
 
@@ -31,7 +32,7 @@ node build-history.js ../sample-data history.json   # or the folder of your resu
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/history.html>. A tab can be linked directly, for example `history.html#seasons`.
+Then open <http://localhost:8000/history.html>. A tab can be linked directly, for example `history.html#seasons`, or one boat class: `history.html#boats/8+`.
 
 `build-history.js` reads subfolders too, and skips:
 
@@ -50,6 +51,10 @@ When a regatta has two files, the newest wins. `history.json` is ignored by git:
   - In a race mixing boat sizes (`W-1x & M-2x`), the boat is read from the entry's info when it names one (`2x`). Otherwise its seats are unknown and counted as such.
   - It's seats, not different people: someone who rows twice counts twice.
 - **Events:** the distinct events (`boatClass`) raced, as published.
+- **Boat class:** the boat itself, without gender or level: `1x`, `2x`, `4x`, `4+`, `8+`.
+  - `M-1-8+` and `W-Jr-8+` are both `8+`. A bare `4` or `8` is coxed; a bare `1` or `2` is sculled.
+  - In a mixed race it's read from the entry's info, as for athletes. A boat whose class is unknown still counts for its school, just not under any class.
+  - A school's **share** of a class is its boats in that class out of all its boats raced.
 - **Rounds**, from the race's flight:
   - **Final:** Final and Grand Final.
   - **Flight:** each flight's top 3 counts.

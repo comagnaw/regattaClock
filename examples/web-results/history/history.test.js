@@ -18,6 +18,14 @@ test('roundOf', () => {
   }
 });
 
+test('boatCode and laneBoat', () => {
+  assert.deepEqual(['8+', '4', '8', '4x', '1', '2', '2x', 'A'].map(H.boatCode), ['8+', '4+', '8+', '4x', '1x', '2x', '2x', '']);
+  assert.deepEqual(H.boatCodes('W-1x & M-2x'), ['1x', '2x']);
+  assert.equal(H.laneBoat('M-1-4', ''), '4+');
+  assert.equal(H.laneBoat('W-1x & M-2x', '2x EXH'), '2x');
+  assert.equal(H.laneBoat('W-1x & M-2x', 'A'), '');
+});
+
 test('seatsOf and laneSeats', () => {
   assert.deepEqual(['8+', '4+', '4x', '2x', '1x', '4', '8', '2'].map(H.seatsOf), [9, 5, 4, 2, 1, 5, 9, 2]);
   assert.equal(H.laneSeats('M-1-4', ''), 5, 'a bare 4 is coxed');
@@ -80,6 +88,20 @@ test('buildHistory counts boats, seats, placings and participation', () => {
   assert.equal(by['Pig Pen'], undefined, 'a DNS boat did not take part');
   assert.equal(by.Snoopy.athletes, 10);
   assert.deepEqual([by.Snoopy.seasons, by.Snoopy.regattas, by.Snoopy.firstSeason], [1, 1, '2025']);
+});
+
+test('buildHistory counts boats and placings by boat class', () => {
+  const h = H.buildHistory([fixture()], 'now');
+  assert.deepEqual(h.boats, ['1x', '2x', '8+'], 'classes raced, in page order; the unknown boat is left out');
+  const by = Object.fromEntries(h.schools.map((s) => [s.school, s]));
+  assert.deepEqual(Object.keys(by.Snoopy.byBoat).sort(), ['1x', '8+']);
+  assert.deepEqual([by.Snoopy.byBoat['8+'].boats, by.Snoopy.byBoat['8+'].athletes], [1, 9]);
+  assert.deepEqual(by.Snoopy.byBoat['8+'].placings.final, [0, 1, 0]);
+  assert.deepEqual(by.Snoopy.byBoat['1x'].placings.flight, [1, 0, 0]);
+  assert.deepEqual(by.Linus.byBoat['2x'].boats, 1, 'an EXH boat raced');
+  assert.equal(by.Lucy.byBoat['2x'], undefined, "Lucy's boat is unknown");
+  assert.deepEqual(by.Lucy.placings.flight, [0, 1, 0], 'its placing still counts for the school');
+  assert.deepEqual(by.Snoopy.bySeason['2025'].byBoat['1x'].placings.flight, [1, 0, 0]);
 });
 
 test('no athlete names in the output', () => {
