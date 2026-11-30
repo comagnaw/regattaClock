@@ -76,7 +76,7 @@ build-windows  (ubuntu-latest, fyne-cross)        → unsigned regattaClock-<arc
    └─ sign-windows        [if signing configured]  → sign .exe  +  build & sign installer (Inno / WiX)
                                                      ·  self‑signed cert  → osslsigncode + .pfx secret
                                                      ·  Trusted Signing   → azure/login (OIDC) + trusted-signing-action, no key
-build-macos    (macos-latest, fyne package+lipo)   → unsigned regattaClock.app / .dmg  (artifact)
+build-macos    (macos-latest, fyne package, universal)   → unsigned regattaClock.app / .dmg  (artifact)
    └─ sign-macos          [if secrets present]     → codesign → notarytool → stapler
 provenance     (ubuntu-latest)                     → SHA256SUMS  +  attest-build-provenance
 release        (ubuntu-latest)                     → gh release: signed installers, portable zips, .dmg, SHA256SUMS
