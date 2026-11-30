@@ -37,7 +37,7 @@ func (r *Regatta) openResultsWindow(n int) {
 		return
 	}
 	res, ok := tt.finish.Races[n]
-	if !ok || !store.CanPublish(res) {
+	if !ok || !store.HasOfficialResult(res) {
 		return
 	}
 

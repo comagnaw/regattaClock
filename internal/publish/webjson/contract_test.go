@@ -238,3 +238,35 @@ func TestWrite_FormerNames(t *testing.T) {
 	}
 	checkContract(t, "Write() with former names", data)
 }
+
+func TestWrite_CancelledRace(t *testing.T) {
+	races := []publish.PublishableRace{{
+		RaceNumber: 3, Title: "Race 3 - M-8+ - Final", BoatClass: "M-8+", FlightInfo: "Final",
+		Cancelled: &store.Cancellation{Reason: store.CancelOther, Note: "Course blocked", At: publishedAt},
+		Lanes:     map[int]store.ScheduleEntry{1: {SchoolName: "Snoopy"}, 2: {SchoolName: "Linus"}},
+		Rows:      []publish.Row{},
+	}}
+	path := filepath.Join(t.TempDir(), "r.json")
+	if err := Write(path, meta, races, publish.Ledger{3: {Revision: "r3", PublishedAt: publishedAt}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	var f file
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	r := f.Races[0]
+	if r.Cancelled == nil || r.Cancelled.Reason != "other" || r.Cancelled.Note != "Course blocked" ||
+		len(r.Results) != 0 || len(r.Lanes) != 2 || r.Status != "" || r.ApprovedAt != nil {
+		t.Errorf("race = %+v, want cancelled with its lanes and no results", r)
+	}
+	checkContract(t, "Write() with a cancelled race", data)
+
+	pub, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := pub.Cancelled[3]; !ok || c.Reason != "other" || c.Note != "Course blocked" || len(pub.Rows[3]) != 0 {
+		t.Errorf("Read() cancelled = %+v, rows = %v", pub.Cancelled, pub.Rows[3])
+	}
+}

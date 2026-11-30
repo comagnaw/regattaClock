@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 )
 
 // Destination renders the publish view into one external form - the results
@@ -70,7 +72,7 @@ type LedgerEntry struct {
 type Ledger map[int]LedgerEntry
 
 // Published is what an existing output says has been published: its ledger,
-// plus each ledger race's lane rows as published. Rows lets a republish carry
+// plus each ledger race's lane rows (or cancellation) as published. Rows lets a republish carry
 // forward a race that is in the ledger but no longer approved, instead of
 // blanking a result the public has already seen. Exists is false (and
 // everything else empty) when there was no file.
@@ -79,6 +81,9 @@ type Published struct {
 	RegattaKey string
 	Ledger     Ledger
 	Rows       map[int][]Row
+	// Cancelled is each ledger race published as cancelled, so a republish
+	// carries the cancellation forward like Rows. At is not recorded.
+	Cancelled map[int]store.Cancellation
 }
 
 // CheckRegatta returns ErrOtherRegatta when an existing output is not

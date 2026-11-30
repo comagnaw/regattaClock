@@ -274,6 +274,9 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		at := pr.ApprovedAt.UTC()
 		r.ApprovedAt = &at
 	}
+	if c := pr.Cancelled; c != nil {
+		r.Cancelled = &cancellation{Reason: c.Reason, Note: c.Note}
+	}
 	for _, row := range pr.Rows {
 		r.Results = append(r.Results, resultOf(row))
 		// A race carried forward after an un-approve has its published rows
@@ -291,7 +294,7 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 // is publish.ErrArchive. A race listed as scheduled has no results yet, so it
 // is not part of the ledger.
 func Read(path string) (publish.Published, error) {
-	out := publish.Published{Ledger: publish.Ledger{}, Rows: map[int][]publish.Row{}}
+	out := publish.Published{Ledger: publish.Ledger{}, Rows: map[int][]publish.Row{}, Cancelled: map[int]store.Cancellation{}}
 
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -327,6 +330,9 @@ func Read(path string) (publish.Published, error) {
 			rows = append(rows, rowOf(res))
 		}
 		out.Rows[r.RaceNumber] = rows
+		if c := r.Cancelled; c != nil {
+			out.Cancelled[r.RaceNumber] = store.Cancellation{Reason: c.Reason, Note: c.Note}
+		}
 	}
 	return out, nil
 }

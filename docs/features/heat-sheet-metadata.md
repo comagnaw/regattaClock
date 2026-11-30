@@ -1,9 +1,10 @@
 # Heat Sheet metadata: from the Heat Sheet to the published results
 
-**Status: proposed (2026-11-26).** A design, not yet built. It plans how the
-app captures everything the Heat Sheet says, how the Regatta Director (RD)
-and Primary Finish Timer (PFT) carry it, and how the published web results
-change. Tracked in [TODO.md](TODO.md).
+**Status: built (phases 1–6, 2026-11-29).** This design covers how the app
+captures everything the Heat Sheet says, how the Regatta Director (RD) and
+Primary Finish Timer (PFT) carry it, and how the published web results
+change. Normalization (phase 7) waits for the Heat Sheet Creator persona,
+tracked in [TODO.md](TODO.md).
 
 ## Why
 
@@ -121,8 +122,8 @@ In [schedule.go](../../internal/persona/store/schedule.go):
 - **School list setting:** an optional **School list** file chosen in the
   PFT's **Publish Destinations** settings (`publish_settings.go`), stored with
   the other publish settings in `finish.json`. See the next section.
-- **Cancelling a race** is already planned as its own TODO ("PFT: cancel a
-  race, with a reason"). It supplies `races[].cancelled` below.
+- **Cancelling a race (built in phase 6):** the PFT's **Cancel Race** button
+  supplies `races[].cancelled` below.
 - **Race notes (decided 2026-11-26: the PFT adds them):** a short free-text
   note per race, e.g. "Restarted after equipment failure in lane 3". The PFT
   adds or edits it from the race tree or the results window. It is stored in
@@ -368,7 +369,14 @@ Each phase is its own PR, in this order.
    (Publish Destinations → School list, recorded in `finish.json`), and the
    school names and `formerName` in the web results. The archive's own
    `schools.json` loads as a school list unchanged.
-6. **Cancel race.** Already a TODO; it adds `races[].cancelled`.
+6. **Cancel race (built 2026-11-29).** A **Cancel Race** button in the
+   PFT's race tree records `RaceResult.Cancelled` (`weather`, `water` or
+   `other` with a note) in `finish.json`; the race shows "Cancelled: Weather"
+   in every tree and is published, with no Referee Approval, as
+   `races[].cancelled` (lanes kept, no results). The workbook writes the same
+   line across the race's Place row and keeps the reason in its ledger sheet.
+   **Un-cancel** puts the race back as it was, timing included; the published
+   cancellation stays until the race is approved and published again.
 7. **Later: normalization**, with the Heat Sheet Creator persona.
 
 ## Decided later

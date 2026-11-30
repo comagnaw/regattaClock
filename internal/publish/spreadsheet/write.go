@@ -10,6 +10,7 @@ import (
 
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/filesystem"
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/publish"
 )
 
@@ -181,7 +182,13 @@ func render(meta Meta, races []publish.PublishableRace, ledger Ledger) (*exceliz
 		writeBlock(w, BlockOrigin(i), race)
 	}
 
-	writeLedger(w, meta.RegattaKey, ledger)
+	cancelled := map[int]store.Cancellation{}
+	for _, race := range races {
+		if _, ok := ledger[race.RaceNumber]; ok && race.Cancelled != nil {
+			cancelled[race.RaceNumber] = *race.Cancelled
+		}
+	}
+	writeLedger(w, meta.RegattaKey, ledger, cancelled)
 	if w.err != nil {
 		f.Close()
 		return nil, fmt.Errorf("results workbook could not be built: %w", w.err)
@@ -207,6 +214,11 @@ func writeBlock(w *sheetWriter, origin int, race publish.PublishableRace) {
 		w.str(LaneCol(lane), origin+RowSchool, entry.SchoolName)
 		w.str(LaneCol(lane), origin+RowInfo, entry.AdditionalInfo)
 	}
+	if race.Cancelled != nil {
+		// In place of results: one line across the lanes' Place row.
+		w.merge(FirstLaneCol, origin+RowPlace, LastCol, origin+RowPlace)
+		w.str(FirstLaneCol, origin+RowPlace, race.Cancelled.Text())
+	}
 	for _, row := range race.Rows {
 		lane, err := strconv.Atoi(row.Lane)
 		if err != nil || lane < 1 || lane > MaxLanes {
@@ -226,9 +238,11 @@ func writeBlock(w *sheetWriter, origin int, race publish.PublishableRace) {
 }
 
 // writeLedger adds the very-hidden ledger sheet: a header row, then one
-// "race | revision | publishedAt" row per published race in race order, with
-// the workbook's regatta key beside the header (ledgerKeyHead / its value).
-func writeLedger(w *sheetWriter, regattaKey string, ledger Ledger) {
+// "race | revision | publishedAt | cancelled" row per published race in race
+// order, with the workbook's regatta key beside the header (ledgerKeyHead /
+// its value). A race published as cancelled has its reason in the cancelled
+// column and its note in cancelledNote, so a republish can carry it forward.
+func writeLedger(w *sheetWriter, regattaKey string, ledger Ledger, cancelled map[int]store.Cancellation) {
 	if w.err != nil {
 		return
 	}
@@ -240,6 +254,8 @@ func writeLedger(w *sheetWriter, regattaKey string, ledger Ledger) {
 	lw.str(1, 1, ledgerRaceHead)
 	lw.str(2, 1, ledgerRevisionHead)
 	lw.str(3, 1, ledgerPublishedHead)
+	lw.str(ledgerCancelledCol, 1, ledgerCancelledHead)
+	lw.str(ledgerCancelNoteCol, 1, ledgerCancelNoteHead)
 	lw.str(ledgerKeyCol, 1, ledgerKeyHead)
 	lw.str(ledgerKeyCol+1, 1, regattaKey)
 
@@ -253,6 +269,10 @@ func writeLedger(w *sheetWriter, regattaKey string, ledger Ledger) {
 		lw.value(1, row, strconv.Itoa(n))
 		lw.str(2, row, ledger[n].Revision)
 		lw.str(3, row, ledger[n].PublishedAt.UTC().Format(time.RFC3339))
+		if c, ok := cancelled[n]; ok {
+			lw.str(ledgerCancelledCol, row, c.Reason)
+			lw.str(ledgerCancelNoteCol, row, c.Note)
+		}
 	}
 	w.do(lw.err)
 	if w.err == nil {
@@ -268,6 +288,12 @@ const (
 	ledgerPublishedHead = "publishedAt"
 	ledgerKeyHead       = "regattaKey"
 	ledgerKeyCol        = 5 // E - key label, its value in F
+	// D and G: a cancelled race's reason and note (rows below the header;
+	// E and F hold the key in the header row only).
+	ledgerCancelledCol   = 4
+	ledgerCancelNoteCol  = 7
+	ledgerCancelledHead  = "cancelled"
+	ledgerCancelNoteHead = "cancelledNote"
 )
 
 func titleStyle() *excelize.Style {

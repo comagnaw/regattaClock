@@ -221,6 +221,11 @@ type RaceResult struct {
 	// with it ("Restarted after equipment failure in lane 3"). Empty when
 	// none (docs/features/heat-sheet-metadata.md).
 	Note string `json:",omitempty"`
+
+	// Cancelled is set when the primary finish timer cancels the race
+	// (weather, course conditions). It is published in place of results;
+	// any timing already recorded is kept, unpublished, for an un-cancel.
+	Cancelled *Cancellation `json:",omitempty"`
 }
 
 // LapRow is one finish-order row. It is a one-to-one mirror of the in-memory

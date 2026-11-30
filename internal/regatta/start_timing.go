@@ -200,6 +200,7 @@ func (r *Regatta) openClock(n int) {
 		r.openClocks = make(map[int]*clock.Clock)
 	}
 	r.openClocks[n] = clk
+	r.refreshRow(n) // Cancel Race is disabled while the race's clock is open
 
 	clk.AfterClose = func() {
 		fyne.Do(func() {
