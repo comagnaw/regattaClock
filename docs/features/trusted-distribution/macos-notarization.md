@@ -14,8 +14,9 @@ internal‑CA equivalent for Gatekeeper the way Windows has Trusted Publishers.
 ## Where things stand
 
 [`release.yml`](../../../.github/workflows/release.yml)'s `build-macos` job runs
-`fyne package -os darwin -release` for `amd64` and `arm64`, `lipo`s them into a universal
-binary, assembles a `.app`, and wraps it in a DMG with `hdiutil`. Nothing is code‑signed with
+`fyne package -os darwin -release` once (fyne tools v1.7.5, pinned), which builds `amd64`
+and `arm64` and `lipo`s them into a universal binary inside the `.app`, and wraps it in a DMG
+with `hdiutil`. Nothing is code‑signed with
 a Developer ID and nothing is notarized.
 
 Why it still runs for the maintainer: a locally built `.app` is never quarantined, and Apple
