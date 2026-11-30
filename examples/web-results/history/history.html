@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<!--
+  Regatta history - prototype page. One self-contained file: plain
+  HTML/CSS/JS, no build step, no CDN. It reads history.json (written by
+  build-history.js) from the same folder. See README.md in this folder.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regatta History</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1b1f24; --muted: #5d6670;
+    --line: #dde1e6; --accent: #0b5cad; --head: #f2c94c; --head-ink: #1b1f24;
+    --bar: #eef1f5; --gold: #c9a227; --silver: #8a929b; --bronze: #a8643a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1f25; --ink: #e8ebef; --muted: #9aa3ad;
+      --line: #2c333b; --accent: #6cb0ff; --head: #c9a227; --head-ink: #111418;
+      --bar: #141920; --silver: #aab2bb; --bronze: #c98a5e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    background: var(--card); border-bottom: 3px solid var(--head);
+    padding: 14px 16px 0; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+  }
+  h1 { margin: 0 0 4px; font-size: clamp(1.4rem, 1rem + 2vw, 2rem); line-height: 1.2; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin: 12px -16px 0; padding: 10px 16px; background: var(--bar);
+    border-top: 1px solid var(--line); text-align: left;
+  }
+  .controls label { display: flex; flex-direction: column; font-size: .75rem; color: var(--muted); }
+  select, input, button {
+    font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  }
+  input[type=search] { min-width: 200px; }
+  nav { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; padding: 10px 0 0; }
+  nav button { border-radius: 6px 6px 0 0; border-bottom: none; }
+  nav button[aria-selected=true] { background: var(--head); color: var(--head-ink); border-color: var(--head); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; margin-bottom: 12px; }
+  .card h2 { margin: 0; padding: 10px 12px; font-size: 1rem; background: var(--head); color: var(--head-ink); }
+  .note { color: var(--muted); font-size: .85rem; padding: 8px 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; }
+  th.sorted::after { content: " \25BE"; }
+  th.sorted.asc::after { content: " \25B4"; }
+  tr.school { cursor: pointer; }
+  tr.school:hover td { background: var(--bar); }
+  tr.detail > td { background: var(--bar); padding: 0; }
+  tr.detail table { font-size: .85rem; }
+  .former { color: var(--muted); font-size: .8rem; }
+  .g { color: var(--gold); } .s { color: var(--silver); } .b { color: var(--bronze); }
+  .status { padding: 24px; text-align: center; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+  .chips button[aria-pressed=true] { background: var(--head); color: var(--head-ink); border-color: var(--head); }
+  .sub { color: var(--muted); font-size: .8rem; padding: 8px 8px 2px; text-align: left; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Regatta History</h1>
+  <div class="meta" id="meta">Loading…</div>
+  <nav id="tabs">
+    <button data-view="schools">Schools</button>
+    <button data-view="boats">Boat classes</button>
+    <button data-view="participation">Longest participation</button>
+    <button data-view="seasons">Seasons</button>
+    <button data-view="regattas">Regattas</button>
+  </nav>
+  <div class="controls">
+    <label>Season <select id="season"><option value="">All seasons</option></select></label>
+    <label>School <input type="search" id="school" placeholder="Filter schools"></label>
+  </div>
+</header>
+<main id="main"><div class="status">Loading history…</div></main>
+<script>
+(function () {
+  "use strict";
+  var SEP = " · ";
+  var ROUND_LABELS = { final: "Final", flight: "Flight", heat: "Heat", semi: "Semi-final", petite: "Petite Final", other: "Other" };
+  var state = { data: null, view: "schools", sort: {}, boat: "" };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") { n.textContent = attrs[k]; } else if (k === "onclick") { n.onclick = attrs[k]; } else { n.setAttribute(k, attrs[k]); }
+    });
+    (kids || []).forEach(function (c) { if (c != null) { n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); } });
+    return n;
+  }
+  function num(n) { return n == null ? "" : Number(n).toLocaleString(); }
+  function placing(p) {
+    return el("span", {}, [el("span", { "class": "g", text: num(p[0]) }), " / ",
+      el("span", { "class": "s", text: num(p[1]) }), " / ", el("span", { "class": "b", text: num(p[2]) })]);
+  }
+
+  function firstsOf(placings) {
+    var n = 0;
+    state.data.rounds.forEach(function (r) { n += placings[r][0]; });
+    return n;
+  }
+
+  // A school's figures for the chosen season, or all seasons.
+  function schoolView(s, season) {
+    if (!season) { return s; }
+    var y = s.bySeason[season];
+    if (!y || !y.boats) { return null; }
+    return { school: s.school, formerNames: s.formerNames, seasons: 1, firstSeason: season, lastSeason: season,
+             longestRun: null, regattas: y.regattas, boats: y.boats, athletes: y.athletes,
+             placings: y.placings, firsts: firstsOf(y.placings), byBoat: y.byBoat, bySeason: s.bySeason };
+  }
+
+  // A sortable table: cols are {label, get, text?}; rows are objects.
+  function table(key, cols, rows, onRow) {
+    var sort = state.sort[key] || { col: 0, asc: true };
+    var col = cols[sort.col];
+    rows = rows.slice().sort(function (a, b) {
+      var x = col.get(a), y = col.get(b);
+      var c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+      return sort.asc ? c : -c;
+    });
+    var head = el("tr", {}, cols.map(function (c, i) {
+      return el("th", { "class": i === sort.col ? (sort.asc ? "sorted asc" : "sorted") : "", text: c.label, title: c.title || "",
+        onclick: function () {
+          state.sort[key] = { col: i, asc: i === sort.col ? !sort.asc : i === 0 };
+          render();
+        } });
+    }));
+    var body = el("tbody");
+    rows.forEach(function (r) {
+      var tr = el("tr", {}, cols.map(function (c) {
+        var v = c.text ? c.text(r) : c.get(r);
+        return el("td", {}, [typeof v === "object" && v !== null ? v : (typeof v === "number" ? num(v) : String(v == null ? "" : v))]);
+      }));
+      body.appendChild(tr);
+      if (onRow) { onRow(r, tr, body, cols.length); }
+    });
+    return el("table", {}, [el("thead", {}, [head]), body]);
+  }
+
+  function schoolCell(s) {
+    return el("span", {}, [s.school, s.formerNames.length ? el("div", { "class": "former", text: "formerly " + s.formerNames.join(", ") }) : null]);
+  }
+  function sumPlace(p) { return p[0] * 10000 + p[1] * 100 + p[2]; }
+
+  // The schools for the chosen season that match the School filter.
+  function schoolRows() {
+    var season = $("season").value, q = $("school").value.trim().toLowerCase();
+    return state.data.schools.map(function (s) { return schoolView(s, season); }).filter(function (s) {
+      return s && (!q || (s.school + " " + s.formerNames.join(" ")).toLowerCase().indexOf(q) >= 0);
+    });
+  }
+
+  function viewSchools() {
+    var season = $("season").value, rows = schoolRows();
+    var cols = [
+      { label: "School", get: function (s) { return s.school; }, text: schoolCell },
+      { label: "Seasons", get: function (s) { return s.seasons; } },
+      { label: "First", get: function (s) { return s.firstSeason; } },
+      { label: "Last", get: function (s) { return s.lastSeason; } },
+      { label: "Regattas", get: function (s) { return s.regattas; } },
+      { label: "Boats", get: function (s) { return s.boats; } },
+      { label: "Athletes", title: "Seats raced", get: function (s) { return s.athletes; } },
+      { label: "Final 1/2/3", get: function (s) { return sumPlace(s.placings.final); }, text: function (s) { return placing(s.placings.final); } },
+      { label: "Flight 1/2/3", get: function (s) { return sumPlace(s.placings.flight); }, text: function (s) { return placing(s.placings.flight); } },
+      { label: "1sts, any race", get: function (s) { return s.firsts; } }
+    ];
+    var t = table("schools", cols, rows, expandable(function (s) {
+      return [el("div", { "class": "sub", text: "By season" }), seasonDetail(s),
+              el("div", { "class": "sub", text: "By boat class" + (season ? SEP + season : ", all seasons") }), boatDetail(s)];
+    }));
+    return card("Schools" + (season ? SEP + season : ""), t,
+      rows.length + " schools. Click a school for its record by season and by boat class. Athletes are seats raced (rowers plus coxswains), not different people.");
+  }
+
+  // expandable makes each table row open (and close) a detail row below it,
+  // filled by detail(row).
+  function expandable(detail) {
+    return function (r, tr, body, width) {
+      var d = null;
+      tr.className = "school";
+      tr.onclick = function () {
+        if (d) { body.removeChild(d); d = null; return; }
+        d = el("tr", { "class": "detail" }, [el("td", { colspan: String(width) }, detail(r))]);
+        tr.parentNode.insertBefore(d, tr.nextSibling);
+      };
+    };
+  }
+
+  function seasonDetail(s) {
+    var rounds = state.data.rounds;
+    var years = Object.keys(s.bySeason).sort().reverse();
+    return el("table", {}, [
+      el("thead", {}, [el("tr", {}, ["Season", "Regattas", "Boats", "Athletes"].concat(rounds.map(function (r) { return ROUND_LABELS[r] + " 1/2/3"; }))
+        .map(function (h) { return el("th", { text: h }); }))]),
+      el("tbody", {}, years.map(function (y) {
+        var v = s.bySeason[y];
+        return el("tr", {}, [el("td", { text: y }), el("td", { text: num(v.regattas) }), el("td", { text: num(v.boats) }),
+          el("td", { text: num(v.athletes) })].concat(rounds.map(function (r) { return el("td", {}, [placing(v.placings[r])]); })));
+      }))
+    ]);
+  }
+
+  function boatDetail(s) {
+    var rounds = state.data.rounds;
+    var boats = state.data.boats.filter(function (b) { return s.byBoat[b]; });
+    return el("table", {}, [
+      el("thead", {}, [el("tr", {}, ["Boat class", "Boats", "Share", "Athletes"].concat(rounds.map(function (r) { return ROUND_LABELS[r] + " 1/2/3"; }))
+        .map(function (h) { return el("th", { text: h }); }))]),
+      el("tbody", {}, boats.map(function (b) {
+        var v = s.byBoat[b];
+        return el("tr", {}, [el("td", { text: b }), el("td", { text: num(v.boats) }), el("td", { text: pct(v.boats, s.boats) }),
+          el("td", { text: num(v.athletes) })].concat(rounds.map(function (r) { return el("td", {}, [placing(v.placings[r])]); })));
+      }))
+    ]);
+  }
+
+  function pct(n, of) { return of ? Math.round(100 * n / of) + "%" : ""; }
+
+  // Boat classes: the mix of classes each school races, or one class's
+  // placings. A school's share is its boats in a class out of all its boats.
+  function viewBoats() {
+    var season = $("season").value, boats = state.data.boats, boat = state.boat;
+    if (boat && boats.indexOf(boat) < 0) { boat = state.boat = ""; }
+    var chips = el("div", { "class": "chips" }, [""].concat(boats).map(function (b) {
+      return el("button", { "aria-pressed": String(b === boat), text: b || "Mix of classes",
+        onclick: function () { state.boat = b; setHash(); render(); } });
+    }));
+    var title = "Boat classes" + (boat ? SEP + boat : "") + (season ? SEP + season : "");
+    var cols, rows, note;
+    if (!boat) {
+      rows = schoolRows();
+      cols = [{ label: "School", get: function (s) { return s.school; }, text: schoolCell },
+              { label: "Boats", get: function (s) { return s.boats; } }].concat(boats.map(function (b) {
+        function n(s) { return s.byBoat[b] ? s.byBoat[b].boats : 0; }
+        return { label: b, title: "Share of the school's boats in " + b + "; sort to see who races it most",
+          get: function (s) { return s.boats ? n(s) / s.boats : 0; },
+          text: function (s) { return n(s) ? el("span", {}, [pct(n(s), s.boats), el("div", { "class": "former", text: num(n(s)) + (n(s) === 1 ? " boat" : " boats") })]) : ""; } };
+      }));
+      note = "Each school's boats by class, as a share of all its boats raced. Pick a class for its placings.";
+    } else {
+      rows = schoolRows().filter(function (s) { return s.byBoat[boat]; }).map(function (s) {
+        var v = s.byBoat[boat];
+        return { school: s.school, formerNames: s.formerNames, boats: v.boats, share: v.boats / s.boats,
+                 placings: v.placings, firsts: firstsOf(v.placings) };
+      });
+      if (!state.sort["boat-" + boat]) { state.sort["boat-" + boat] = { col: 3, asc: false }; }
+      cols = [{ label: "School", get: function (s) { return s.school; }, text: schoolCell },
+              { label: "Boats", get: function (s) { return s.boats; } },
+              { label: "Share", title: "Share of the school's boats raced in " + boat, get: function (s) { return s.share; },
+                text: function (s) { return Math.round(100 * s.share) + "%"; } },
+              { label: "Final 1/2/3", get: function (s) { return sumPlace(s.placings.final); }, text: function (s) { return placing(s.placings.final); } },
+              { label: "Flight 1/2/3", get: function (s) { return sumPlace(s.placings.flight); }, text: function (s) { return placing(s.placings.flight); } },
+              { label: "1sts, any race", get: function (s) { return s.firsts; } }];
+      note = rows.length + " schools raced " + boat + ". Share is the part of a school's boats raced in " + boat + ".";
+    }
+    var c = card(title, table(boat ? "boat-" + boat : "boat-mix", cols, rows), note);
+    c.insertBefore(chips, c.children[1]);
+    return c;
+  }
+
+  function viewParticipation() {
+    var q = $("school").value.trim().toLowerCase();
+    var rows = state.data.schools.filter(function (s) {
+      return s.seasons > 0 && (!q || (s.school + " " + s.formerNames.join(" ")).toLowerCase().indexOf(q) >= 0);
+    });
+    if (!state.sort.participation) { state.sort.participation = { col: 1, asc: false }; }
+    var cols = [
+      { label: "School", get: function (s) { return s.school; }, text: schoolCell },
+      { label: "Seasons", get: function (s) { return s.seasons; } },
+      { label: "Longest run", title: "Seasons in a row; a year with no regattas doesn't break it", get: function (s) { return s.longestRun; } },
+      { label: "First", get: function (s) { return s.firstSeason; } },
+      { label: "Last", get: function (s) { return s.lastSeason; } },
+      { label: "Regattas", get: function (s) { return s.regattas; } }
+    ];
+    return card("Longest participation", table("participation", cols, rows),
+      "Seasons with at least one boat raced, out of " + state.data.seasons.filter(function (y) { return y.races > 0; }).length + ".");
+  }
+
+  var countCols = [
+    { label: "Races", get: function (r) { return r.races; } },
+    { label: "Boats", get: function (r) { return r.boats; } },
+    { label: "Athletes", title: "Seats raced", get: function (r) { return r.athletes; } },
+    { label: "Schools", title: "Different schools: a school at several regattas counts once for the season", get: function (r) { return r.schools; } },
+    { label: "Cancelled races", get: function (r) { return r.cancelledRaces; } }
+  ];
+
+  function viewSeasons() {
+    var cols = [{ label: "Season", get: function (r) { return r.season; } },
+                { label: "Regattas", get: function (r) { return r.regattas; } }].concat(countCols);
+    return card("Seasons", table("seasons", cols, state.data.seasons, expandable(regattaDetail)),
+      "Click a season for its regattas. Races, boats and athletes add up from the regattas. " +
+      "Schools are different schools, so a school at several regattas counts once for the season.");
+  }
+
+  // A season's counts broken out by regatta, in date order.
+  function regattaDetail(y) {
+    var rows = state.data.regattas.filter(function (r) { return r.season === y.season; });
+    var cols = [{ label: "Regatta" }, { label: "Date" }].concat(countCols);
+    return [el("div", { "class": "sub", text: y.season + SEP + rows.length + (rows.length === 1 ? " regatta" : " regattas") }),
+      el("table", {}, [
+        el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.label, title: c.title || "" }); }))]),
+        el("tbody", {}, rows.map(function (r) {
+          return el("tr", {}, [el("td", { text: r.name + (r.cancelled ? SEP + "cancelled" : "") }), el("td", { text: r.date })]
+            .concat(countCols.map(function (c) { return el("td", { text: num(c.get(r)) }); })));
+        }))
+      ])];
+  }
+
+  function viewRegattas() {
+    var season = $("season").value;
+    var rows = state.data.regattas.filter(function (r) { return !season || r.season === season; });
+    var cols = [{ label: "Regatta", get: function (r) { return r.name; },
+                  text: function (r) { return el("span", {}, [r.name, el("div", { "class": "former", text: r.date + (r.cancelled ? SEP + "cancelled" : "") })]); } },
+                { label: "Date", get: function (r) { return r.date; } }].concat(countCols);
+    return card("Regattas" + (season ? SEP + season : ""), table("regattas", cols, rows), rows.length + " regattas.");
+  }
+
+  function card(title, body, note) {
+    return el("section", { "class": "card" }, [el("h2", { text: title }), note ? el("div", { "class": "note", text: note }) : null, body]);
+  }
+
+  // The view's link: #schools, #boats or #boats/8+.
+  function setHash() {
+    history.replaceState(null, "", "#" + state.view + (state.view === "boats" && state.boat ? "/" + state.boat : ""));
+  }
+
+  function render() {
+    var main = $("main");
+    main.textContent = "";
+    Array.prototype.forEach.call($("tabs").children, function (b) { b.setAttribute("aria-selected", String(b.dataset.view === state.view)); });
+    var views = { schools: viewSchools, boats: viewBoats, participation: viewParticipation, seasons: viewSeasons, regattas: viewRegattas };
+    main.appendChild(views[state.view]());
+  }
+
+  function start(data) {
+    state.data = data;
+    var t = data.totals;
+    $("meta").textContent = num(t.regattas) + " regattas" + SEP + num(t.schools) + " schools" + SEP +
+      num(t.boats) + " boats" + SEP + num(t.athletes) + " athletes (seats)";
+    data.seasons.slice().reverse().forEach(function (y) { $("season").appendChild(el("option", { value: y.season, text: y.season })); });
+    $("season").onchange = render;
+    $("school").oninput = render;
+    Array.prototype.forEach.call($("tabs").children, function (b) {
+      b.onclick = function () { state.view = b.dataset.view; setHash(); render(); };
+    });
+    var hash = decodeURIComponent(location.hash.slice(1)).split("/");
+    if (["schools", "boats", "participation", "seasons", "regattas"].indexOf(hash[0]) >= 0) { state.view = hash[0]; }
+    if (state.view === "boats" && hash[1]) { state.boat = hash[1]; }
+    render();
+  }
+
+  fetch("history.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) { throw new Error(r.status + " " + r.statusText); } return r.json(); })
+    .then(start)
+    .catch(function (err) {
+      $("meta").textContent = "";
+      $("main").innerHTML = "";
+      $("main").appendChild(el("div", { "class": "status", text: "history.json could not be loaded (" + err.message +
+        "). Run build-history.js, then serve this folder: see README.md." }));
+    });
+})();
+</script>
+</body>
+</html>

@@ -83,6 +83,12 @@ Placeholders. Each needs its own design pass (requirements, constraints, a
 - [ ] **Standalone "Publisher" persona** (Media tab, a publish-only machine) — a new `persona.Role` (name TBD), a `Definition`, a picker entry, `startPublisherFlow`, and an RD-style read-only oversight tree; whether it is ever built is itself an open decision — [sidecar-personas.md](personas/sidecar-personas.md#recommended-increments)
 - [ ] Cross-cutting decisions to settle first — which Leads may toggle a sidecar; where non-secret config lives; the keyring library and its headless-Linux fallback; a synchronous outbox vs fire-and-forget; per-machine vs per-regatta config; render-for-a-human as the v1 line vs going straight to automated push — [sidecar-personas.md](personas/sidecar-personas.md#open-decisions)
 
+## Side projects (outside the app)
+
+Built on the published results, never part of regattaClock itself.
+
+- [ ] **Regatta history** — school placings by round, longest participation, and boats / athletes (seats) / events per regatta and season, from the published `results-*.json`; no athlete names. Phase 1 (local prototype) built; Phase 2 (its own Apps Script page on Google Sites) only if phase 1 proves useful — [regatta-history.md](regatta-history.md)
+
 ## Integrations
 
 - [ ] **RegattaCentral v4 API** — one `internal/regattacentral` client (OAuth2 password grant + refresh, `net/http` transport with retry/backoff, typed JSON model) plus `internal/secretstore` (OS keyring: `client_id` / `client_secret` / operator `username` / `password`). Phase A: client + secret store + `cmd/rcprobe` dev CLI, no UI. Phase B: read-only in-app roster view from `/bulk`. Phase C: in-app heat-sheet authoring (`Origin.Type = "heatsheet"`) that retires the Excel ingest and uploads schedule + lane draws back — own persona doc. Phase D: Register Results write path (sidecar increment 1). Auth flow / endpoints / wire format confirmed against the [V4 Cookbook](personas/reference/RegattaCentral_APIV4_Cookbook.pdf); open items remain (see doc) — [regattacentral-integration.md](personas/regattacentral-integration.md)
