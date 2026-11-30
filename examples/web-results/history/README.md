@@ -50,7 +50,8 @@ When a regatta has two files, the newest wins. `history.json` is ignored by git:
   - So 8+ = 9, 4+ = 5, 4x = 4, 2x = 2, 1x = 1.
   - In a race mixing boat sizes (`W-1x & M-2x`), the boat is read from the entry's info when it names one (`2x`). Otherwise its seats are unknown and counted as such.
   - It's seats, not different people: someone who rows twice counts twice.
-- **Events:** the distinct events (`boatClass`) raced, as published.
+- **Races:** every race rowed, so heats, flights, semi-finals and finals each count; scheduled and cancelled races don't. The main measure of how busy a regatta or season was.
+- **Events:** the distinct events (`boatClass`) raced, as published, each counted once per regatta or season. Two spellings of one event count as two.
 - **Boat class:** the boat itself, without gender or level: `1x`, `2x`, `4x`, `4+`, `8+`.
   - `M-1-8+` and `W-Jr-8+` are both `8+`. A bare `4` or `8` is coxed; a bare `1` or `2` is sculled.
   - In a mixed race it's read from the entry's info, as for athletes. A boat whose class is unknown still counts for its school, just not under any class.

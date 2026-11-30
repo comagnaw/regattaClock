@@ -295,16 +295,17 @@
     { label: "Races", get: function (r) { return r.races; } },
     { label: "Boats", get: function (r) { return r.boats; } },
     { label: "Athletes", title: "Seats raced", get: function (r) { return r.athletes; } },
-    { label: "Events", get: function (r) { return r.events; } },
     { label: "Schools", get: function (r) { return r.schools; } },
-    { label: "Cancelled races", get: function (r) { return r.cancelledRaces; } }
+    { label: "Cancelled races", get: function (r) { return r.cancelledRaces; } },
+    { label: "Events", title: "Distinct events (for example W-1-8+), each counted once", get: function (r) { return r.events; } }
   ];
 
   function viewSeasons() {
     var cols = [{ label: "Season", get: function (r) { return r.season; } },
                 { label: "Regattas", get: function (r) { return r.regattas; } }].concat(countCols);
     return card("Seasons", table("seasons", cols, state.data.seasons, expandable(regattaDetail)),
-      "Click a season for its regattas. Events are distinct events raced in the season, as published.");
+      "Click a season for its regattas. Races are every race rowed (heats, flights, finals), so they show how busy a season was. " +
+      "Events are the distinct events (for example W-1-8+), each counted once per season, as published.");
   }
 
   // A season's counts broken out by regatta, in date order.

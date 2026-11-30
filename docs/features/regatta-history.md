@@ -28,7 +28,8 @@ The counting rules are in [the prototype's README](../../examples/web-results/hi
 
 - **Boats:** boats that raced. Exhibition, DQ and DNF count; scratched and DNS don't.
 - **Athletes:** seats raced (8+ = 9, 4+ = 5, 4x = 4, 2x = 2, 1x = 1; a bare 4 or 8 is coxed).
-- **Events:** the distinct events raced, as published.
+- **Races:** every race rowed (heats, flights, semi-finals and finals), not scheduled or cancelled. The measure of how busy a regatta or season was.
+- **Events:** the distinct events raced, as published (`W-1-8+`), each counted once per regatta or season. Shown last: less telling than races, and two spellings of one event count twice.
 - **Boat class:** the boat alone, without gender or level (`1x`, `2x`, `4x`, `4+`, `8+`), so `M-1-8+` and `W-Jr-8+` are both `8+`.
 - **Placings:** 1st, 2nd and 3rd by round:
   - Final and Grand Final, the headline;
