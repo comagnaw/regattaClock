@@ -4,7 +4,7 @@
  *
  * A separate project from the results web app (../../google-sites/): it reads
  * the same private Drive folder of results-*.json files, builds the history
- * with History.gs (a copy of ../history.js, unchanged), and serves
+ * with HistoryBuild.gs (a copy of ../history.js, unchanged), and serves
  * History.html (a copy of ../history.html, unchanged) with the history inside
  * it. It never writes to the results folder.
  *
@@ -61,7 +61,7 @@ function rebuild() {
       console.warn('Skipping ' + f.name + ': ' + err.message);
     }
   });
-  var history = buildHistory(files, new Date().toISOString()); // History.gs
+  var history = buildHistory(files, new Date().toISOString()); // HistoryBuild.gs
   var text = JSON.stringify(history);
   saveHistory_(text);
   PropertiesService.getScriptProperties().setProperty('signature', signature_(listed));

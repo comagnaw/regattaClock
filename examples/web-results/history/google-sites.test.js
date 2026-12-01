@@ -72,7 +72,7 @@ function world() {
     }
   };
   vm.createContext(g);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'history.js'), 'utf8'), g, { filename: 'History.gs' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'history.js'), 'utf8'), g, { filename: 'HistoryBuild.gs' });
   const code = fs.readFileSync(path.join(__dirname, 'google-sites', 'Code.gs'), 'utf8')
     .replace("var FOLDER_ID = 'PASTE_FOLDER_ID_HERE';", "var FOLDER_ID = '" + FOLDER + "';");
   vm.runInContext(code, g, { filename: 'Code.gs' });

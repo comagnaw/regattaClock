@@ -62,7 +62,7 @@ Over the archive it reports:
 Setup and details: [`examples/web-results/history/google-sites/`](../../examples/web-results/history/google-sites/README.md).
 
 - **A separate Apps Script project.** It's not the results web app, so neither affects the other.
-  - `History.gs` and `History.html` are copies of `history.js` and `history.html`, unchanged: one implementation and one page for both phases.
+  - `HistoryBuild.gs` and `History.html` are copies of `history.js` and `history.html`, unchanged: one implementation and one page for both phases.
   - `Code.gs` reads the same Drive results folder as [the results page](../../examples/web-results/google-sites/README.md) does, and never writes to it.
 - **Rebuilding:** a nightly trigger rebuilds only when a results file was added or changed; `rebuild` can be run by hand after a regatta. The history is saved to the script's own `regatta-history.json` in My Drive, which it can write under the `drive.file` scope; it has read-only access to everything else.
 - **The page:** `doGet` fills the page's two `application/json` blocks with the saved history (through a cache) and the view to open (`?view=boats&boat=8%2B&season=2025`), so a visit is one short execution and never waits for a build. It's embedded in Google Sites like the results page.

@@ -14,7 +14,7 @@ It's a **side project**, separate from the results:
   Drive (deploying account)                 Apps Script (this project)                  Public
   ─────────────────────────                 ──────────────────────────                  ──────
   regattaClock Results/  (PRIVATE)  ──read──►  rebuild()   nightly, or by hand
-    results-*.json                              │  History.gs builds the history
+    results-*.json                              │  HistoryBuild.gs builds the history
                                                 ▼
   My Drive/regatta-history.json  ◄──saves──  (the script's own file)
                                                 │  read through a cache
@@ -28,7 +28,7 @@ It's a **side project**, separate from the results:
 | File | Where it comes from | What it does |
 | --- | --- | --- |
 | `Code.gs` | this folder | `doGet` serves the page with the history inside it. `rebuild` builds and saves the history; `checkSetup`, `installNightly` and `removeNightly` are run from the editor. |
-| `History.gs` | a copy of [`../history.js`](../history.js), **unchanged** | Builds the history. The same code as the local prototype. |
+| `HistoryBuild.gs` | a copy of [`../history.js`](../history.js), **unchanged** | Builds the history. The same code as the local prototype. Apps Script won't let a script and an HTML file share a name, hence not `History.gs`. |
 | `History.html` | a copy of [`../history.html`](../history.html), **unchanged** | The page. `Code.gs` fills its two empty `application/json` blocks. |
 | `appsscript.json` | this folder | The manifest: the Drive API service, the scopes and the web-app settings. |
 
@@ -45,7 +45,7 @@ You need the results folder's ID: the same `FOLDER_ID` as in the results web app
 
 1. Go to [script.google.com](https://script.google.com) → **New project**, and name it, for example, *regattaClock History*.
 2. Replace the contents of `Code.gs` with this folder's `Code.gs`, and set `FOLDER_ID` at the top.
-3. Choose **+** next to *Files* → **Script**, name it **`History`**, and paste in all of [`../history.js`](../history.js).
+3. Choose **+** next to *Files* → **Script**, name it **`HistoryBuild`** (not `History`: that name is the page's), and paste in all of [`../history.js`](../history.js).
 4. Choose **+** → **HTML**, name it **`History`**, and paste in all of [`../history.html`](../history.html). Leave its two empty `<script type="application/json" …></script>` lines as they are: the script fills them.
 5. Under **Project Settings**, tick *Show "appsscript.json" manifest file*, then replace that file's contents with this folder's `appsscript.json`. Change `timeZone` if needed. This turns on the **Drive API** service, which this project needs.
 6. In the editor, choose **`checkSetup`** and **Run** it. Approve the permission prompts. The log lists each season's regattas, races and boats, and where the history was saved.
@@ -77,7 +77,7 @@ As with the results page, the Sites embed's address is fixed when you insert it.
 
 ## Updating the code later
 
-When `history.js`, `history.html` or `Code.gs` changes, paste the new versions into `History.gs`, `History.html` and `Code.gs`, run `rebuild` (the counting rules may have changed), then **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**. That keeps the same `/exec` URL. **New deployment** would create a new URL and break the Sites embed.
+When `history.js`, `history.html` or `Code.gs` changes, paste the new versions into `HistoryBuild.gs`, `History.html` and `Code.gs`, run `rebuild` (the counting rules may have changed), then **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**. That keeps the same `/exec` URL. **New deployment** would create a new URL and break the Sites embed.
 
 ## Troubleshooting
 
