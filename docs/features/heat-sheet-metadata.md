@@ -93,7 +93,7 @@ In [schedule.go](../../internal/persona/store/schedule.go):
 - **`ScheduleEntryStatus`** gains an exhibition value, `EXH`, beside `SCR`.
   The type's comment already reserves room for it.
 - **Compatibility:** every new field is optional (`omitempty`). Older schedule
-  files load unchanged; a **Reload Schedule** fills the new fields from the
+  files load unchanged; a **Reload Heat Sheet** fills the new fields from the
   Heat Sheet.
 - **`ContentHash`** covers the new fields, so a changed advancement rule or
   seed on the Heat Sheet raises the RD's reload banner like any other edit.

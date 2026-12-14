@@ -356,8 +356,10 @@ type actionBanner struct {
 
 func newActionBanner(actionText string, action, dismiss func()) *actionBanner {
 	b := &actionBanner{label: text.Wrapping(common.EmptyString)}
+	act := widget.NewButton(actionText, action)
+	act.Importance = widget.HighImportance // the banner's whole point: stand out
 	buttons := container.NewHBox(
-		widget.NewButton(actionText, action),
+		act,
 		widget.NewButton(common.DismissButtonText, dismiss),
 	)
 	b.root = bannerRoot(container.NewBorder(nil, nil, nil, buttons, b.label))

@@ -180,7 +180,7 @@ func originChangeSummary(current, next *store.Schedule) string {
 	nxt := regattaDataFromSchedule(next)
 
 	changed := diffSchedule(cur, nxt)
-	scratches, moves := 0, 0
+	scratches, moves, times := 0, 0, 0
 	for _, ch := range changed {
 		if ch.scratch {
 			scratches++
@@ -188,17 +188,23 @@ func originChangeSummary(current, next *store.Schedule) string {
 		if ch.moved || ch.meta {
 			moves++
 		}
+		if ch.time {
+			times++
+		}
 	}
 	added, removed := raceSetDelta(cur, nxt)
 
 	parts := make([]string, 0, 4)
 	if n := len(changed); n > 0 {
-		detail := make([]string, 0, 2)
+		detail := make([]string, 0, 3)
 		if scratches > 0 {
 			detail = append(detail, fmt.Sprintf("%d scratch/restore", scratches))
 		}
 		if moves > 0 {
 			detail = append(detail, fmt.Sprintf("%d lane/class", moves))
+		}
+		if times > 0 {
+			detail = append(detail, fmt.Sprintf("%d time", times))
 		}
 		seg := fmt.Sprintf("%d race(s) changed", n)
 		if len(detail) > 0 {

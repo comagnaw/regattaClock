@@ -32,12 +32,17 @@ func fixtureRaces() []publish.PublishableRace {
 			Lanes: map[int]store.ScheduleEntry{
 				1: {SchoolName: "Snoopy", AdditionalInfo: "A"},
 				2: {SchoolName: "Linus"},
+				3: {SchoolName: "Woodstock"},
 				6: {SchoolName: "Pig Pen", Status: store.StatusScratched},
 			},
 			Rows: []publish.Row{
 				{Place: "1", Lane: "2", School: "Linus", Split: "00:00.0", Time: "06:00.0"},
 				{Place: "2", Lane: "1", School: "Snoopy", AdditionalInfo: "A", Split: "00:05.0", Time: "06:05.0"},
-				{Place: "DQ", Lane: "", School: "Woodstock"},
+				{Place: "DQ", Lane: "3", School: "Woodstock"},
+				// Lap rows never put in a lane - an extra Lap tap with a time,
+				// and an unused lap row. Not results: never written.
+				{Place: "4", Split: "00:25.0", Time: "06:25.0"},
+				{},
 			},
 		},
 		// Scheduled but not published: listed with its entries, marked
@@ -150,7 +155,7 @@ func TestRead_NewerSchemaRefused(t *testing.T) {
 func TestWrite_CarriedForwardRaceKeepsWinningTime(t *testing.T) {
 	// An un-approved race carried forward has its published rows but none of
 	// its current result fields.
-	carried := publish.PublishableRace{RaceNumber: 3, Rows: []publish.Row{{Place: "2", Time: "07:00.0"}, {Place: "1", Time: "06:50.0"}}}
+	carried := publish.PublishableRace{RaceNumber: 3, Rows: []publish.Row{{Place: "2", Lane: "4", Time: "07:00.0"}, {Place: "1", Lane: "2", Time: "06:50.0"}}}
 	path := filepath.Join(t.TempDir(), "r.json")
 	if err := Write(path, meta, []publish.PublishableRace{carried}, publish.Ledger{3: {Revision: "r3", PublishedAt: publishedAt}}); err != nil {
 		t.Fatal(err)
@@ -248,4 +253,56 @@ func TestSampleData_MatchesWriter(t *testing.T) {
 			t.Errorf("%s: named %q, want %q", path, filepath.Base(path), want)
 		}
 	}
+}
+
+// TestWrite_DropsLanelessRows: a lap the finish timer captured but never put
+// in a lane (an extra Lap tap, or an unused lap row) is not published - the
+// Excel workbook has no column for it either. A file an older version wrote
+// with such rows comes back clean on the next write, since a carried-forward
+// race is re-read and re-written through the same path.
+func TestWrite_DropsLanelessRows(t *testing.T) {
+	path := writeFixture(t)
+	check := func(stage string) {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var f file
+		if err := json.Unmarshal(data, &f); err != nil {
+			t.Fatal(err)
+		}
+		res := f.Races[0].Results
+		if len(res) != 3 {
+			t.Fatalf("%s: results = %+v, want the 3 laned rows", stage, res)
+		}
+		for _, r := range res {
+			if r.Lane == "" {
+				t.Errorf("%s: published a lane-less row %+v", stage, r)
+			}
+		}
+	}
+	check("write")
+
+	// Simulate an older file holding lane-less rows, then carry it forward.
+	data, _ := os.ReadFile(path)
+	var f file
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	f.Races[0].Results = append(f.Races[0].Results, result{Place: "5", Time: "06:30.0"}, result{})
+	data, _ = json.Marshal(f)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pub, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carried := fixtureRaces()[:1]
+	carried[0].Rows = pub.Rows[1]
+	if err := Write(path, meta, carried, pub.Ledger); err != nil {
+		t.Fatal(err)
+	}
+	check("carry forward")
 }
