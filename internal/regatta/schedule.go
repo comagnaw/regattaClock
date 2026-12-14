@@ -12,10 +12,11 @@ type scheduleChange struct {
 	scratch bool // a lane gained or lost its school (SCR)
 	moved   bool // a school or its additional info changed within a lane
 	meta    bool // boat class or flight changed
+	time    bool // scheduled time changed
 	lanes   map[int]bool
 }
 
-func (c scheduleChange) any() bool { return c.scratch || c.moved || c.meta }
+func (c scheduleChange) any() bool { return c.scratch || c.moved || c.meta || c.time }
 
 // changedLanes returns the affected lane numbers in ascending order.
 func (c scheduleChange) changedLanes() []int {
@@ -57,8 +58,11 @@ func diffSchedule(old, cur *reader.RegattaData) map[int]scheduleChange {
 			continue
 		}
 		ch := scheduleChange{lanes: map[int]bool{}}
-		if o.BoatClass != race.BoatClass || o.FlightInfo != race.FlightInfo || o.ScheduledTime != race.ScheduledTime {
+		if o.BoatClass != race.BoatClass || o.FlightInfo != race.FlightInfo {
 			ch.meta = true
+		}
+		if o.ScheduledTime != race.ScheduledTime {
+			ch.time = true
 		}
 		for lane := 1; lane <= 6; lane++ {
 			ob, nb := o.Lanes[lane], race.Lanes[lane]

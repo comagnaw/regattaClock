@@ -80,7 +80,7 @@ func (r *Regatta) callback(fromStartup bool) func(fyne.URIReadCloser, error) {
 // the just-parsed workbook before it is acted on. Denying returns to file
 // selection, so a wrong workbook never lands. onConfirm is what a Yes runs:
 // markExcelStepDone from the setup view (advance the stepper, no write yet), or
-// applyImportedRegatta from a Reload Schedule (write straight through).
+// applyImportedRegatta from a Reload Heat Sheet (write straight through).
 // importConfirmationText is the import confirmation: the regatta, its race
 // count and, when the Heat Sheet carried them, how many advancement rules,
 // seeds, exhibition boats and rowers' names were read.
@@ -125,7 +125,7 @@ func (r *Regatta) markExcelStepDone() {
 // the schedule when it is clear to do so, and enters/refreshes the director
 // tree. A blocked import shows a dialog and leaves the tree untouched. Reached
 // from Start Regatta on the setup view (which only enables once a save folder is
-// set) and from Reload Schedule (always from the tree, folder always set); the
+// set) and from Reload Heat Sheet (always from the tree, folder always set); the
 // directorSession check is defence in depth against guardScheduleWrite's silent
 // no-op when no folder is configured.
 func (r *Regatta) applyImportedRegatta() {

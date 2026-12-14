@@ -278,6 +278,13 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		r.Cancelled = &cancellation{Reason: c.Reason, Note: c.Note}
 	}
 	for _, row := range pr.Rows {
+		// A row with no lane is a lap the finish timer captured but never put
+		// in a lane - an extra Lap tap, or one of the unused lap rows. The
+		// referee never saw it, so it is not a result: the Excel writer has no
+		// lane column for it either (spreadsheet/write.go writeBlock).
+		if row.Lane == "" {
+			continue
+		}
 		r.Results = append(r.Results, resultOf(row))
 		// A race carried forward after an un-approve has its published rows
 		// but no current winning time; the first-place row still has it.

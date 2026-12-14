@@ -153,10 +153,10 @@ const (
 	// ResumeDirectorFormat - picker shortcut label; arg is the regatta name.
 	ResumeDirectorFormat = "Resume as Regatta Director — %s"
 
-	// Reload Schedule + the RegattaKey-mismatch guard (persona-plan.md 3b,
+	// Reload Heat Sheet + the RegattaKey-mismatch guard (persona-plan.md 3b,
 	// "A different regatta is not a schedule change"). internal/regatta
 	// schedule_guard.go / loader.go / menu.go.
-	ReloadScheduleTitle        = "Reload Schedule"
+	ReloadScheduleTitle        = "Reload Heat Sheet"
 	NoOriginRecordedMessage    = "No source workbook is recorded for this regatta. Use \"Load Regatta Data\" to pick one."
 	ReloadFailedMessage        = "Could not re-read the regatta workbook"
 	ExistingScheduleUnreadable = "The schedule already in %s could not be read. Resolve it before importing.\n\n%v"
@@ -168,10 +168,11 @@ const (
 
 	// Origin-refresh banner (persona-plan.md 3b step 5). The RD polls the source
 	// workbook; a change to the schedule *content* (not just the file) raises
-	// this. Arg: a short summary of what changed.
+	// this. Apply is how the RD pushes a heat sheet edit to regattaData, so the
+	// text names it. Arg: a short summary of what changed.
 	ApplyButtonText           = "Apply"
-	OriginChangedBannerFormat = "The regatta workbook has changed: %s. Apply to publish it to every timer, or dismiss."
-	OriginUnchangedMessage    = "The workbook has not changed the schedule."
+	OriginChangedBannerFormat = "The heat sheet has changed: %s. Click Apply to push it to regattaData and every timer, or Dismiss to ignore it."
+	OriginUnchangedMessage    = "The heat sheet has not changed the schedule."
 
 	// Shown when the regatta workbook cannot be read because another program -
 	// on Windows, almost always Excel with the workbook open - holds it. That
@@ -179,7 +180,7 @@ const (
 	// on another one, so the text does not assume which.
 	// OriginLocked*BannerFormat is the RD-tree banner the origin poll raises
 	// (it clears itself once a poll can read the file again);
-	// WorkbookLocked*Format is the import / Reload Schedule error. The "By"
+	// WorkbookLocked*Format is the import / Reload Heat Sheet error. The "By"
 	// variants are used when Excel's owner file names who has it open
 	// (reader.ExcelLockOwner). Args: the workbook's file name[, the user].
 	OriginLockedBannerFormat   = "The regatta workbook %s is open in Excel - on this computer or another one using the same folder - so changes saved there can't be read yet. They will be picked up automatically once it is closed."

@@ -172,7 +172,7 @@ Into `<Dir>` it writes:
    `reader.ReadExcelFile` expects (merged A1:I1 name + " Heat Sheet", A2 date,
    3-row race blocks whose third row carries the fake rower names and notes,
    and a `Break` block after each race in `BreakAfter`). `Schedule.Origin`
-   then points at a real file, so the RD's 45 s origin poll
+   then points at a real file, so the RD's 10 s origin poll
    (`internal/regatta/origin.go`) stays quiet, and testers can also run the
    **RD's import path** at full size.
 2. **`regattaData/director/regattaSchedule.json`** — made the way the RD's
