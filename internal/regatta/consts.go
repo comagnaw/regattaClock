@@ -10,8 +10,10 @@ const (
 	directorStaleInterval  = time.Minute
 
 	// originPollInterval - how often the RD re-hashes the source workbook to
-	// notice the origin was touched (persona-plan.md 3b step 1).
-	originPollInterval = 45 * time.Second
+	// notice the origin was touched (persona-plan.md 3b step 1). Short enough
+	// that the Apply banner is up by the time the RD switches back from Excel;
+	// a Heat Sheet is small, and an unchanged hash reads nothing more.
+	originPollInterval = 10 * time.Second
 )
 
 const (

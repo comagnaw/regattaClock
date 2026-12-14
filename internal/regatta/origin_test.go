@@ -300,3 +300,27 @@ func TestReloadScheduleUnchangedDoesNotRewrite(t *testing.T) {
 		t.Errorf("reload rewrote an unchanged schedule (Origin.Hash = %q)", after.Origin.Hash)
 	}
 }
+
+// TestOriginChangeSummary_Times: a scheduled-time edit is reported as a time
+// change, not folded into "lane/class", and alongside a lane change both are
+// named.
+func TestOriginChangeSummary_Times(t *testing.T) {
+	timed := func(n int, school, at string) reader.RaceData {
+		r := oneRace(n, school)
+		r.ScheduledTime = at
+		return r
+	}
+	cur := store.ScheduleFromRegattaData(rdWith("Test", "2026-10-02", timed(1, "A", "09:00 AM"), timed(2, "B", "09:10 AM")))
+
+	got := originChangeSummary(cur, store.ScheduleFromRegattaData(
+		rdWith("Test", "2026-10-02", timed(1, "A", "09:05 AM"), timed(2, "B", "09:10 AM"))))
+	if want := "1 race(s) changed (1 time)"; got != want {
+		t.Errorf("time only: summary = %q, want %q", got, want)
+	}
+
+	got = originChangeSummary(cur, store.ScheduleFromRegattaData(
+		rdWith("Test", "2026-10-02", timed(1, "A", "09:05 AM"), timed(2, "Moved", "09:10 AM"))))
+	if want := "2 race(s) changed (1 lane/class, 1 time)"; got != want {
+		t.Errorf("mixed: summary = %q, want %q", got, want)
+	}
+}

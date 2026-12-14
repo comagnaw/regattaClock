@@ -39,10 +39,10 @@ func legacyRegattaData() *reader.RegattaData {
 	return rd
 }
 
-// TestDiffSchedule_ScheduledTimeChangeSetsMeta - a scheduled-time-only edit
-// should trip the same "Schedule changed" conflict mark as a BoatClass or
-// FlightInfo edit (both are race metadata, not lane/result data).
-func TestDiffSchedule_ScheduledTimeChangeSetsMeta(t *testing.T) {
+// TestDiffSchedule_ScheduledTimeChange - a scheduled-time-only edit is a
+// change (it trips the same "Schedule changed" conflict mark as a BoatClass or
+// FlightInfo edit) flagged as a time change, so the RD's banner can say so.
+func TestDiffSchedule_ScheduledTimeChange(t *testing.T) {
 	old := &reader.RegattaData{Races: []reader.RaceData{
 		{RaceNumber: 1, ScheduledTime: "09:00 AM"},
 	}}
@@ -52,8 +52,8 @@ func TestDiffSchedule_ScheduledTimeChangeSetsMeta(t *testing.T) {
 
 	changes := diffSchedule(old, cur)
 	ch, ok := changes[1]
-	if !ok || !ch.meta {
-		t.Fatalf("expected race 1 to be flagged with meta = true, got %+v (ok=%v)", ch, ok)
+	if !ok || !ch.time || ch.meta || !ch.any() {
+		t.Fatalf("expected race 1 to be flagged time (not meta), got %+v (ok=%v)", ch, ok)
 	}
 }
 

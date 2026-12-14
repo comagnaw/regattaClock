@@ -93,6 +93,8 @@ The Apps Script lists `results-*.json` in its folder, so **no `index.json`** is 
 
 This is the proof-of-concept format plus two fields. **`generator`** marks the file as RegattaClock's, so `Read` can refuse one it didn't write. A per-race **`publishedAt`** is the second. `regatta.date` is ISO when the schedule's date parses, so the page can sort regattas, and is passed through as written otherwise.
 
+**`results`** holds only rows that have a lane: the boats the referee approved, an exhibition boat included. A lap the finish timer captured but never put in a lane, such as an extra **Lap** tap or one of the unused lap rows, is not a result and is left out. The workbook has no lane column for such a row either. An older file that holds such rows is cleaned up by the next publish, because carried-forward races are written back through the same path.
+
 With `publishedAt`, the file carries its own ledger (`revision` + `publishedAt` per race), as the workbook's hidden sheet does. `Read` rebuilds `Published{RegattaKey, Ledger, Rows}` from the file, so re-publish detection and the carry-forward of un-approved races (`mergePublished`) work the same as for Excel.
 
 **Writing:**
