@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <!--
   Regatta history - prototype page. One self-contained file: plain
-  HTML/CSS/JS, no build step, no CDN. It reads history.json (written by
-  build-history.js) from the same folder. See README.md in this folder.
+  HTML/CSS/JS, no build step, no CDN. Locally it reads history.json (written
+  by build-history.js) from the same folder. On Google Sites the same file is
+  the Apps Script project's History.html: Code.gs fills the two
+  application/json blocks below with the history and the view to open, so
+  leave those two lines exactly as they are. See README.md in this folder.
 -->
 <html lang="en">
 <head>
@@ -86,6 +89,8 @@
   </div>
 </header>
 <main id="main"><div class="status">Loading history…</div></main>
+<script type="application/json" id="history-data"></script>
+<script type="application/json" id="history-start"></script>
 <script>
 (function () {
   "use strict";
@@ -334,9 +339,22 @@
     return el("section", { "class": "card" }, [el("h2", { text: title }), note ? el("div", { "class": "note", text: note }) : null, body]);
   }
 
-  // The view's link: #schools, #boats or #boats/8+.
+  // embedded is true when Apps Script served the page with its data in it.
+  var embedded = false;
+
+  // Keeps the address in step with what's shown, so it can be shared.
+  // Locally: #schools, #boats or #boats/8+. In Apps Script, the /exec URL's
+  // ?view=boats&boat=8%2B&season=2025&school=... (outside a Sites embed).
   function setHash() {
-    history.replaceState(null, "", "#" + state.view + (state.view === "boats" && state.boat ? "/" + state.boat : ""));
+    var boat = state.view === "boats" ? state.boat : "";
+    if (embedded) {
+      if (typeof google === "undefined" || !google.script || !google.script.history) { return; }
+      var link = { view: state.view, boat: boat, season: $("season").value, school: $("school").value.trim() }, params = {};
+      Object.keys(link).forEach(function (k) { if (link[k]) { params[k] = link[k]; } });
+      google.script.history.replace(null, params, "");
+      return;
+    }
+    try { history.replaceState(null, "", "#" + state.view + (boat ? "/" + boat : "")); } catch (e) { /* not allowed in this frame */ }
   }
 
   function render() {
@@ -353,15 +371,41 @@
     $("meta").textContent = num(t.regattas) + " regattas" + SEP + num(t.schools) + " schools" + SEP +
       num(t.boats) + " boats" + SEP + num(t.athletes) + " athletes (seats)";
     data.seasons.slice().reverse().forEach(function (y) { $("season").appendChild(el("option", { value: y.season, text: y.season })); });
-    $("season").onchange = render;
-    $("school").oninput = render;
+    $("season").onchange = function () { setHash(); render(); };
+    $("school").oninput = function () { setHash(); render(); };
     Array.prototype.forEach.call($("tabs").children, function (b) {
       b.onclick = function () { state.view = b.dataset.view; setHash(); render(); };
     });
-    var hash = decodeURIComponent(location.hash.slice(1)).split("/");
-    if (["schools", "boats", "participation", "seasons", "regattas"].indexOf(hash[0]) >= 0) { state.view = hash[0]; }
-    if (state.view === "boats" && hash[1]) { state.boat = hash[1]; }
+    var open = startView(), views = ["schools", "boats", "participation", "seasons", "regattas"];
+    if (views.indexOf(open.view) >= 0) { state.view = open.view; }
+    if (state.view === "boats" && open.boat) { state.boat = open.boat; }
+    if (open.season && data.seasons.some(function (y) { return y.season === open.season; })) { $("season").value = open.season; }
+    if (open.school) { $("school").value = open.school; }
     render();
+  }
+
+  // The view to open: {view, boat, season, school}, from Apps Script's
+  // embedded start block, else from the local #view/boat link.
+  function startView() {
+    var text = $("history-start").textContent.trim();
+    if (text) { try { return JSON.parse(text); } catch (e) { return {}; } }
+    var hash = decodeURIComponent(location.hash.slice(1)).split("/");
+    return { view: hash[0], boat: hash[1] };
+  }
+
+  var data = $("history-data").textContent.trim();
+  if (data) {
+    embedded = true;
+    try {
+      var parsed = JSON.parse(data);
+      if (parsed && parsed.error) { throw new Error(parsed.error); }
+      start(parsed);
+    } catch (err) {
+      $("meta").textContent = "";
+      $("main").innerHTML = "";
+      $("main").appendChild(el("div", { "class": "status", text: "The history could not be shown (" + err.message + ")." }));
+    }
+    return;
   }
 
   fetch("history.json", { cache: "no-store" })

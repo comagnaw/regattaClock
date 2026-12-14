@@ -20,7 +20,8 @@ The plan, and why it's built this way: [docs/features/regatta-history.md](../../
 | `history.js` | The one implementation. Plain functions with no Node or browser APIs, so the same file can later run in Apps Script. |
 | `build-history.js` | Reads a folder of results files and writes `history.json`. |
 | `history.html` | One self-contained page that shows `history.json`. |
-| `history.test.js` | Tests: `node --test examples/web-results/history/*.test.js` |
+| `history.test.js`, `google-sites.test.js` | Tests: `node --test examples/web-results/history/*.test.js` |
+| [`google-sites/`](google-sites/README.md) | The same page on Google Sites, as its own Apps Script web app. |
 
 ## Try it locally
 
@@ -41,6 +42,8 @@ Then open <http://localhost:8000/history.html>. A tab can be linked directly, fo
 - files in a newer format.
 
 When a regatta has two files, the newest wins. `history.json` is ignored by git: it's built from real results, and this repository is public.
+
+To put it on your Google Sites website, see [`google-sites/`](google-sites/README.md).
 
 ## What it counts
 
