@@ -148,7 +148,7 @@ func (c *Clock) showRefereeeApproval(raceNumber int) {
 
 	w := c.App.NewWindow(fmt.Sprintf(common.RefereeApproveTitle, raceNumber))
 	w.SetContent(content)
-	w.Resize(fyne.NewSize(refereeWinWidth, refereeWinHeight))
+	w.Resize(fyne.NewSize(ApprovalWinWidth, ApprovalWinHeight))
 	w.CenterOnScreen()
 	w.SetOnClosed(func() {
 		c.refereeWindow = nil

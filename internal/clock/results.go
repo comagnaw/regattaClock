@@ -109,33 +109,23 @@ func (r results) isNextPlace(lane int) bool {
 	return r.place(lane) == nextPlace
 }
 
-// asApprovals - with provided oofLanes, return results as approvals
+// asApprovals - with provided oofLanes (lap order), return results as
+// approvals: laps with an OOF lane only, ordered by approvalOrder - places
+// first, then EXH/DQ/DNF/DNS - the same rule ApprovalGrid applies to a saved
+// result, so View Results matches this window.
 func (r results) asApprovals(oofLanes []int) *approvals {
-
 	approvals := initApprovalContainer()
-	dqData := make([][]string, 0)
-	finishedLanes := 0
-
+	lanes := make([]int, 0, len(oofLanes))
+	places := make([]string, 0, len(oofLanes))
 	for _, lane := range oofLanes {
-
-		if lane != badLaneNum {
-
-			row := r.laneAsRow(lane)
-
-			if r.isPlace(lane) { // Lane has valid place, add to approvals
-				finishedLanes++
-				approvals.setRow(finishedLanes, row)
-			} else { // Lane does not have valid place, hold and add to approvals later
-				dqData = append(dqData, row)
-			}
+		if lane == badLaneNum {
+			continue
 		}
+		lanes = append(lanes, lane)
+		places = append(places, r.place(lane))
 	}
-
-	// Append not valid lanes to end of approvals
-	for _, row := range dqData {
-		finishedLanes++
-		approvals.setRow(finishedLanes, row)
+	for n, i := range approvalOrder(places) {
+		approvals.setRow(n+1, r.laneAsRow(lanes[i]))
 	}
-
 	return approvals
 }
