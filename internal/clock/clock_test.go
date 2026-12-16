@@ -87,7 +87,7 @@ func TestNewClock(t *testing.T) {
 		t.Fatal("clockState should be initialized")
 	}
 
-	if clock.clockState.isRunning {
+	if clock.clockState.running() {
 		t.Error("Clock should not be running initially")
 	}
 
@@ -128,7 +128,7 @@ func TestClock_IsNotRunning(t *testing.T) {
 		t.Error("Clock should not be running initially")
 	}
 
-	clock.clockState.isRunning = true
+	clock.clockState.begin(time.Now())
 
 	if clock.isNotRunning() {
 		t.Error("Clock should be running after setting isRunning to true")
@@ -149,7 +149,7 @@ func TestClock_HasWinningTime(t *testing.T) {
 
 	// Set up window content to prevent nil pointer issues
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 
 	// Allow UI to initialize
 	time.Sleep(50 * time.Millisecond)
@@ -341,7 +341,7 @@ func TestClock_GetElapsedTime(t *testing.T) {
 	clock := NewClock(app, regattaData, raceData)
 
 	// Set start time to 1 minute ago
-	clock.clockState.startTime = time.Now().Add(-1 * time.Minute)
+	clock.clockState.begin(time.Now().Add(-1 * time.Minute))
 
 	elapsed := clock.getElapsedTime()
 
@@ -367,7 +367,7 @@ func TestClock_AdjustTime(t *testing.T) {
 
 	// Open clock to ensure all widgets are initialized
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 	time.Sleep(50 * time.Millisecond)
 
 	// Set up a lap with split time
@@ -400,7 +400,7 @@ func TestClock_AdjustPlaceForNextPlace(t *testing.T) {
 
 	// Open clock to initialize widgets
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 	time.Sleep(50 * time.Millisecond)
 
 	// Set up lanes with places
@@ -440,7 +440,7 @@ func TestClock_AdjustPlaceForDQ(t *testing.T) {
 
 	// Open clock to initialize widgets
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 	time.Sleep(50 * time.Millisecond)
 
 	// Set up lanes with places 1, 2, 3, 4
@@ -516,7 +516,7 @@ func TestClockState_Initialization(t *testing.T) {
 	raceData := createTestRaceData()
 	clock := NewClock(app, regattaData, raceData)
 
-	if clock.clockState.isRunning {
+	if clock.clockState.running() {
 		t.Error("Clock should not be running initially")
 	}
 
@@ -538,16 +538,15 @@ func TestClock_StartFunc(t *testing.T) {
 	clock := NewClock(app, regattaData, raceData)
 
 	// Ensure clock is in initial state
-	if clock.clockState.isRunning {
+	if clock.clockState.running() {
 		t.Fatal("Clock should not be running initially")
 	}
 
 	// Simulate starting the clock
-	clock.clockState.startTime = time.Now()
-	clock.clockState.isRunning = true
+	clock.clockState.begin(time.Now())
 	clock.clockState.isCleared = false
 
-	if !clock.clockState.isRunning {
+	if !clock.clockState.running() {
 		t.Error("Clock should be running after start")
 	}
 
@@ -583,7 +582,7 @@ func TestClock_RefreshContent_WithWinningTime(t *testing.T) {
 	time.Sleep(50 * time.Millisecond) // Give goroutine time to start
 
 	// Stop the clock
-	clock.clockState.isRunning = false
+	clock.clockState.halt()
 
 	// Set winning time
 	clock.winningTime.SetText("06:00.0")
@@ -602,5 +601,5 @@ func TestClock_RefreshContent_WithWinningTime(t *testing.T) {
 	}
 
 	// Clean up
-	close(clock.clockState.stopChan)
+	clock.clockState.stopTicker()
 }

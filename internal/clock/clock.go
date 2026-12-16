@@ -160,17 +160,29 @@ func (c *Clock) raceTeamState() store.TeamState {
 	return store.DeriveTeamState(start, res)
 }
 
-// clockState - object used to determine progress of the clock usage for timing the race
+// clockState - object used to determine progress of the clock usage for timing the race.
+//
+// isRunning, startTime and tickerOn are shared with the display goroutine
+// (startClockUpdate), so they are guarded by mu and read or written only
+// through the methods below. The remaining fields are touched only on the UI
+// thread.
 type clockState struct {
+
+	// mu guards isRunning, startTime and tickerOn.
+	mu sync.Mutex
 
 	// isRunning the start button has been pushed, the clock time is progressing and the stop button has not been pushed
 	isRunning bool
 
-	// isCleared the clear button has been pushed and the clock should return to common.ZeroTime
-	isCleared bool
-
 	// startTime the timestamp collected when the start button is selected and used as basis for collecting lap times
 	startTime time.Time
+
+	// tickerOn - a startClockUpdate goroutine is live. It runs only while the
+	// clock is running, so an idle or stopped window does not wake every 100ms.
+	tickerOn bool
+
+	// isCleared the clear button has been pushed and the clock should return to common.ZeroTime
+	isCleared bool
 
 	// stopChan go channel used to signal stoppage of the clock
 	stopChan chan struct{}
@@ -188,9 +200,83 @@ type clockState struct {
 	skipAutoWinningTime bool
 }
 
-// stopTicker signals the 100ms update goroutine to exit. Idempotent.
+// stopTicker signals the 100ms update goroutine to exit for good: the window
+// is closing. Idempotent.
 func (s *clockState) stopTicker() {
 	s.stopOnce.Do(func() { close(s.stopChan) })
+}
+
+// closed reports whether stopTicker has run.
+func (s *clockState) closed() bool {
+	select {
+	case <-s.stopChan:
+		return true
+	default:
+		return false
+	}
+}
+
+// running reports whether the clock is running.
+func (s *clockState) running() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.isRunning
+}
+
+// begin starts the clock running from at.
+func (s *clockState) begin(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startTime = at
+	s.isRunning = true
+}
+
+// halt stops the clock. The start time is kept.
+func (s *clockState) halt() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.isRunning = false
+}
+
+// elapsed is the time since the clock's start time.
+func (s *clockState) elapsed() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.startTime)
+}
+
+// claimTicker reports whether the caller should start a display goroutine:
+// true at most once until that goroutine releases it (tickRunning).
+func (s *clockState) claimTicker() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tickerOn {
+		return false
+	}
+	s.tickerOn = true
+	return true
+}
+
+// tickRunning is the display goroutine's per-tick check. While the clock runs
+// it returns the elapsed time and true; once the clock has stopped it releases
+// the ticker claim and returns false, in the same critical section, so a
+// concurrent begin + claimTicker either sees the claim still held (and this
+// goroutine keeps going) or released (and starts a new one).
+func (s *clockState) tickRunning() (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.isRunning {
+		s.tickerOn = false
+		return 0, false
+	}
+	return time.Since(s.startTime), true
+}
+
+// releaseTicker drops the ticker claim when the goroutine exits on stopChan.
+func (s *clockState) releaseTicker() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tickerOn = false
 }
 
 // NewClock - generates Clock object
@@ -317,8 +403,9 @@ func (c *Clock) OpenRaceClock() {
 	// Set up keyboard handler for this window
 	c.window.Canvas().SetOnTypedKey(c.setupKeyboardHandler())
 
-	// Start the clock update goroutine for this window
-	go c.startClockUpdate()
+	// A race restored mid-run would resume its ticker here; the display
+	// goroutine otherwise starts with the clock (ensureTicker).
+	c.ensureTicker()
 
 	// Set up window close handler to clean up the goroutine
 	c.window.SetOnClosed(func() {
@@ -338,26 +425,52 @@ func (c *Clock) OpenRaceClock() {
 	c.window.Show()
 }
 
-// startClockUpdate - go routine which displays a running clock once the start button
-// is pushed.
+// ensureTicker starts the display goroutine if the clock is running and none
+// is live. Call it whenever the clock starts running. A no-op once the window
+// has closed.
+func (c *Clock) ensureTicker() {
+	if !c.clockState.running() || c.clockState.closed() || !c.clockState.claimTicker() {
+		return
+	}
+	go c.startClockUpdate()
+}
+
+// Focus shows the clock window and brings it to the front - Time Race on a
+// race whose clock is already open.
+func (c *Clock) Focus() {
+	c.window.Show()
+	c.window.RequestFocus()
+}
+
+// startClockUpdate - go routine which displays the running clock. It exits
+// when the clock stops (ensureTicker starts the next one) or the window
+// closes, and repaints only when the shown text changes.
 func (c *Clock) startClockUpdate() {
 	ticker := time.NewTicker(100 * time.Millisecond) // Update every 0.1 seconds
 	defer ticker.Stop()
 
+	last := common.EmptyString
 	for {
 		select {
 		case <-ticker.C:
-			if c.clockState.isRunning {
-				formatted := c.getElapsedTime()
-				// Use fyne.Do to update UI on the main thread
-				fyne.Do(func() {
-					if c.clock != nil { // Add nil check for safety
-						c.clock.Text = formatted
-						c.clock.Refresh()
-					}
-				})
+			elapsed, ok := c.clockState.tickRunning()
+			if !ok {
+				return
 			}
+			formatted := formatTime(elapsed)
+			if formatted == last {
+				continue
+			}
+			last = formatted
+			// Use fyne.Do to update UI on the main thread
+			fyne.Do(func() {
+				if c.clock != nil { // Add nil check for safety
+					c.clock.Text = formatted
+					c.clock.Refresh()
+				}
+			})
 		case <-c.clockState.stopChan:
+			c.clockState.releaseTicker()
 			return
 		}
 	}
@@ -365,16 +478,12 @@ func (c *Clock) startClockUpdate() {
 
 // getElapsedTime - format of clock as elapsed time from when the clock was started
 func (c *Clock) getElapsedTime() string {
-	elapsed := time.Since(c.clockState.startTime)
-	minutes := int(elapsed.Minutes()) % 60
-	seconds := int(elapsed.Seconds()) % 60
-	tenths := int(elapsed.Milliseconds()/100) % 10
-	return fmt.Sprintf(common.ClockFormatter, minutes, seconds, tenths)
+	return formatTime(c.clockState.elapsed())
 }
 
 // isNotRunning - returns true if clockState.isRunning is false
 func (c *Clock) isNotRunning() bool {
-	return !c.clockState.isRunning
+	return !c.clockState.running()
 }
 
 // hasWinningTime - return bool based on if winningTime is empty string

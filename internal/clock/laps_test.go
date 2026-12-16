@@ -347,7 +347,7 @@ func TestLaps_Integration(t *testing.T) {
 
 	// Open clock to initialize all widgets
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 	time.Sleep(50 * time.Millisecond)
 
 	// Simulate a race progression
