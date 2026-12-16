@@ -327,3 +327,53 @@ func TestWrite_CancelledRace(t *testing.T) {
 		t.Errorf("race 1 = cancelled %v, rows %+v; want its results", ok, pub.Rows[1])
 	}
 }
+
+// TestWrite_PrintsPortraitLetter: the six lane columns share one width, and
+// the Results sheet prints on portrait letter paper, every column on one page
+// width, with the lane header row repeated on each page.
+func TestWrite_PrintsPortraitLetter(t *testing.T) {
+	f := openT(t, writeFixture(t))
+	sheet := common.ResultsSheetName
+
+	for col := FirstLaneCol; col <= LastCol; col++ {
+		name, _ := excelize.ColumnNumberToName(col)
+		w, err := f.GetColWidth(sheet, name)
+		if err != nil || w != LaneColumnWidth {
+			t.Errorf("lane column %s width = %v (%v), want %v", name, w, err, LaneColumnWidth)
+		}
+	}
+
+	pl, err := f.GetPageLayout(sheet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pl.Orientation == nil || *pl.Orientation != "portrait" || pl.Size == nil || *pl.Size != 1 ||
+		pl.FitToWidth == nil || *pl.FitToWidth != 1 || pl.FitToHeight == nil || *pl.FitToHeight != 0 {
+		t.Errorf("page layout = orientation %v size %v fit %vx%v, want portrait letter 1 page wide",
+			deref(pl.Orientation), deref(pl.Size), deref(pl.FitToWidth), deref(pl.FitToHeight))
+	}
+	props, err := f.GetSheetProps(sheet)
+	if err != nil || props.FitToPage == nil || !*props.FitToPage {
+		t.Errorf("sheet props FitToPage = %v (%v), want true", deref(props.FitToPage), err)
+	}
+
+	found := false
+	for _, dn := range f.GetDefinedName() {
+		if dn.Name == printTitlesName && dn.Scope == sheet {
+			found = true
+			if want := "'" + sheet + "'!$4:$4"; dn.RefersTo != want {
+				t.Errorf("print titles = %q, want %q", dn.RefersTo, want)
+			}
+		}
+	}
+	if !found {
+		t.Error("no print titles: the lane header row should repeat on each printed page")
+	}
+}
+
+func deref[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
