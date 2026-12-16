@@ -48,17 +48,26 @@ func TestApprovalGrid_RendersRaceResultRows(t *testing.T) {
 	}
 }
 
-// TestApprovalGrid_UnassignedLaneHasNoOOFOrSchool - a LapRow with no lane
-// (a DQ/DNF/DNS with Lane == 0, or an out-of-range value) renders blank OOF
-// and School cells rather than "0" or an index-out-of-range panic.
-func TestApprovalGrid_UnassignedLaneHasNoOOFOrSchool(t *testing.T) {
-	race := createTestRaceData()
+// TestApprovalGrid_SkipsLanelessRows - a saved lap row with no lane (an
+// extra Lap tap with a time, an unused lap row, or an out-of-range value) is
+// not shown, matching the Referee Approval window (asApprovals), which only
+// lists laps with an OOF lane. The laned rows keep their order, numbered
+// without gaps.
+func TestApprovalGrid_SkipsLanelessRows(t *testing.T) {
+	race := createTestRaceData() // lanes 1-4: School A-D
 
-	grid := ApprovalGrid(race, []store.LapRow{{Lane: 0, Place: "DQ"}})
-	if grid == nil {
-		t.Fatal("ApprovalGrid returned nil")
+	rows := []store.LapRow{
+		{Lane: 3, Place: "1", Split: "00:00.0", Time: "06:00.0"},
+		{Lane: 0, Place: "2", Split: "00:01.0", Time: "06:01.0"}, // extra Lap tap
+		{Lane: 1, Place: "2", Split: "00:02.5", Time: "06:02.5"},
+		{Lane: 0},              // unused lap row
+		{Lane: 9, Place: "DQ"}, // out of range
 	}
+	grid := ApprovalGrid(race, rows)
 
+	if want := 3 * refereeCols; len(grid.Objects) != want { // header + 2 laned rows
+		t.Fatalf("grid has %d cells, want %d (header + 2 rows)", len(grid.Objects), want)
+	}
 	var texts []string
 	for _, o := range grid.Objects {
 		if txt := cellText(o); txt != nil {
@@ -66,10 +75,12 @@ func TestApprovalGrid_UnassignedLaneHasNoOOFOrSchool(t *testing.T) {
 		}
 	}
 	joined := strings.Join(texts, " ")
-	if !strings.Contains(joined, "DQ") {
-		t.Errorf("approval grid missing %q; got %q", "DQ", joined)
+	for _, bad := range []string{"06:01.0", "DQ", "9"} {
+		if strings.Contains(joined, bad) {
+			t.Errorf("grid shows a lane-less row (%q); got %q", bad, joined)
+		}
 	}
-	if strings.Contains(joined, "0") {
-		t.Errorf("approval grid should not render a lane number for Lane 0; got %q", joined)
+	if !strings.Contains(joined, "School C") || !strings.Contains(joined, "School A") {
+		t.Errorf("grid missing the laned rows; got %q", joined)
 	}
 }
