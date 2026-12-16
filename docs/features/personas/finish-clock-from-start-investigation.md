@@ -2,7 +2,20 @@
 
 Could the finish timer's Clock window (primary FT or secondary FT) open already running, timed from the start the start timer (PST or SST) captured? If so, the finish timer would no longer have to press **Start** at the finish line. This doc maps how the Clock works today, the workflow paths and corner cases a change would have to cover, the clock-skew and CPU questions, and a recommended shape for the feature.
 
-**Status:** investigation only (2026-12-16). No product code has changed. It is a what-if, kept separate from the pre-GA tweaks.
+**Status:** decided and built (2026-12-16). The team chose **Model A**, extended so the display keeps running race time after the first finish. The decisions are below, and the shipped behaviour is in [persona-plan.md](persona-plan.md) §9 item 5. The three findings were fixed first (PR #182). Model B is not planned. The rest of this doc is the investigation as written, kept for the reasoning.
+
+## Decisions (2026-12-16)
+
+- **Model A, not B.** First Finish (F2) still records the first boat; the race clock is display only.
+- **Start is relabelled "First Finish (F2)"**, whether or not a race clock is running.
+- **The race clock replaces the main display.** A caption underneath says what it counts from: "Race time - from start" before the first finish, "Race time" after.
+- **After the first finish the display keeps running race time.** It does not reset to the time behind the winner. Splits stay as before: time since the first finish, on this machine's monotonic clock, so results and the published formats are unchanged. This answers open question 2.
+- **No start known at First Finish:** the display counts from the first finish and jumps forward to race time once a start arrives that gives a plausible winning time. A typed winning time never moves it.
+- **Start cleared or restored before the first finish:** the display follows it, and the caption says why; no confirmation (question 4).
+- **No NTP on either machine:** the race clock still runs, captioned "unverified clock" (question 5).
+- **Reopening an unapproved race with a recorded first finish:** the display resumes race time from the start. First Finish asks before replacing the recorded first finish, which fixes finding 3.
+- **Compare Secondary headline:** the secondary's last boat's **Time**, which is what the primary's race-time display shows at Stop.
+- **CPU:** the display ticker runs only while the display is counting, and repaints only when the shown time changes.
 
 ## The question
 

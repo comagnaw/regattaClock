@@ -33,7 +33,10 @@ const minPlausibleRace = 30 * time.Second
 // condition than the shared path being unreachable. An unreachable shared
 // path never surfaces as an error at all; it becomes a journal.Manager
 // Status the operator sees (or will see, once a status banner lands).
-func (c *Clock) recordFirstFinish() {
+//
+// at is the First Finish press; replace overwrites a first finish already
+// recorded (the operator confirmed it, startFunc).
+func (c *Clock) recordFirstFinish(at time.Time, replace bool) {
 	if !c.canPersist() {
 		return
 	}
@@ -42,15 +45,16 @@ func (c *Clock) recordFirstFinish() {
 	// pre-corrected time - so a bad NTP offset found later can be recomputed
 	// away (persona-plan.md 2.1). .UTC() also strips the monotonic reading that
 	// would otherwise be lost silently at marshal time.
-	ff := time.Now().UTC()
+	ff := at.UTC()
 	ref := timesync.Ref()
 	n := c.raceData.RaceNumber
 
 	res := c.finishLog.Races[n]
 	res.RaceNumber = n
-	if res.FirstFinishAt == nil {
+	if res.FirstFinishAt == nil || replace {
 		res.FirstFinishAt = &ff
 		res.FirstFinishClock = ref
+		res.StoppedAt = nil // a new timing run
 	}
 	res.LaneMapHash = c.currentLaneMapHash()
 	res.UpdatedAt = time.Now().UTC()
@@ -182,6 +186,9 @@ func (c *Clock) noteWinningTime(msg string) {
 // the watcher reports a fresh start.json (persona-plan.md 2.2).
 func (c *Clock) UpdateStartTime(log *store.StartLog) {
 	c.startLog = log
+	// The race clock follows the start whatever happens to the winning time
+	// below (raceclock.go); after it, so a fresh derivation is on record.
+	defer c.syncRaceClock()
 	// The status line reads c.startLog too (race-state-machine.md), so a
 	// fresh peer start/restart must refresh it even before this FT begins
 	// timing - refreshCommitStatus is a no-op if there's no status line to

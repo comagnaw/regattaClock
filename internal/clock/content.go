@@ -92,6 +92,7 @@ func (c *Clock) content() *fyne.Container {
 
 	timing := container.NewVBox(
 		container.NewCenter(c.clock),
+		c.raceCaption,
 		c.controlsAndApprovalPanel(),
 		c.lapsContainer(),
 		c.winningTimeInput(),

@@ -187,7 +187,7 @@ func (s *Syncer) measureOnce(ctx context.Context) {
 	ref := ClockRef{
 		Offset:     pick.offset,
 		RTT:        pick.rtt,
-		Source:     "ntp:" + pick.host,
+		Source:     NTPSourcePrefix + pick.host,
 		MeasuredAt: measuredAt,
 	}
 	s.set(ref)
