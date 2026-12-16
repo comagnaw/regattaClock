@@ -50,8 +50,17 @@ const (
 	RowTime
 )
 
-// ColumnWidths are the manual Results worksheet's widths, A through I.
-var ColumnWidths = [LastCol]float64{4.83, 10.83, 13.83, 13.83, 13.83, 13.83, 14, 13.83, 14.16}
+// LaneColumnWidth is every lane column's width (D through I): one width, so
+// the lanes read as equals, wide enough for a long school name ("Thomas
+// Jefferson", "West Springfield") at the lane cells' 11 pt.
+const LaneColumnWidth = 14.5
+
+// ColumnWidths are the Results worksheet's widths, A through I: the manual
+// workbook's race-number, time and race columns, then the lanes. A to I comes
+// to about 9" at 100%; the sheet's page setup (render) scales it to fit a
+// portrait letter page's width, at roughly 90%.
+var ColumnWidths = [LastCol]float64{4.83, 10.83, 13.83,
+	LaneColumnWidth, LaneColumnWidth, LaneColumnWidth, LaneColumnWidth, LaneColumnWidth, LaneColumnWidth}
 
 // BlockLabels are column C's fixed text per block row; the school and info
 // rows carry the race's boat class and flight there instead.
