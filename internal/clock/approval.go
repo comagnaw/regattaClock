@@ -111,16 +111,21 @@ func ApprovalWindowContent(raceTitle string, grid *fyne.Container, footer fyne.C
 // Director/Awards results window) can render the identical grid a Referee
 // saw and approved. Exported for internal/regatta's read-only race-tree
 // personas.
+//
+// A row with no lane (Lane outside 1-6) is skipped, as asApprovals skips a
+// lap with no OOF lane: it is a lap the finish timer captured but never put
+// in a lane - an extra Lap tap, or an unused lap row - so the Referee never
+// saw it and it is not a result. The web results drop it too
+// (publish/webjson toRace).
 func ApprovalGrid(race reader.RaceData, rows []store.LapRow) *fyne.Container {
 	a := initApprovalContainer()
-	for i, lr := range rows {
-		oof := common.EmptyString
-		school := common.EmptyString
-		if lr.Lane >= 1 && lr.Lane <= 6 {
-			oof = strconv.Itoa(lr.Lane)
-			school = race.Lanes[lr.Lane].SchoolName
+	n := 0
+	for _, lr := range rows {
+		if lr.Lane < 1 || lr.Lane > 6 {
+			continue
 		}
-		a.setRow(i+1, []string{oof, lr.Place, lr.Split, lr.Time, school})
+		n++
+		a.setRow(n, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
 	}
 	return a.Container
 }
