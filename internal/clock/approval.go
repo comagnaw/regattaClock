@@ -99,18 +99,36 @@ func ApprovalWindowContent(raceTitle string, grid *fyne.Container, footer fyne.C
 	)
 }
 
+// approvalOrder returns the indices of places in the order an approval grid
+// lists them: placed rows (1-6) first, then every other row (EXH, DQ, DNF,
+// DNS, Next Place), each group keeping its input order. It is the one rule
+// both the Referee Approval window (results.asApprovals) and the read-only
+// View Results window (ApprovalGrid) use, so the two show the same rows in
+// the same order.
+func approvalOrder(places []string) []int {
+	placed := make([]int, 0, len(places))
+	var rest []int
+	for i, p := range places {
+		if getGoodPlaceNum(p) != badPlaceNum {
+			placed = append(placed, i)
+		} else {
+			rest = append(rest, i)
+		}
+	}
+	return append(placed, rest...)
+}
+
 // ApprovalGrid renders the exact grid the Referee Approval window shows
 // (OOF, Place, Split, Time, School - scalingGridLayout, striped rows) from a
-// store.RaceResult's own Rows, joined against race for school names. Rows is
-// already in finish order (places first, then any DQ/DNF/DNS rows) - the
-// same order results.asApprovals produces from a live clock's oofLanes, since
-// that is the order a committed RaceResult's Rows were written in
-// (approval.go's own setRow numbering during Referee Approval). Unlike
-// results.asApprovals, which reads live laps/results Clock state, this works
-// from a plain value, so a read-only viewer with no live clock (the
-// Director/Awards results window) can render the identical grid a Referee
-// saw and approved. Exported for internal/regatta's read-only race-tree
-// personas.
+// store.RaceResult's own Rows, joined against race for school names. Rows
+// are saved in lap order (serializeLapRows), the order the boats crossed the
+// line, so an exhibition or DQ boat sits among the placed ones; approvalOrder
+// puts them in the Referee window's order here - places first, then the
+// rest. Unlike results.asApprovals, which reads live laps/results Clock
+// state, this works from a plain value, so a read-only viewer with no live
+// clock (the Director/Awards results window) can render the identical grid a
+// Referee saw and approved. Exported for internal/regatta's read-only
+// race-tree personas.
 //
 // A row with no lane (Lane outside 1-6) is skipped, as asApprovals skips a
 // lap with no OOF lane: it is a lap the finish timer captured but never put
@@ -119,13 +137,18 @@ func ApprovalWindowContent(raceTitle string, grid *fyne.Container, footer fyne.C
 // (publish/webjson toRace).
 func ApprovalGrid(race reader.RaceData, rows []store.LapRow) *fyne.Container {
 	a := initApprovalContainer()
-	n := 0
+	laned := make([]store.LapRow, 0, len(rows))
+	places := make([]string, 0, len(rows))
 	for _, lr := range rows {
 		if lr.Lane < 1 || lr.Lane > 6 {
 			continue
 		}
-		n++
-		a.setRow(n, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
+		laned = append(laned, lr)
+		places = append(places, lr.Place)
+	}
+	for n, i := range approvalOrder(places) {
+		lr := laned[i]
+		a.setRow(n+1, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
 	}
 	return a.Container
 }

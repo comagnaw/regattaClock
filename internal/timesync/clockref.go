@@ -1,6 +1,9 @@
 package timesync
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Source values for ClockRef.Source that are not an "ntp:<host>" string.
 const (
@@ -37,6 +40,13 @@ type ClockRef struct {
 	// measured.
 	MeasuredAt time.Time
 }
+
+// NTPSourcePrefix starts the Source of an offset measured from an NTP server.
+const NTPSourcePrefix = "ntp:"
+
+// Measured reports whether the offset came from an NTP measurement. A
+// "pending" or "none" ref has a zero offset whatever the real skew is.
+func (c ClockRef) Measured() bool { return strings.HasPrefix(c.Source, NTPSourcePrefix) }
 
 // Corrected returns t shifted by the offset. For a "none"/"pending" ref this is
 // t unchanged.

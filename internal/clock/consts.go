@@ -6,7 +6,7 @@ const (
 	// smaller than the pre-polish 1240x800: the inputs no longer stretch the
 	// whole frame and the results columns are capped with ellipsis truncation.
 	clockWidth  = float32(880)
-	clockHeight = float32(920)
+	clockHeight = float32(955)
 
 	// The lanes table has seven columns (a narrow row-label column + six lanes).
 	// resultsPanel() derives the lane-column width and the exact viewport size
@@ -94,9 +94,11 @@ const (
 	// Referee Approval window (referee_window.go). An independent, movable,
 	// always-light window whose results grid scales its font with the window so
 	// it stays large (referees read it from a distance) yet always fits.
+	// ApprovalWin* is exported so the read-only View Results window
+	// (internal/regatta/results_window.go) opens at the same size.
 	refereeCols             = 5
-	refereeWinWidth         = float32(1100)
-	refereeWinHeight        = float32(720)
+	ApprovalWinWidth        = float32(1100)
+	ApprovalWinHeight       = float32(720)
 	refereeFontDesign       = float32(48) // font at/above this window width
 	refereeFontMin          = float32(28) // font at the narrowest usable width
 	refereeCharWidthDivisor = float32(9)  // school-column width / this ≈ font size; tuned to the widest school names

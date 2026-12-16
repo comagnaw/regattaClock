@@ -83,6 +83,19 @@ type Clock struct {
 	// 2.1: the manual entry is an always-available override).
 	derivedWinningTime string
 
+	// raceCaption - the line under the display saying what it counts from
+	// (raceclock.go). Built once in NewClock so Clear's content rebuild keeps it.
+	raceCaption *widget.Label
+
+	// raceMode / raceStart - what the display counts from, and the start
+	// timer's StartedAt behind it when that is the start (raceclock.go).
+	raceMode  raceClockMode
+	raceStart time.Time
+
+	// confirmingFirstFinish - the replace-first-finish confirmation is open,
+	// so a second F2 does not stack another one.
+	confirmingFirstFinish bool
+
 	// awaitingStart - Start was clicked with no ST start time for this race yet;
 	// the winning time recomputes when one arrives (persona-plan.md 2.2).
 	awaitingStart bool
@@ -160,17 +173,43 @@ func (c *Clock) raceTeamState() store.TeamState {
 	return store.DeriveTeamState(start, res)
 }
 
-// clockState - object used to determine progress of the clock usage for timing the race
+// clockState - object used to determine progress of the clock usage for timing the race.
+//
+// Two time bases are kept apart. startTime is the split stopwatch: the
+// first-finish moment every Lap split is measured from, on this machine's
+// monotonic clock. displayBase is what the big display counts from: the
+// race start when the start timer's start is usable (raceclock.go), else the
+// first finish. Splits never depend on displayBase.
+//
+// isRunning, startTime, displayOn, displayBase and tickerOn are shared with
+// the display goroutine (startClockUpdate), so they are guarded by mu and read
+// or written only through the methods below. The remaining fields are touched
+// only on the UI thread.
 type clockState struct {
+
+	// mu guards isRunning, startTime, displayOn, displayBase and tickerOn.
+	mu sync.Mutex
 
 	// isRunning the start button has been pushed, the clock time is progressing and the stop button has not been pushed
 	isRunning bool
 
-	// isCleared the clear button has been pushed and the clock should return to common.ZeroTime
-	isCleared bool
-
 	// startTime the timestamp collected when the start button is selected and used as basis for collecting lap times
 	startTime time.Time
+
+	// displayOn - the big display is counting up from displayBase: from the
+	// race start before the first finish (a race clock), and until Stop.
+	displayOn bool
+
+	// displayBase - the local, monotonic instant the display counts from.
+	displayBase time.Time
+
+	// tickerOn - a startClockUpdate goroutine is live. It runs only while the
+	// display is counting, so an idle or stopped window does not wake every
+	// 100ms.
+	tickerOn bool
+
+	// isCleared the clear button has been pushed and the clock should return to common.ZeroTime
+	isCleared bool
 
 	// stopChan go channel used to signal stoppage of the clock
 	stopChan chan struct{}
@@ -188,19 +227,143 @@ type clockState struct {
 	skipAutoWinningTime bool
 }
 
-// stopTicker signals the 100ms update goroutine to exit. Idempotent.
+// stopTicker signals the 100ms update goroutine to exit for good: the window
+// is closing. Idempotent.
 func (s *clockState) stopTicker() {
 	s.stopOnce.Do(func() { close(s.stopChan) })
+}
+
+// closed reports whether stopTicker has run.
+func (s *clockState) closed() bool {
+	select {
+	case <-s.stopChan:
+		return true
+	default:
+		return false
+	}
+}
+
+// running reports whether the clock is running.
+func (s *clockState) running() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.isRunning
+}
+
+// begin starts the split stopwatch from at, the first finish. A display
+// already counting (a race clock) carries on from its base; otherwise the
+// display counts from the first finish too.
+func (s *clockState) begin(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startTime = at
+	s.isRunning = true
+	if !s.displayOn {
+		s.displayBase = at
+		s.displayOn = true
+	}
+}
+
+// halt stops the clock and the display and returns the display's final
+// elapsed time, 0 if it was not counting. The start time is kept.
+func (s *clockState) halt() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var shown time.Duration
+	if s.displayOn {
+		shown = time.Since(s.displayBase)
+	}
+	s.isRunning = false
+	s.displayOn = false
+	return shown
+}
+
+// splitStart is the split stopwatch's base, the first-finish instant.
+func (s *clockState) splitStart() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.startTime
+}
+
+// showFrom makes the display count from base.
+func (s *clockState) showFrom(base time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.displayBase = base
+	s.displayOn = true
+}
+
+// hideDisplay stops the display counting; the split stopwatch is untouched.
+func (s *clockState) hideDisplay() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.displayOn = false
+}
+
+// displaying reports whether the display is counting.
+func (s *clockState) displaying() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.displayOn
+}
+
+// displayElapsed is the time the display shows now.
+func (s *clockState) displayElapsed() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.displayBase)
+}
+
+// elapsed is the time since the clock's start time.
+func (s *clockState) elapsed() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.startTime)
+}
+
+// claimTicker reports whether the caller should start a display goroutine:
+// true at most once until that goroutine releases it (tickRunning).
+func (s *clockState) claimTicker() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tickerOn {
+		return false
+	}
+	s.tickerOn = true
+	return true
+}
+
+// tickRunning is the display goroutine's per-tick check. While the display
+// counts it returns the elapsed time and true; once it has stopped it releases
+// the ticker claim and returns false, in the same critical section, so a
+// concurrent begin + claimTicker either sees the claim still held (and this
+// goroutine keeps going) or released (and starts a new one).
+func (s *clockState) tickRunning() (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.displayOn {
+		s.tickerOn = false
+		return 0, false
+	}
+	return time.Since(s.displayBase), true
+}
+
+// releaseTicker drops the ticker claim when the goroutine exits on stopChan.
+func (s *clockState) releaseTicker() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tickerOn = false
 }
 
 // NewClock - generates Clock object
 func NewClock(parent fyne.App, regattaData *reader.RegattaData, race reader.RaceData) *Clock {
 
 	raceClock := &Clock{
-		clock:    text.Header1(common.ZeroTime),
-		laps:     make([]lapRow, 6),
-		lapCount: 1,
-		results:  initResults(race),
+		clock:       text.Header1(common.ZeroTime),
+		raceCaption: text.NoteCenter(common.EmptyString),
+		laps:        make([]lapRow, 6),
+		lapCount:    1,
+		results:     initResults(race),
 
 		clockState: &clockState{
 			isRunning: false,
@@ -317,8 +480,9 @@ func (c *Clock) OpenRaceClock() {
 	// Set up keyboard handler for this window
 	c.window.Canvas().SetOnTypedKey(c.setupKeyboardHandler())
 
-	// Start the clock update goroutine for this window
-	go c.startClockUpdate()
+	// With the start timer's start already known, the display opens counting
+	// race time (raceclock.go); syncRaceClock starts its ticker.
+	c.syncRaceClock()
 
 	// Set up window close handler to clean up the goroutine
 	c.window.SetOnClosed(func() {
@@ -338,26 +502,54 @@ func (c *Clock) OpenRaceClock() {
 	c.window.Show()
 }
 
-// startClockUpdate - go routine which displays a running clock once the start button
-// is pushed.
+// ensureTicker starts the display goroutine if the display is counting and
+// none is live. Call it whenever the display starts counting. A no-op once
+// the window has closed.
+func (c *Clock) ensureTicker() {
+	if !c.clockState.displaying() || c.clockState.closed() || !c.clockState.claimTicker() {
+		return
+	}
+	go c.startClockUpdate()
+}
+
+// Focus shows the clock window and brings it to the front - Time Race on a
+// race whose clock is already open.
+func (c *Clock) Focus() {
+	c.window.Show()
+	c.window.RequestFocus()
+}
+
+// startClockUpdate - go routine which displays the running clock. It exits
+// when the display stops (ensureTicker starts the next one) or the window
+// closes, and repaints only when the shown text changes.
 func (c *Clock) startClockUpdate() {
 	ticker := time.NewTicker(100 * time.Millisecond) // Update every 0.1 seconds
 	defer ticker.Stop()
 
+	last := common.EmptyString
 	for {
 		select {
 		case <-ticker.C:
-			if c.clockState.isRunning {
-				formatted := c.getElapsedTime()
-				// Use fyne.Do to update UI on the main thread
-				fyne.Do(func() {
-					if c.clock != nil { // Add nil check for safety
-						c.clock.Text = formatted
-						c.clock.Refresh()
-					}
-				})
+			elapsed, ok := c.clockState.tickRunning()
+			if !ok {
+				return
 			}
+			formatted := formatDisplay(elapsed)
+			if formatted == last {
+				continue
+			}
+			last = formatted
+			// Use fyne.Do to update UI on the main thread
+			fyne.Do(func() {
+				// A tick queued just before Stop or a re-base must not
+				// overwrite the value set there.
+				if c.clock != nil && c.clockState.displaying() {
+					c.clock.Text = formatted
+					c.clock.Refresh()
+				}
+			})
 		case <-c.clockState.stopChan:
+			c.clockState.releaseTicker()
 			return
 		}
 	}
@@ -365,16 +557,12 @@ func (c *Clock) startClockUpdate() {
 
 // getElapsedTime - format of clock as elapsed time from when the clock was started
 func (c *Clock) getElapsedTime() string {
-	elapsed := time.Since(c.clockState.startTime)
-	minutes := int(elapsed.Minutes()) % 60
-	seconds := int(elapsed.Seconds()) % 60
-	tenths := int(elapsed.Milliseconds()/100) % 10
-	return fmt.Sprintf(common.ClockFormatter, minutes, seconds, tenths)
+	return formatTime(c.clockState.elapsed())
 }
 
 // isNotRunning - returns true if clockState.isRunning is false
 func (c *Clock) isNotRunning() bool {
-	return !c.clockState.isRunning
+	return !c.clockState.running()
 }
 
 // hasWinningTime - return bool based on if winningTime is empty string
@@ -524,6 +712,16 @@ func parseTime(timeStr string) (time.Duration, error) {
 	}
 
 	return 0, fmt.Errorf("invalid time format")
+}
+
+// formatDisplay formats the display's elapsed time. A race clock can sit a
+// moment before its start when the two machines' clocks disagree slightly;
+// it reads 00:00.0 until the start is reached.
+func formatDisplay(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	return formatTime(d)
 }
 
 // formatTime - formats a time.Duration to "00:00.0"

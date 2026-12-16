@@ -22,7 +22,7 @@ func TestClock_ExhibitionBoatTakesNoPlace(t *testing.T) {
 	race.Lanes[2] = e
 	clock := NewClock(app, createTestRegattaData(), race)
 	clock.OpenRaceClock()
-	defer close(clock.clockState.stopChan)
+	defer clock.clockState.stopTicker()
 	time.Sleep(50 * time.Millisecond)
 
 	// Four boats timed, in lap order: places 1-4 as the Lap button gives them.

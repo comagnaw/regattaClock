@@ -1,6 +1,7 @@
 package clock
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -347,36 +348,25 @@ func TestResults_AsApprovals(t *testing.T) {
 func TestResults_AsApprovals_OrderingWithDQ(t *testing.T) {
 	results := createTestResults()
 
-	// Set up results with a DQ
+	// Lane 2 was DQ'd between lanes 1 and 3.
 	results.updatePlace(1, "1")
 	results.updateSplit(1, "00:00.0")
 	results.updateTime(1, "06:00.0")
 
 	results.updatePlace(2, common.RaceDisqualification)
-	results.updateSplit(2, "")
-	results.updateTime(2, "")
 
 	results.updatePlace(3, "2")
 	results.updateSplit(3, "00:05.0")
 	results.updateTime(3, "06:05.0")
 
-	oofLanes := []int{1, 2, 3}
+	approvals := results.asApprovals([]int{1, 2, 3})
 
-	approvals := results.asApprovals(oofLanes)
-
-	if approvals == nil {
-		t.Fatal("asApprovals returned nil")
+	var lanes []string
+	for _, row := range gridRows(t, approvals.Container) {
+		lanes = append(lanes, row[0])
 	}
-
-	if approvals.Container == nil {
-		t.Error("Approvals container should not be nil")
-	}
-
-	// Verify that the container has the expected number of objects
-	// Header (5) + 3 results rows (3 * 5 = 15) = 20 total objects
-	expectedObjects := 5 + (3 * 5)
-	if len(approvals.Container.Objects) != expectedObjects {
-		t.Logf("Note: Container has %d objects, expected around %d", len(approvals.Container.Objects), expectedObjects)
+	if want := []string{"1", "3", "2"}; !reflect.DeepEqual(lanes, want) {
+		t.Errorf("approval lane order = %v, want %v (the DQ last)", lanes, want)
 	}
 }
 

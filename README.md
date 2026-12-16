@@ -52,11 +52,13 @@ results publishing — are planned.
 
 ## The finish-line clock
 
-The Finish Timer opens a race clock and selects **Start** when the first boat
-crosses the line, **Lap** as each remaining boat crosses, and **Stop** once the
-course is clear — capturing a split for every boat. When the Start Timer has
-recorded the race's start time, regattaClock combines it with the finish-line
-**Start** click to pre-fill an initial **winning time** (the elapsed time of the
+The Finish Timer opens a race clock and selects **First Finish** (F2) when the
+first boat crosses the line, **Lap** (F4) as each remaining boat crosses, and
+**Stop** once the course is clear — capturing a split for every boat. Once the
+Start Timer has recorded the race's start time, the clock's display runs race
+time from that start, so the Finish Timer can see the race is under way before
+any boat arrives. regattaClock combines the start time with the **First Finish**
+click to pre-fill an initial **winning time** (the elapsed time of the
 first-place boat); the operator overwrites this with the referee's **official**
 time when it is given. regattaClock then calculates every boat's finish time from
 the winning time and the splits. The operator enters the **order-of-finish**, one

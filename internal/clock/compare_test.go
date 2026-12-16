@@ -172,10 +172,10 @@ func TestCompareView_ClockStaysLiveAndToggles(t *testing.T) {
 		t.Error("opening the compare window must not disable the clock's own run controls")
 	}
 	pft.buttons.start.OnTapped()
-	if !pft.clockState.isRunning {
+	if !pft.clockState.running() {
 		t.Error("Start still works while the compare window is open")
 	}
-	pft.clockState.isRunning = false
+	pft.clockState.halt()
 
 	pft.toggleCompareSecondary()
 	if pft.compareWindow != nil {

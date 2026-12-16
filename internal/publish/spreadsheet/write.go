@@ -95,6 +95,36 @@ type styleKey struct {
 	offset int
 }
 
+// pageSetup makes the Results sheet print on portrait letter paper, all nine
+// columns on one page width (as many pages tall as the races need), with
+// narrow side margins so the fit scale stays near 90%, and the lane header
+// row repeated at the top of every page. Excel for the web's "Fit All
+// Columns on One Page" gives the same result; this makes it the default.
+func (w *sheetWriter) pageSetup() {
+	if w.err != nil {
+		return
+	}
+	portrait, letter, oneWide, anyTall := "portrait", 1, 1, 0
+	fit := true
+	side, topBottom, headerFooter := 0.25, 0.5, 0.3
+	w.do(w.f.SetPageLayout(w.sheet, &excelize.PageLayoutOptions{
+		Size: &letter, Orientation: &portrait, FitToWidth: &oneWide, FitToHeight: &anyTall,
+	}))
+	w.do(w.f.SetSheetProps(w.sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
+	w.do(w.f.SetPageMargins(w.sheet, &excelize.PageLayoutMarginsOptions{
+		Left: &side, Right: &side, Top: &topBottom, Bottom: &topBottom, Header: &headerFooter, Footer: &headerFooter,
+	}))
+	w.do(w.f.SetDefinedName(&excelize.DefinedName{
+		Name:     printTitlesName,
+		RefersTo: fmt.Sprintf("'%s'!$%d:$%d", w.sheet, HeaderRow, HeaderRow),
+		Scope:    w.sheet,
+	}))
+}
+
+// printTitlesName is Excel's built-in name for the rows repeated at the top
+// of every printed page.
+const printTitlesName = "_xlnm.Print_Titles"
+
 func (w *sheetWriter) do(err error) {
 	if w.err == nil && err != nil {
 		w.err = err
@@ -161,6 +191,8 @@ func render(meta Meta, races []publish.PublishableRace, ledger Ledger) (*exceliz
 			w.do(f.SetColWidth(sheet, name, name, width))
 		}
 	}
+
+	w.pageSetup()
 
 	w.merge(RaceNumCol, TitleRow, LastCol, TitleRow)
 	w.str(RaceNumCol, TitleRow, meta.Name+common.ResultsTitleSuffix)

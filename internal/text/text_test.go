@@ -387,3 +387,16 @@ func TestSpecialCharactersInText(t *testing.T) {
 		})
 	}
 }
+
+func TestNoteCenter(t *testing.T) {
+	l := NoteCenter("caption")
+	if l.Text != "caption" {
+		t.Errorf("Text = %q, want %q", l.Text, "caption")
+	}
+	if !l.TextStyle.Italic || l.TextStyle.Bold {
+		t.Errorf("TextStyle = %+v, want italic only", l.TextStyle)
+	}
+	if l.Alignment != fyne.TextAlignCenter {
+		t.Errorf("Alignment = %v, want Center", l.Alignment)
+	}
+}

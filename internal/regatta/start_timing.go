@@ -181,7 +181,16 @@ func (r *Regatta) warnWritesBlocked() {
 // commit (OnCommit) and again when the window closes (AfterClose) - the
 // former keeps the tree live while the primary FT's clock stays open after
 // Referee Approval (buttons.go's refereeApprovalFunc).
+//
+// A race has at most one clock window: Time Race on a race whose clock is
+// already open brings that window to the front instead of opening a second
+// one, which would replace it in openClocks and leave the first orphaned
+// from start-time and schedule updates.
 func (r *Regatta) openClock(n int) {
+	if existing := r.openClocks[n]; existing != nil {
+		existing.Focus()
+		return
+	}
 	race, ok := r.raceByNumber(n)
 	if !ok {
 		return
@@ -204,7 +213,9 @@ func (r *Regatta) openClock(n int) {
 
 	clk.AfterClose = func() {
 		fyne.Do(func() {
-			delete(r.openClocks, n)
+			if r.openClocks[n] == clk {
+				delete(r.openClocks, n)
+			}
 			r.refreshAllRows()
 		})
 	}
