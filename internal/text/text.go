@@ -56,6 +56,14 @@ func Note(t string) *widget.Label {
 	return l
 }
 
+// NoteCenter - a centred italic widget.Label: a Note captioning the control
+// above it, such as the race clock's "Race time" line under the stopwatch.
+func NoteCenter(t string) *widget.Label {
+	l := Note(t)
+	l.Alignment = fyne.TextAlignCenter
+	return l
+}
+
 // Wrapping - a widget.Label that word-wraps instead of clipping, for banner and
 // message text that can run long. The caller may still set Importance.
 func Wrapping(t string) *widget.Label {

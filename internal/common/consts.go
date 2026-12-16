@@ -295,6 +295,24 @@ const (
 	WinningTimeStaleNote    = "Auto winning time skipped: the recorded start time is about %s old. Enter the referee's time."
 	WinningTimeNegativeNote = "Auto winning time skipped: the start time is %s later than the first finish (clock skew?). Enter the referee's time."
 
+	// FT clock race-clock caption, under the stopwatch display
+	// (finish-clock-from-start-investigation.md). Empty while the display is
+	// idle. With a usable start-timer start the display runs race time; with
+	// none it can only count from the first finish.
+	RaceClockFromStartCaption       = "Race time - from start"
+	RaceClockCaption                = "Race time"
+	RaceClockFirstFinishCaption     = "Time since first finish"
+	RaceClockAwaitingStartCaption   = "Time since first finish - waiting for start time"
+	RaceClockRecordedCaption        = "Race time - first finish already recorded"
+	RaceClockStartClearedCaption    = "Start time cleared by the start timer"
+	RaceClockStartUnusableCaption   = "No race clock: the start time is %s"
+	RaceClockStartFutureReason      = "in the future (clock skew?)"
+	RaceClockStartStaleReason       = "more than 30 minutes old"
+	RaceClockUnverifiedSuffix       = " - unverified clock"
+	FirstFinishTimeFormat           = "15:04:05.0"
+	ReplaceFirstFinishTitle         = "First Finish Already Recorded"
+	ReplaceFirstFinishMessageFormat = "A first finish for race %d was already recorded at %s.\n\nRecord a new first finish from the moment you pressed First Finish? The earlier one is replaced, and the winning time is worked out again."
+
 	// FT clock commit-status line, under the approval panel. Its text is
 	// store.TeamState.DisplayText for every state except Saved/Approved,
 	// which use these formats instead: "<state> on <time> by <host>". The
@@ -459,7 +477,7 @@ const (
 	SaveButtonText          = "Save"
 	SaveAndCloseButtonText  = "Save and Close"
 	ShowWindowText          = "Show Window"
-	StartButtonText         = "Start (F2)"
+	StartButtonText         = "First Finish (F2)"
 	StopButtonText          = "Stop"
 	TimeRaceButtonText      = "Time Race"
 	ViewResultsButtonText   = "View Results"

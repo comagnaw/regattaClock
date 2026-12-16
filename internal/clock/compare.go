@@ -166,14 +166,15 @@ func (c *Clock) compareBody(res store.RaceResult) fyne.CanvasObject {
 }
 
 // compareHeadlineTime is what the read-only pane shows where the live clock has
-// its stopwatch: the last split - the elapsed the secondary timer had on the
-// board when the last boat crossed, which is what the primary's stopwatch shows
-// when Stop is pressed. "00:00.0" when the secondary recorded no splits.
+// its display: the last boat's time (split + winning time) - the race time the
+// secondary's display read when the last boat crossed, which is what the
+// primary's race clock shows when Stop is pressed (raceclock.go). A DNF / DNS
+// row has no time and is skipped. "00:00.0" when the secondary recorded none.
 func compareHeadlineTime(res store.RaceResult) string {
 	last := common.ZeroTime
 	for _, r := range res.Rows {
-		if r.Split != common.EmptyString {
-			last = r.Split
+		if r.Time != common.EmptyString {
+			last = r.Time
 		}
 	}
 	return last

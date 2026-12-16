@@ -75,22 +75,54 @@ func (c *Clock) initStart() *widget.Button {
 	)
 }
 
-// startFunc - function used when start button is pushed. This marks the first
-// boat crossing the finish line: the local stopwatch uses a monotonic
-// time.Now(), while recordFirstFinish captures the corrected cross-machine
-// timestamp for finish.json.
+// startFunc - function used when the First Finish button (F2) is pushed.
+// This marks the first boat crossing the finish line: the split stopwatch uses
+// a monotonic time.Now(), while recordFirstFinish captures the corrected
+// cross-machine timestamp for finish.json.
+//
+// A race reopened after a first finish was recorded (and before any result
+// was saved) asks first: confirming replaces the recorded first finish with
+// this press, so the winning time and the new splits measure from the same
+// moment. The press time is taken before the dialog, so the time spent
+// confirming does not count.
 func (c *Clock) startFunc() func() {
 	return func() {
-		if c.isNotRunning() && c.clockState.isCleared {
-			c.clockState.begin(time.Now())
-			c.clockState.isCleared = false
-			c.ensureTicker()
-			c.laps.firstLap()
-			c.refreshContent()
-			c.winningTime.Disable()
-			c.recordFirstFinish()
+		if !c.isNotRunning() || !c.clockState.isCleared || c.confirmingFirstFinish {
+			return
 		}
+		at := time.Now()
+		recorded, ok := c.recordedFirstFinish()
+		if !ok {
+			c.startTiming(at, false)
+			return
+		}
+		c.confirmingFirstFinish = true
+		dialog.ShowConfirm(
+			common.ReplaceFirstFinishTitle,
+			fmt.Sprintf(common.ReplaceFirstFinishMessageFormat, c.raceData.RaceNumber,
+				recorded.Local().Format(common.FirstFinishTimeFormat)),
+			func(yes bool) {
+				c.confirmingFirstFinish = false
+				if yes && c.isNotRunning() && c.clockState.isCleared {
+					c.startTiming(at, true)
+				}
+			},
+			c.window,
+		)
 	}
+}
+
+// startTiming starts the split stopwatch at the first finish and records it.
+// replace overwrites a first finish already in finish.json.
+func (c *Clock) startTiming(at time.Time, replace bool) {
+	c.clockState.begin(at)
+	c.clockState.isCleared = false
+	c.ensureTicker()
+	c.laps.firstLap()
+	c.refreshContent()
+	c.winningTime.Disable()
+	c.recordFirstFinish(at, replace)
+	c.syncRaceClock()
 }
 
 // initLap - initialize lap button
@@ -123,7 +155,12 @@ func (c *Clock) lapFunc() func() {
 // initStop - initialize stop button
 func (c *Clock) initStop() *widget.Button {
 	return widget.NewButton(common.StopButtonText, func() {
-		c.clockState.halt()
+		// Freeze the display at the race time shown. A race clock counting
+		// before First Finish is not timing anything, so Stop leaves it.
+		if c.clockState.running() {
+			c.clock.Text = formatDisplay(c.clockState.halt())
+			c.clock.Refresh()
+		}
 		c.refreshContent()
 		c.winningTime.Enable()
 		c.recordStop()
@@ -181,6 +218,7 @@ func (c *Clock) performClear() {
 	c.setRace(n, store.RaceResult{RaceNumber: n})
 
 	c.clock.Text = common.ZeroTime
+	c.resetRaceClock()
 
 	c.lapCount = 1
 
@@ -195,6 +233,8 @@ func (c *Clock) performClear() {
 	c.window.SetContent(c.content())
 
 	c.window.Content().Refresh()
+
+	c.syncRaceClock() // a known start runs the race clock again
 }
 
 // initStart - initialize referee button.
