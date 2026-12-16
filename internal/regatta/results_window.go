@@ -43,7 +43,8 @@ func (r *Regatta) openResultsWindow(n int) {
 
 	w := r.App.NewWindow(fmt.Sprintf(common.ResultsWindowTitleFormat, n))
 	w.SetContent(r.resultsBody(w, race, res))
-	w.Resize(fyne.NewSize(resultsWinWidth, resultsWinHeight))
+	// Sized like the Referee Approval window: the same grid, the same size.
+	w.Resize(fyne.NewSize(clock.ApprovalWinWidth, clock.ApprovalWinHeight))
 	w.CenterOnScreen()
 	w.SetOnClosed(func() { r.resultsWindow = nil })
 	r.resultsWindow = w
