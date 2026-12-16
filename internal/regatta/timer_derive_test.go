@@ -61,3 +61,37 @@ func TestOpenClockFanOutRecomputesWinningTime(t *testing.T) {
 		t.Error("onPeerStartChanged should also refresh the in-memory start mirror")
 	}
 }
+
+// TestOpenClockTwiceFocusesTheOpenWindow: Time Race on a race whose clock is
+// already open keeps the one window, so the clock that receives start-time
+// and schedule updates is the one on screen; and closing it unregisters it.
+func TestOpenClockTwiceFocusesTheOpenWindow(t *testing.T) {
+	app := test.NewTempApp(t)
+	sch := twoRaceSchedule()
+	root := seedRegatta(t, sch)
+
+	pft := timerSession(t, "pft", root)
+	r := NewTimer(app)
+	stopWatch(t, r)
+	r.startSession(pft, sch)
+
+	windowsBefore := app.Driver().AllWindows()
+	r.openClock(1)
+	first := r.openClocks[1]
+	if first == nil {
+		t.Fatal("openClock did not register the race clock")
+	}
+	r.openClock(1)
+	if r.openClocks[1] != first {
+		t.Error("a second Time Race replaced the open clock")
+	}
+	all := app.Driver().AllWindows()
+	if got := len(all) - len(windowsBefore); got != 1 {
+		t.Fatalf("clock windows opened = %d, want 1", got)
+	}
+
+	all[len(all)-1].Close() // the clock window, the newest one
+	if _, open := r.openClocks[1]; open {
+		t.Error("closing the clock window should unregister it")
+	}
+}

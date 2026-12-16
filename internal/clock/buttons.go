@@ -82,9 +82,9 @@ func (c *Clock) initStart() *widget.Button {
 func (c *Clock) startFunc() func() {
 	return func() {
 		if c.isNotRunning() && c.clockState.isCleared {
-			c.clockState.startTime = time.Now()
-			c.clockState.isRunning = true
+			c.clockState.begin(time.Now())
 			c.clockState.isCleared = false
+			c.ensureTicker()
 			c.laps.firstLap()
 			c.refreshContent()
 			c.winningTime.Disable()
@@ -104,7 +104,7 @@ func (c *Clock) initLap() *widget.Button {
 // lapFunc - function used when lap button is pushed
 func (c *Clock) lapFunc() func() {
 	return func() {
-		if c.clockState.isRunning && c.lapCount < 6 {
+		if c.clockState.running() && c.lapCount < 6 {
 			c.lapCount++
 			formatted := c.getElapsedTime()
 			place := strconv.Itoa(c.lapCount)
@@ -123,7 +123,7 @@ func (c *Clock) lapFunc() func() {
 // initStop - initialize stop button
 func (c *Clock) initStop() *widget.Button {
 	return widget.NewButton(common.StopButtonText, func() {
-		c.clockState.isRunning = false
+		c.clockState.halt()
 		c.refreshContent()
 		c.winningTime.Enable()
 		c.recordStop()
@@ -171,7 +171,7 @@ func (c *Clock) initClear() *widget.Button {
 // never-started state. Called directly for a not-yet-approved race, or
 // after operator confirmation for an approved one (initClear).
 func (c *Clock) performClear() {
-	c.clockState.isRunning = false
+	c.clockState.halt()
 	c.clockState.isCleared = true
 	if c.compareWindow != nil {
 		c.compareWindow.Close() // this race is being started over
