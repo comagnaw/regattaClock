@@ -99,36 +99,35 @@ func ApprovalWindowContent(raceTitle string, grid *fyne.Container, footer fyne.C
 	)
 }
 
-// approvalOrder returns the indices of places in the order an approval grid
-// lists them: placed rows (1-6) first, then every other row (EXH, DQ, DNF,
-// DNS, Next Place), each group keeping its input order. It is the one rule
-// both the Referee Approval window (results.asApprovals) and the read-only
-// View Results window (ApprovalGrid) use, so the two show the same rows in
-// the same order.
-func approvalOrder(places []string) []int {
-	placed := make([]int, 0, len(places))
-	var rest []int
-	for i, p := range places {
-		if getGoodPlaceNum(p) != badPlaceNum {
-			placed = append(placed, i)
-		} else {
-			rest = append(rest, i)
+// scratchedRows returns an approval-grid row for each scratched lane in race
+// that has no row in shown: lane order, place SCR, no split or time. Both
+// approval grids end with them, as the web results page lists scratched
+// lanes after the results. Display only - a scratched lane is never a lap
+// row, so finish.json and the published results are unaffected.
+func scratchedRows(race reader.RaceData, shown map[int]bool) [][]string {
+	var rows [][]string
+	for lane := 1; lane <= 6; lane++ {
+		e, ok := race.Lanes[lane]
+		if !ok || e.Status != reader.StatusScratched || shown[lane] {
+			continue
 		}
+		rows = append(rows, []string{strconv.Itoa(lane), common.RaceScratched,
+			common.EmptyString, common.EmptyString, e.SchoolName})
 	}
-	return append(placed, rest...)
+	return rows
 }
 
 // ApprovalGrid renders the exact grid the Referee Approval window shows
 // (OOF, Place, Split, Time, School - scalingGridLayout, striped rows) from a
 // store.RaceResult's own Rows, joined against race for school names. Rows
-// are saved in lap order (serializeLapRows), the order the boats crossed the
-// line, so an exhibition or DQ boat sits among the placed ones; approvalOrder
-// puts them in the Referee window's order here - places first, then the
-// rest. Unlike results.asApprovals, which reads live laps/results Clock
-// state, this works from a plain value, so a read-only viewer with no live
-// clock (the Director/Awards results window) can render the identical grid a
-// Referee saw and approved. Exported for internal/regatta's read-only
-// race-tree personas.
+// are listed in the order they were saved - lap order (serializeLapRows),
+// the order the boats crossed the line, which is also the web results'
+// order - so an exhibition or DQ boat sits where it crossed. Scratched lanes
+// follow (scratchedRows). Unlike results.asApprovals, which reads live
+// laps/results Clock state, this works from a plain value, so a read-only
+// viewer with no live clock (the Director/Awards results window) can render
+// the identical grid a Referee saw and approved. Exported for
+// internal/regatta's read-only race-tree personas.
 //
 // A row with no lane (Lane outside 1-6) is skipped, as asApprovals skips a
 // lap with no OOF lane: it is a lap the finish timer captured but never put
@@ -137,18 +136,19 @@ func approvalOrder(places []string) []int {
 // (publish/webjson toRace).
 func ApprovalGrid(race reader.RaceData, rows []store.LapRow) *fyne.Container {
 	a := initApprovalContainer()
-	laned := make([]store.LapRow, 0, len(rows))
-	places := make([]string, 0, len(rows))
+	shown := map[int]bool{}
+	n := 0
 	for _, lr := range rows {
 		if lr.Lane < 1 || lr.Lane > 6 {
 			continue
 		}
-		laned = append(laned, lr)
-		places = append(places, lr.Place)
+		shown[lr.Lane] = true
+		n++
+		a.setRow(n, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
 	}
-	for n, i := range approvalOrder(places) {
-		lr := laned[i]
-		a.setRow(n+1, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
+	for _, row := range scratchedRows(race, shown) {
+		n++
+		a.setRow(n, row)
 	}
 	return a.Container
 }

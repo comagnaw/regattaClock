@@ -733,6 +733,8 @@ reverse-contrast lanes card):
 
    The **Primary Finish Timer** panel is **Referee Approval** + **Close**, plus a **Compare Secondary** toggle (see item 4). A valid winning time enables Referee Approval; approving writes the result with `Approved: true` / `ApprovedAt` stamped and **leaves the window open** so a later correction can be re-presented. There is no standalone Save — **Close** is disabled until the race is approved, then it just closes the clock (it persists nothing). So a primary `finish.json` entry that carries a `WinningTime` and `Rows` always has `Approved: true`.
 
+   The Referee Approval grid lists the boats in the order they crossed the line: the lap rows that have a lane, with a DQ or exhibition (`EXH`) boat where it crossed. Scratched lanes follow, in lane order, with place `SCR` and no times. The read-only **View Results** window (RD, Awards) and the web results page use the same order (`clock.ApprovalGrid`, [publish-destinations.md](../publish-destinations.md)).
+
    The **Secondary Finish Timer** has no Referee Approval step — its panel is a single **Save and Close** button. A valid winning time enables it; it writes the result with `Approved: false` and then closes the window. The secondary team never presents to a referee; its `finish.json` is a backup data source for the primary FT and reconciliation ([reconciliation.md](closed/reconciliation.md)).
 
    A **status line** under the panel reads `Pending` until the race is persisted, then `Approved on <date> by <host>` (primary) or `Saved on <date> by <host>` (secondary) — the local timestamp in RFC 1123 form from `RaceResult.ApprovedAt` / `UpdatedAt`, and `FinishLog.Envelope.Machine`.
