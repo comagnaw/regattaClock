@@ -132,7 +132,7 @@ func (c *Clock) showRefereeeApproval(raceNumber int) {
 
 	c.blockClockForReferee()
 
-	grid := c.results.asApprovals(c.laps.getOOFLanes())
+	grid := c.results.asApprovals(c.laps.getOOFLanes(), c.raceData)
 
 	approve := widget.NewButton(common.ApproveButtonText, func() {
 		c.refereeApprovalFunc(raceNumber)(true)

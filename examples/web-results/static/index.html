@@ -270,7 +270,9 @@
   // --- lane details ---------------------------------------------------------
   function laneOf(race, ln) { return (race.lanes || {})[ln] || {}; }
 
-  // An exhibition boat (lane status EXH) races but takes no place.
+  // An exhibition boat (lane status EXH) races but takes no place. Its place
+  // is "EXH"; older files and imported past results leave it empty, so fall
+  // back to the lane's status.
   function placeText(r, l) {
     return r.place || (l.status === "EXH" ? "EXH" : "");
   }

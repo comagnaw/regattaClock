@@ -334,7 +334,7 @@ func TestResults_AsApprovals(t *testing.T) {
 
 	oofLanes := []int{1, 2, 3, badLaneNum, badLaneNum, badLaneNum}
 
-	approvals := results.asApprovals(oofLanes)
+	approvals := results.asApprovals(oofLanes, createTestRaceData())
 
 	if approvals == nil {
 		t.Fatal("asApprovals returned nil")
@@ -359,14 +359,14 @@ func TestResults_AsApprovals_OrderingWithDQ(t *testing.T) {
 	results.updateSplit(3, "00:05.0")
 	results.updateTime(3, "06:05.0")
 
-	approvals := results.asApprovals([]int{1, 2, 3})
+	approvals := results.asApprovals([]int{1, 2, 3}, createTestRaceData())
 
 	var lanes []string
 	for _, row := range gridRows(t, approvals.Container) {
 		lanes = append(lanes, row[0])
 	}
-	if want := []string{"1", "3", "2"}; !reflect.DeepEqual(lanes, want) {
-		t.Errorf("approval lane order = %v, want %v (the DQ last)", lanes, want)
+	if want := []string{"1", "2", "3"}; !reflect.DeepEqual(lanes, want) {
+		t.Errorf("approval lane order = %v, want %v (crossing order, the DQ where it crossed)", lanes, want)
 	}
 }
 

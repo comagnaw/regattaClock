@@ -92,6 +92,9 @@ const (
 	// RaceExhibition - the place of an exhibition boat: it races and keeps
 	// its time, but takes no place (heat-sheet-metadata.md).
 	RaceExhibition = "EXH"
+	// RaceScratched - the place shown for a scratched lane in the approval
+	// grids and the web results page: no boat raced, so it has no result row.
+	RaceScratched = "SCR"
 
 	RaceOrderOfFinish = "OOF"
 	RacePlace         = "Place"

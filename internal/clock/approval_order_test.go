@@ -32,35 +32,50 @@ func gridRows(t *testing.T, grid *fyne.Container) [][]string {
 	return out
 }
 
-func TestApprovalOrder(t *testing.T) {
-	places := []string{"1", common.RaceExhibition, "2", common.RaceDisqualification, "3", common.RaceDidNotFinish}
-	if got, want := approvalOrder(places), []int{0, 2, 4, 1, 3, 5}; !reflect.DeepEqual(got, want) {
-		t.Errorf("approvalOrder = %v, want %v", got, want)
-	}
+// withScratch returns the test race with lane 5 scratched.
+func withScratch(race reader.RaceData) reader.RaceData {
+	race.Lanes[5] = reader.RaceEntry{SchoolName: "School E", AdditionalInfo: "SCRATCHED", Status: reader.StatusScratched}
+	return race
 }
 
-// TestApprovalGrid_RefereeOrder: View Results lists places first and the
-// exhibition / DQ boats after them, as the Referee Approval window does,
-// although the saved rows are in the order the boats crossed the line.
-func TestApprovalGrid_RefereeOrder(t *testing.T) {
-	race := createTestRaceData() // lanes 1-4: School A-D
-	rows := []store.LapRow{      // lap order
+// TestApprovalGrid_CrossingOrder: View Results lists the boats in the order
+// they crossed the line - the saved lap order, as the web results publish it
+// - with the exhibition and DQ boats where they crossed, then the scratched
+// lane.
+func TestApprovalGrid_CrossingOrder(t *testing.T) {
+	race := withScratch(createTestRaceData()) // lanes 1-4: School A-D; 5 scratched
+	rows := []store.LapRow{                   // lap order
 		{Lane: 1, Place: "1", Split: "00:00.0", Time: "06:00.0"},
 		{Lane: 2, Place: common.RaceExhibition, Split: "00:01.0", Time: "06:01.0"},
 		{Lane: 3, Place: "2", Split: "00:02.0", Time: "06:02.0"},
 		{Lane: 4, Place: common.RaceDisqualification, Split: "00:03.0", Time: "06:03.0"},
 	}
+	got := gridRows(t, ApprovalGrid(race, rows))
 	var lanes []string
-	for _, r := range gridRows(t, ApprovalGrid(race, rows)) {
+	for _, r := range got {
 		lanes = append(lanes, r[0])
 	}
-	if want := []string{"1", "3", "2", "4"}; !reflect.DeepEqual(lanes, want) {
-		t.Errorf("grid lane order = %v, want %v (places, then EXH, then DQ)", lanes, want)
+	if want := []string{"1", "2", "3", "4", "5"}; !reflect.DeepEqual(lanes, want) {
+		t.Errorf("grid lane order = %v, want %v (crossing order, then the scratch)", lanes, want)
+	}
+	if want := []string{"5", common.RaceScratched, "", "", "School E"}; !reflect.DeepEqual(got[4], want) {
+		t.Errorf("scratched row = %v, want %v", got[4], want)
+	}
+}
+
+// TestScratchedRows: only scratched lanes, in lane order, and never one that
+// already has a row.
+func TestScratchedRows(t *testing.T) {
+	race := withScratch(createTestRaceData())
+	race.Lanes[3] = reader.RaceEntry{SchoolName: "School C", Status: reader.StatusScratched}
+	got := scratchedRows(race, map[int]bool{5: true})
+	if len(got) != 1 || got[0][0] != "3" {
+		t.Errorf("scratchedRows = %v, want lane 3 only", got)
 	}
 }
 
 // TestApprovalGrid_MatchesRefereeWindow locks the two windows together: for
-// a race with an exhibition boat and a DQ, the grid the Referee approves
+// a race with an exhibition boat, a DQ and a scratch, the grid the Referee approves
 // (asApprovals on the live clock) and the grid View Results later builds
 // from what was saved (ApprovalGrid on serializeLapRows) have the same rows,
 // cell for cell.
@@ -68,7 +83,7 @@ func TestApprovalGrid_MatchesRefereeWindow(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
 
-	race := createTestRaceData()
+	race := withScratch(createTestRaceData())
 	e := race.Lanes[2]
 	e.Status = reader.StatusExhibition
 	race.Lanes[2] = e
@@ -86,13 +101,17 @@ func TestApprovalGrid_MatchesRefereeWindow(t *testing.T) {
 	}
 	c.placeSelectionFunc(2, 3)(common.RaceDisqualification) // lane 3 DQ'd
 
-	referee := gridRows(t, c.results.asApprovals(c.laps.getOOFLanes()).Container)
+	referee := gridRows(t, c.results.asApprovals(c.laps.getOOFLanes(), race).Container)
 	view := gridRows(t, ApprovalGrid(race, c.serializeLapRows()))
 
 	if !reflect.DeepEqual(referee, view) {
 		t.Errorf("View Results differs from Referee Approval:\n referee: %v\n view:    %v", referee, view)
 	}
-	if n := len(referee); n != 4 || referee[2][1] != common.RaceExhibition || referee[3][1] != common.RaceDisqualification {
-		t.Errorf("referee rows = %v, want two places then EXH then DQ", referee)
+	var places []string
+	for _, r := range referee {
+		places = append(places, r[1])
+	}
+	if want := []string{"1", common.RaceExhibition, common.RaceDisqualification, "2", common.RaceScratched}; !reflect.DeepEqual(places, want) {
+		t.Errorf("referee places = %v, want %v (crossing order, then the scratch)", places, want)
 	}
 }
