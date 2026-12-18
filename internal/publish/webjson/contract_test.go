@@ -175,8 +175,8 @@ func TestWrite_ScheduleOnly(t *testing.T) {
 }
 
 // What the Heat Sheet and the PFT add: progression and note on the race, seed,
-// athletes and the exhibition status on lanes; an exhibition boat's place
-// ("EXH" in finish.json) is written empty, with its time.
+// athletes and the exhibition status on lanes; an exhibition boat's place is
+// "EXH", with its time, like a DQ, DNF or DNS row.
 func TestWrite_HeatSheetMetadata(t *testing.T) {
 	seed := 8
 	races := []publish.PublishableRace{{
@@ -206,10 +206,45 @@ func TestWrite_HeatSheetMetadata(t *testing.T) {
 		l1.Athletes != "Brown/Brown" || l2.Status != "EXH" {
 		t.Errorf("race = %+v", r)
 	}
-	if ex := r.Results[1]; ex.Place != "" || ex.Time != "06:02.0" {
-		t.Errorf("exhibition result = %+v, want no place and its time", ex)
+	if ex := r.Results[1]; ex.Place != "EXH" || ex.Time != "06:02.0" {
+		t.Errorf("exhibition result = %+v, want place EXH and its time", ex)
 	}
 	checkContract(t, "Write() with Heat Sheet metadata", data)
+}
+
+// A race carried forward from a file written when an exhibition boat's place
+// was left empty is read back with a blank place; the next write fills it in
+// from the lane's status. A blank place on any other lane stays blank.
+func TestWrite_ExhibitionPlaceFromLaneStatus(t *testing.T) {
+	races := []publish.PublishableRace{{
+		RaceNumber: 1, Title: "Race 1", WinningTime: "06:00.0",
+		Lanes: map[int]store.ScheduleEntry{
+			1: {SchoolName: "Snoopy"},
+			2: {SchoolName: "Linus", Status: store.StatusExhibition},
+		},
+		Rows: []publish.Row{
+			{Place: "1", Lane: "1", School: "Snoopy", Time: "06:00.0"},
+			{Place: "", Lane: "2", School: "Linus", Split: "00:02.0", Time: "06:02.0"},
+			{Place: "", Lane: "3", School: "Lucy"},
+		},
+	}}
+	path := filepath.Join(t.TempDir(), "r.json")
+	if err := Write(path, meta, races, publish.Ledger{1: {Revision: "r1", PublishedAt: publishedAt}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	var f file
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	var places []string
+	for _, res := range f.Races[0].Results {
+		places = append(places, res.Place)
+	}
+	if want := []string{"1", "EXH", ""}; !reflect.DeepEqual(places, want) {
+		t.Errorf("places = %q, want %q", places, want)
+	}
+	checkContract(t, "Write() with a carried-forward exhibition row", data)
 }
 
 func TestWrite_FormerNames(t *testing.T) {

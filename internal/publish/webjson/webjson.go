@@ -125,13 +125,18 @@ type result struct {
 	Time           string `json:"time"`
 }
 
-// resultOf writes a result row. An exhibition boat's place ("EXH" in
-// finish.json) is written empty: it raced, and keeps its time and split, but
-// takes no place (the lane carries status "EXH").
-func resultOf(row publish.Row) result {
+// resultOf writes a result row. An exhibition boat's place is "EXH", as in
+// finish.json, the workbook and the approval windows: it raced and keeps its
+// time and split, but takes no place, and says so the way a DQ, DNF or DNS
+// row does. A blank place on an exhibition lane - a race carried forward
+// from a file written before EXH was published, when it was left empty - is
+// filled in from the lane's status.
+func resultOf(row publish.Row, lanes map[int]store.ScheduleEntry) result {
 	place := row.Place
-	if place == string(store.StatusExhibition) {
-		place = ""
+	if place == "" {
+		if n, err := strconv.Atoi(row.Lane); err == nil && lanes[n].Status == store.StatusExhibition {
+			place = string(store.StatusExhibition)
+		}
 	}
 	return result{Place: place, Lane: row.Lane, School: row.School, FormerName: row.FormerName,
 		AdditionalInfo: row.AdditionalInfo, Split: row.Split, Time: row.Time}
@@ -285,7 +290,7 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		if row.Lane == "" {
 			continue
 		}
-		r.Results = append(r.Results, resultOf(row))
+		r.Results = append(r.Results, resultOf(row, pr.Lanes))
 		// A race carried forward after an un-approve has its published rows
 		// but no current winning time; the first-place row still has it.
 		if r.WinningTime == "" && row.Place == "1" {

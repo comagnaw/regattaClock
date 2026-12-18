@@ -107,30 +107,30 @@ func TestAdjustTime_UpdatesDQLane(t *testing.T) {
 }
 
 // TestRefereeApproval_ShowsDQTime: what the referee approves lists the DQ'd
-// boat after the placed boats, with its time.
+// boat where it crossed the line, with its time.
 func TestRefereeApproval_ShowsDQTime(t *testing.T) {
 	c := timedRace(t)
 	c.placeSelectionFunc(1, 2)(common.RaceDisqualification)
 
-	grid := c.results.asApprovals(c.laps.getOOFLanes())
+	grid := c.results.asApprovals(c.laps.getOOFLanes(), c.raceData)
 
 	// Cells are laid out row-major, refereeCols per row (OOF, Place, Split,
-	// Time, School), after a header row. Row 3 is the last results row.
+	// Time, School), after a header row. Lane 2 crossed second: row 2.
 	var cells []string
 	for _, o := range grid.Objects {
 		if txt := cellText(o); txt != nil {
 			cells = append(cells, txt.Text)
 		}
 	}
-	start := 3 * refereeCols
+	start := 2 * refereeCols
 	if len(cells) < start+refereeCols {
 		t.Fatalf("approval grid has %d cells, want at least %d", len(cells), start+refereeCols)
 	}
-	last := cells[start : start+4] // OOF, Place, Split, Time
+	dq := cells[start : start+4] // OOF, Place, Split, Time
 	want := []string{"2", common.RaceDisqualification, "06:04.5", "06:04.5"}
 	for i := range want {
-		if last[i] != want[i] {
-			t.Fatalf("last approval row = %v, want %v (DQ last, with its time)", last, want)
+		if dq[i] != want[i] {
+			t.Fatalf("second approval row = %v, want %v (DQ where it crossed, with its time)", dq, want)
 		}
 	}
 }
