@@ -16,7 +16,7 @@ func (r *Regatta) staleLaneMap(n int, race reader.RaceData) bool {
 	switch r.session.Role {
 	case persona.RoleFinish:
 		return finishResultStale(r.finishLog, n, live)
-	case persona.RoleDirector, persona.RoleAwards:
+	case persona.RoleDirector, persona.RoleAwards, persona.RoleStreamer:
 		if tt := r.teamLogs[persona.TeamPrimary]; tt != nil {
 			return finishResultStale(tt.finish, n, live)
 		}

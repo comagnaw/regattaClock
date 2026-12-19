@@ -1,0 +1,459 @@
+package regatta
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/persona"
+	"github.com/comagnaw/regattaClock/internal/persona/store"
+)
+
+// startedStreamer starts a Streamer session on sch, the way the picker does
+// for Awards, with the watcher and on-air windows torn down on cleanup. The
+// wall clock's ticker is stopped at once: under Fyne's test driver its
+// fyne.Do repaint would run on the ticker goroutine, concurrently with the
+// test's own renders (docs/features/testing/known-issues.md). A test drives
+// ticks itself with streamer.tick.
+func startedStreamer(t *testing.T, sch *store.Schedule, root string) *Regatta {
+	t.Helper()
+	app := test.NewTempApp(t)
+	r := NewTimer(app)
+	stopWatch(t, r)
+	r.startSession(timerSession(t, "stm", root), sch)
+	quiesceWatcher(t, r)
+	stopWithTimeout(t, r.onAir.haltTicker)
+	t.Cleanup(r.closeOnAirWindows)
+	return r
+}
+
+// findButtonDeep is findButtonByLabel that also looks inside widgets (a
+// dialog is one), through their renderers.
+func findButtonDeep(t *testing.T, o fyne.CanvasObject, label string) *widget.Button {
+	t.Helper()
+	switch v := o.(type) {
+	case *widget.Button:
+		if v.Text == label {
+			return v
+		}
+		return nil
+	case *fyne.Container:
+		for _, c := range v.Objects {
+			if b := findButtonDeep(t, c, label); b != nil {
+				return b
+			}
+		}
+	case fyne.Widget:
+		for _, c := range test.TempWidgetRenderer(t, v).Objects() {
+			if b := findButtonDeep(t, c, label); b != nil {
+				return b
+			}
+		}
+	}
+	return nil
+}
+
+// streamerKey / startedRec / approvedResult - fixtures for the primary
+// team's mirrored logs.
+func streamerKey(sch *store.Schedule) string { return store.RegattaKey(sch.Name, sch.Date) }
+
+func startedRec(n int, minsAgo int) store.StartRecord {
+	return store.StartRecord{RaceNumber: n, StartedAt: tm(-minsAgo), Display: "08:00:00.0"}
+}
+
+func approvedResult(n int, time1 string) store.RaceResult {
+	return store.RaceResult{RaceNumber: n, Approved: true, WinningTime: time1, Rows: []store.LapRow{
+		{Lane: 1, Place: "1", Time: time1}, {Lane: 2, Place: "2", Time: "07:12.0"},
+	}}
+}
+
+// pushPrimary feeds the primary team's logs to the session as the watcher
+// would.
+func pushPrimary(r *Regatta, start *store.StartLog, finish *store.FinishLog) {
+	r.onDirectorTeamChanged(persona.TeamPrimary, start, finish)
+}
+
+func onAirTitles(r *Regatta) []string {
+	var out []string
+	for _, w := range r.onAir.windows {
+		out = append(out, w.win.Title())
+	}
+	return out
+}
+
+// closeIntercepted reads the test window's close-intercept callback, which
+// fyne exposes no getter for.
+func closeIntercepted(w fyne.Window) bool {
+	f := reflect.ValueOf(w).Elem().FieldByName("onCloseIntercepted")
+	return f.IsValid() && !f.IsNil()
+}
+
+func TestStreamerStartupOpensBlankOnAirWindows(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+
+	if r.onAir == nil {
+		t.Fatal("on-air windows not opened")
+	}
+	want := []string{
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirClockTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirLanesTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsTitle),
+	}
+	if got := onAirTitles(r); !reflect.DeepEqual(got, want) {
+		t.Errorf("titles = %v, want %v", got, want)
+	}
+	for _, w := range r.onAir.windows {
+		if !w.win.FixedSize() {
+			t.Errorf("%s: not fixed size", w.name)
+		}
+		if !closeIntercepted(w.win) {
+			t.Errorf("%s: close button not intercepted", w.name)
+		}
+		if w.race != 0 || len(w.slot.Objects) != 0 {
+			t.Errorf("%s: not blank at startup (race %d)", w.name, w.race)
+		}
+	}
+	if r.startLog != nil || r.finishLog != nil {
+		t.Error("Streamer must not hydrate logs of its own - it owns no timing file")
+	}
+	if r.session.WritePath() != "" {
+		t.Error("Streamer must have no write path")
+	}
+}
+
+func TestStreamerRunClockGatedOnStart(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+
+	row := r.rows[1]
+	if !row.clockBtn.Disabled() {
+		t.Error("Run Clock enabled with no recorded start")
+	}
+	if row.lanesBtn.Disabled() {
+		t.Error("Show Lanes disabled for a race with boats")
+	}
+	if !row.onAirResultsBtn.Disabled() {
+		t.Error("Show Results enabled with no approved result")
+	}
+
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	if row.clockBtn.Disabled() {
+		t.Error("Run Clock disabled after the start was recorded")
+	}
+}
+
+func TestStreamerClockRunClearKeepsWindowAndTitle(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	titles := onAirTitles(r)
+	w := r.onAir.windows[onAirClock]
+
+	test.Tap(r.rows[1].clockBtn)
+	if w.race != 1 || len(w.slot.Objects) == 0 {
+		t.Fatalf("clock not showing race 1 (race %d)", w.race)
+	}
+	if r.rows[1].clockBtn.Text != common.ClearClockButtonText {
+		t.Errorf("button = %q, want %q", r.rows[1].clockBtn.Text, common.ClearClockButtonText)
+	}
+	if got := r.onAir.clockTime.Text; !strings.HasPrefix(got, "02:0") {
+		t.Errorf("elapsed = %q, want about two minutes", got)
+	}
+	if !strings.Contains(r.onAir.clockTitle.Text, "Race 1") {
+		t.Errorf("clock heading = %q, want the race title", r.onAir.clockTitle.Text)
+	}
+
+	test.Tap(r.rows[1].clockBtn)
+	if w.race != 0 || len(w.slot.Objects) != 0 {
+		t.Error("Clear Clock did not blank the window")
+	}
+	if r.rows[1].clockBtn.Text != common.RunClockButtonText {
+		t.Errorf("button = %q after clear", r.rows[1].clockBtn.Text)
+	}
+	if got := onAirTitles(r); !reflect.DeepEqual(got, titles) {
+		t.Errorf("titles changed: %v -> %v", titles, got)
+	}
+	if _, open := windowOpen(r, w.win); !open {
+		t.Error("clearing closed the window")
+	}
+}
+
+func windowOpen(r *Regatta, w fyne.Window) (int, bool) {
+	for i, o := range r.App.Driver().AllWindows() {
+		if o == w {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+func TestStreamerSwitchNeedsConfirmation(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{
+		1: startedRec(1, 2), 2: startedRec(2, 1),
+	}}, nil)
+	w := r.onAir.windows[onAirClock]
+
+	test.Tap(r.rows[1].clockBtn)
+	test.Tap(r.rows[2].clockBtn)
+	if w.race != 1 {
+		t.Fatalf("clock switched to race %d before the dialog was confirmed", w.race)
+	}
+	overlays := r.window.Canvas().Overlays().List()
+	if len(overlays) == 0 {
+		t.Fatal("no switch dialog on the race-tree window")
+	}
+	for _, ow := range r.onAir.windows {
+		if len(ow.win.Canvas().Overlays().List()) != 0 {
+			t.Errorf("%s: a dialog was drawn in an on-air window", ow.name)
+		}
+	}
+
+	cancel := findButtonDeep(t, overlays[len(overlays)-1], common.CancelButtonText)
+	if cancel == nil {
+		t.Fatal("no Cancel on the switch dialog")
+	}
+	test.Tap(cancel)
+	if w.race != 1 {
+		t.Errorf("Cancel changed the clock to race %d", w.race)
+	}
+
+	test.Tap(r.rows[2].clockBtn)
+	overlays = r.window.Canvas().Overlays().List()
+	sw := findButtonDeep(t, overlays[len(overlays)-1], common.OnAirSwitchConfirmText)
+	if sw == nil {
+		t.Fatal("no Switch on the dialog")
+	}
+	test.Tap(sw)
+	if w.race != 2 {
+		t.Errorf("Switch left the clock on race %d", w.race)
+	}
+	if r.rows[1].clockBtn.Text != common.RunClockButtonText || r.rows[2].clockBtn.Text != common.ClearClockButtonText {
+		t.Errorf("buttons = %q / %q after switching", r.rows[1].clockBtn.Text, r.rows[2].clockBtn.Text)
+	}
+}
+
+func TestStreamerClockIgnoresApprovalAndFollowsCorrections(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	test.Tap(r.rows[1].clockBtn)
+
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: approvedResult(1, "07:01.0")}})
+	if w := r.onAir.windows[onAirClock]; w.race != 1 || !r.onAir.clockOn {
+		t.Error("an Approved result stopped or cleared the clock")
+	}
+
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 5)}}, nil)
+	if got := r.onAir.clockTime.Text; !strings.HasPrefix(got, "05:0") {
+		t.Errorf("elapsed = %q after a start correction, want about five minutes", got)
+	}
+}
+
+func TestStreamerClockHoldsWhenStartCleared(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	test.Tap(r.rows[1].clockBtn)
+	before := r.onAir.clockTime.Text
+
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: {RaceNumber: 1}}}, nil)
+	w := r.onAir.windows[onAirClock]
+	if w.race != 1 || len(w.slot.Objects) == 0 {
+		t.Fatal("a cleared start blanked or retargeted the clock")
+	}
+	if r.onAir.clockOn {
+		t.Error("clock still running after its start was cleared")
+	}
+	if r.onAir.clockTime.Text != before {
+		t.Errorf("held clock text changed: %q -> %q", before, r.onAir.clockTime.Text)
+	}
+	if !r.onAirBanner.Visible() {
+		t.Error("no race-tree warning for the held clock")
+	}
+	if r.rows[1].clockBtn.Disabled() {
+		t.Error("Clear Clock must stay available for a held clock")
+	}
+
+	test.Tap(r.rows[1].clockBtn)
+	if r.onAirBanner.Visible() {
+		t.Error("warning still shown after the STM cleared the clock")
+	}
+}
+
+func TestStreamerTickerAdvancesClock(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	test.Tap(r.rows[1].clockBtn)
+	first := r.onAir.clockTime.Text
+
+	time.Sleep(150 * time.Millisecond) // past the next tenth
+	if got := r.onAir.tick(first); got == first || r.onAir.clockTime.Text != got {
+		t.Errorf("tick: shown %q, returned %q, started at %q", r.onAir.clockTime.Text, got, first)
+	}
+
+	// A stopped clock does not repaint.
+	r.onAir.stopClock()
+	held := r.onAir.clockTime.Text
+	time.Sleep(150 * time.Millisecond)
+	r.onAir.tick(common.EmptyString)
+	if r.onAir.clockTime.Text != held {
+		t.Errorf("stopped clock repainted: %q -> %q", held, r.onAir.clockTime.Text)
+	}
+}
+
+func TestStreamerLanesWindowLiveAndScratch(t *testing.T) {
+	sch := twoRaceSchedule()
+	sch.Races[0].Lanes[3] = store.ScheduleEntry{SchoolName: "Scratch U", Status: store.StatusScratched}
+	sch.Races[0].Lanes[4] = store.ScheduleEntry{}
+	sch.Races[0].BoatCount = 3
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	w := r.onAir.windows[onAirLanes]
+
+	test.Tap(r.rows[1].lanesBtn)
+	got := onAirTexts(t, w.slot)
+	for _, want := range []string{"Race 1 - V8", "Lane 1 - A", "Lane 2 - B", "Lane 3 - Scratch U (SCR)"} {
+		if !containsText(got, want) {
+			t.Errorf("lanes %v missing %q", got, want)
+		}
+	}
+	if containsText(got, "Lane 4") {
+		t.Errorf("lanes %v show an empty lane", got)
+	}
+
+	// A change to another race does not redraw; a change to this one does.
+	drawn := w.slot.Objects[0]
+	sch2 := *sch
+	sch2.Races = append([]store.ScheduleRace(nil), sch.Races...)
+	sch2.Races[1].Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "C"}, 2: {SchoolName: "Z"}}
+	r.onScheduleChanged(&sch2)
+	if w.slot.Objects[0] != drawn {
+		t.Error("lanes redrawn for a change to a different race")
+	}
+	sch3 := sch2
+	sch3.Races = append([]store.ScheduleRace(nil), sch2.Races...)
+	sch3.Races[0].Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "A"}, 2: {SchoolName: "Q"}}
+	sch3.Races[0].BoatCount = 2
+	r.onScheduleChanged(&sch3)
+	if !containsText(onAirTexts(t, w.slot), "Lane 2 - Q") {
+		t.Errorf("lanes %v did not follow the schedule change", onAirTexts(t, w.slot))
+	}
+	if w.race != 1 {
+		t.Error("a schedule change retargeted the lanes window")
+	}
+}
+
+func TestStreamerResultsGatedLiveAndHeld(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	w := r.onAir.windows[onAirResults]
+
+	unapproved := approvedResult(1, "07:01.0")
+	unapproved.Approved = false
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: unapproved}})
+	if !r.rows[1].onAirResultsBtn.Disabled() {
+		t.Fatal("Show Results enabled before approval")
+	}
+
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: approvedResult(1, "07:01.0")}})
+	test.Tap(r.rows[1].onAirResultsBtn)
+	if w.race != 1 || !containsText(onAirTexts(t, w.slot), "07:01.0") {
+		t.Fatalf("results window %v does not show race 1's result", onAirTexts(t, w.slot))
+	}
+
+	// A revised, still-approved result redraws.
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: approvedResult(1, "07:00.5")}})
+	if !containsText(onAirTexts(t, w.slot), "07:00.5") {
+		t.Errorf("results %v did not follow the revision", onAirTexts(t, w.slot))
+	}
+
+	// Un-approved: hold the last approved version and warn on the tree.
+	revoked := approvedResult(1, "06:59.9")
+	revoked.Approved = false
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: revoked}})
+	got := onAirTexts(t, w.slot)
+	if w.race != 1 || !containsText(got, "07:00.5") || containsText(got, "06:59.9") {
+		t.Errorf("un-approval did not hold the last approved result: %v", got)
+	}
+	if !r.onAirBanner.Visible() {
+		t.Error("no race-tree warning for the held result")
+	}
+	if r.rows[1].onAirResultsBtn.Disabled() {
+		t.Error("Clear Results must stay available for a held window")
+	}
+}
+
+func TestStreamerSwitchPersonaClosesOnAirWindows(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	wins := []fyne.Window{}
+	for _, w := range r.onAir.windows {
+		wins = append(wins, w.win)
+	}
+
+	r.switchPersona()
+	if r.onAir != nil {
+		t.Error("on-air state left behind after switching persona")
+	}
+	for _, w := range wins {
+		if _, open := windowOpen(r, w); open {
+			t.Errorf("%q still open after switching persona", w.Title())
+		}
+	}
+}
+
+// onAirTexts collects every canvas.Text and Label string under o.
+func onAirTexts(t *testing.T, o fyne.CanvasObject) []string {
+	t.Helper()
+	var out []string
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch v := o.(type) {
+		case *canvas.Text:
+			out = append(out, v.Text)
+		case *widget.Label:
+			out = append(out, v.Text)
+		case *fyne.Container:
+			for _, c := range v.Objects {
+				walk(c)
+			}
+		case fyne.Widget:
+			for _, c := range test.TempWidgetRenderer(t, v).Objects() {
+				walk(c)
+			}
+		}
+	}
+	walk(o)
+	return out
+}
+
+func containsText(texts []string, want string) bool {
+	for _, s := range texts {
+		if strings.Contains(s, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestStreamerTickerGoroutineHalts - the session ticker exits promptly when
+// halted, and a second halt is a no-op. No clock is running, so it never
+// renders (known-issues.md).
+func TestStreamerTickerGoroutineHalts(t *testing.T) {
+	s := &streamer{stopTicker: make(chan struct{}), tickerDone: make(chan struct{})}
+	go s.runTicker()
+	time.Sleep(3 * onAirTick)
+	stopWithTimeout(t, s.haltTicker)
+	stopWithTimeout(t, s.haltTicker)
+}

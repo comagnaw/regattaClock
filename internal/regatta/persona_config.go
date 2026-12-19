@@ -131,6 +131,7 @@ func (r *Regatta) switchPersona() {
 		r.stopWatcher()
 		r.stopWatcher = nil
 	}
+	r.closeOnAirWindows()
 	r.mode = modeUnset
 	r.session = persona.Session{}
 	r.RegattaData = reader.NewRegattaData()

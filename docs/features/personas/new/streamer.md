@@ -208,12 +208,14 @@ Assignments** and **Results**.
   (`internal/persona/store/schedule.go`) tells STM whether the on-air
   race's lanes actually changed on a schedule reload, so the window
   redraws only when they did.
-- **Results data.** `internal/publish`'s `BuildView` and
-  `PublishableRace` are reused as-is. That is the same join REP and SOM
-  use, so the window shows exactly what they publish. The window draws
-  the `PublishableRace` rows as a Fyne table or grid rather than as
-  `RenderText`'s plain text. `publish.Revision` tells STM whether the
-  on-air result changed, so it redraws only on a new revision.
+- **Results data.** *(As built.)* The window draws
+  `clock.ApprovalGrid` inside `clock.ApprovalWindowContent`, the exact
+  grid the Referee approved and that Awards' View Results shows, with
+  its fixed light theme. That already handles dead heats, SCR/EXH/DQ
+  and the Info column, so no new renderer was needed. The planned
+  `publish.BuildView` path was not used. A fingerprint of the result rows
+  and the race's lanes decides whether the on-air result changed, so it
+  redraws only on a real change.
 - **NTP-corrected wall clock.** `internal/timesync.Ref()` already
   measures STM's machine's offset from app startup
   (`internal/regatta/bootstrap.go`'s `timesync.Start`, with no
@@ -300,12 +302,13 @@ freeze this section used to cite was lifted on 2026-09-19.
 
 ## Still open
 
-- **Tracked race's start removed or reset.** What happens if the ST
-  clears the tracked race's `StartedAt` while the clock is running? An
-  STM-only lifecycle rules out auto-blanking. A likely default, matching
-  the results hold: the window keeps its last elapsed value and stops
-  ticking, the tree row shows a warning in the main window, and the STM
-  decides whether to clear. Decide this before building step 4.
+- **Tracked race's start removed or reset.** *(Built with the proposed
+  default; confirm in operation.)* If the ST clears the tracked race's
+  `StartedAt` while the clock runs, the window keeps its last elapsed
+  value and stops ticking, the race tree shows a warning, and the STM
+  decides whether to clear. If a start is recorded again, the clock
+  resumes from it. A race that leaves the schedule holds the lanes
+  window the same way.
 - **Window sizes and look.** The fixed sizes, font sizes and background
   colour of the three windows should suit the stream's overlays (for
   example a solid colour OBS can key out, or one that matches the

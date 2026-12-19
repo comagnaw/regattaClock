@@ -129,3 +129,22 @@ func newText(t string, mono, bold bool, align fyne.TextAlign, size float32) *can
 		TextSize:  size,
 	}
 }
+
+// OnAirClock - the Streamer wall clock's elapsed time: very large, bold and
+// monospaced so the digits do not shift sideways as they tick. The caller sets
+// .Color, since an on-air window keeps one look whatever the app theme.
+func OnAirClock(t string) *canvas.Text {
+	return newText(t, true, true, fyne.TextAlignCenter, 160)
+}
+
+// OnAirHeading - the race title at the top of a Streamer on-air window (wall
+// clock, lane assignments). The caller sets .Color.
+func OnAirHeading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 44)
+}
+
+// OnAirLine - one body line of a Streamer on-air window, such as a lane
+// assignment, left-aligned so the lane numbers line up. The caller sets .Color.
+func OnAirLine(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 40)
+}

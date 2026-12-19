@@ -411,3 +411,36 @@ func TestCellCenter(t *testing.T) {
 		t.Errorf("TextSize = %v, want the theme body size %v", c.TextSize, theme.TextSize())
 	}
 }
+
+func TestOnAirFactories(t *testing.T) {
+	cases := []struct {
+		name  string
+		got   *canvas.Text
+		align fyne.TextAlign
+		size  float32
+		mono  bool
+	}{
+		{"OnAirClock", OnAirClock("12:34.5"), fyne.TextAlignCenter, 160, true},
+		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 44, false},
+		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 40, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.got == nil {
+				t.Fatal("returned nil")
+			}
+			if !c.got.TextStyle.Bold {
+				t.Error("should be bold")
+			}
+			if c.got.TextStyle.Monospace != c.mono {
+				t.Errorf("Monospace = %v, want %v", c.got.TextStyle.Monospace, c.mono)
+			}
+			if c.got.Alignment != c.align {
+				t.Errorf("Alignment = %v, want %v", c.got.Alignment, c.align)
+			}
+			if c.got.TextSize != c.size {
+				t.Errorf("TextSize = %v, want %v", c.got.TextSize, c.size)
+			}
+		})
+	}
+}

@@ -29,10 +29,11 @@ import (
 // showPersonaPicker is the one startup screen: the personas are grouped into
 // Timers / Media / Admins tabs. Pressing a persona's button asks for its
 // challenge code in a small dialog (promptPersonaChallenge) - so choosing a
-// persona is never itself a "wrong challenge" error. Media and Developer are
-// disabled placeholders for personas that do not exist yet. The Regatta
-// Director also gets a "resume" shortcut below the tabs when the last run was as
-// the director and its schedule is still readable.
+// persona is never itself a "wrong challenge" error. Streamer is live on the
+// Media tab; its other entries and Developer are disabled placeholders for
+// personas that do not exist yet. The Regatta Director also gets a "resume"
+// shortcut below the tabs when the last run was as the director and its
+// schedule is still readable.
 func (r *Regatta) showPersonaPicker() {
 	personaButton := func(id string) *widget.Button {
 		def, _ := persona.ByID(id)
@@ -52,7 +53,7 @@ func (r *Regatta) showPersonaPicker() {
 	)
 	media := container.NewVBox(
 		placeholderButton(common.PersonaSocialMediaLabel),
-		placeholderButton(common.PersonaStreamingLabel),
+		personaButton(persona.StreamerDefinition.ID),
 		placeholderButton(common.PersonaRegisterResultsLabel),
 	)
 	admins := container.NewVBox(
@@ -362,10 +363,16 @@ func (r *Regatta) startSession(session persona.Session, schedule *store.Schedule
 		// startDirectorFlow builds - Awards never writes, so there is no
 		// startLog/finishLog of its own to hydrate.
 		r.hydrateDirectorLogs(session.Root, key)
+	case persona.RoleStreamer:
+		// Read-only primary-team mirror, as Awards.
+		r.hydrateDirectorLogs(session.Root, key)
 	}
 
 	r.refreshContent()
 	r.showRaceTree()
+	if session.Role == persona.RoleStreamer {
+		r.openOnAirWindows()
+	}
 	r.startWatcher(session)
 	r.startPublishing()
 }
@@ -592,7 +599,7 @@ func (r *Regatta) startWatcher(s persona.Session) {
 		}
 	case persona.RoleStart:
 		paths = append(paths, s.FinishPath()) // FT progress, for the row lock
-	case persona.RoleDirector, persona.RoleAwards:
+	case persona.RoleDirector, persona.RoleAwards, persona.RoleStreamer:
 		paths = append(paths, directorWatchPaths(s.Root)...) // primary team's start + finish
 	}
 	// Seed the last-applied hash from what hydrate already read, so the
@@ -717,7 +724,8 @@ func (r *Regatta) applyWatchEvent(ev watcher.Event) {
 		fyne.Do(func() { r.onSecondaryFinishChanged(&log) })
 
 	default:
-		if r.session.Role == persona.RoleDirector || r.session.Role == persona.RoleAwards {
+		switch r.session.Role {
+		case persona.RoleDirector, persona.RoleAwards, persona.RoleStreamer:
 			r.applyDirectorTimingEvent(ev)
 		}
 	}

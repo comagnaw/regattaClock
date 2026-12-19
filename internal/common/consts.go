@@ -219,6 +219,37 @@ const (
 	// OS title bar. Arg: race number.
 	ResultsWindowTitleFormat = "Race %d Results"
 
+	// Streamer (STM) on-air windows. Each title is fixed for the whole session
+	// and unique, because OBS Window Capture finds a window by its title first
+	// and every window in the app shares one class and executable. Shown via
+	// WindowTitleFormat after AppTitle.
+	OnAirClockTitle   = "Wall Clock"
+	OnAirLanesTitle   = "Lane Assignments"
+	OnAirResultsTitle = "Results"
+
+	// OnAirLaneFormat - one lane-assignment line. Args: lane, school.
+	// OnAirScratchedFormat is appended to a scratched lane. Arg: status mark.
+	OnAirLaneFormat      = "Lane %d - %s"
+	OnAirScratchedFormat = " (%s)"
+
+	// Streamer race-tree buttons: each toggles one on-air window between
+	// this race and blank.
+	RunClockButtonText     = "Run Clock"
+	ClearClockButtonText   = "Clear Clock"
+	ShowLanesButtonText    = "Show Lanes"
+	ClearLanesButtonText   = "Clear Lanes"
+	ShowResultsButtonText  = "Show Results"
+	ClearResultsButtonText = "Clear Results"
+
+	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
+	// changes from one race to another. Args: window name, shown race, new race.
+	OnAirSwitchTitle        = "Switch On-Air Race?"
+	OnAirSwitchFormat       = "%s is showing Race %d. Switch to Race %d?"
+	OnAirSwitchConfirmText  = "Switch"
+	OnAirClockHeldFormat    = "Wall Clock: Race %d's start time was cleared. The clock is holding its last time until you clear it or switch races."
+	OnAirResultsHeldFormat  = "Results: Race %d is no longer approved. The window is holding the last approved result until you clear it or switch races."
+	OnAirLanesMissingFormat = "Lane Assignments: Race %d is no longer on the schedule. The window is holding its last lanes until you clear it or switch races."
+
 	ConfigTitle   = "Configuration"
 	LoadDataTitle = "Load Regatta Data"
 	// VersionTitle is both the menu label and the title of the build-info window.
@@ -344,7 +375,6 @@ const (
 	PersonaTabAdmins            = "Admins"
 	PersonaPlaceholderNote      = "Greyed-out personas are planned for a future release."
 	PersonaSocialMediaLabel     = "Social Media"
-	PersonaStreamingLabel       = "Streaming"
 	PersonaRegisterResultsLabel = "Register Results"
 	PersonaDeveloperLabel       = "Developer"
 	SelectRegattaFolderTitle    = "Select the shared regatta folder"
