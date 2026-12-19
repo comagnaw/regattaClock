@@ -34,6 +34,10 @@ type lapRow struct {
 	// calculatedTime - a string value for the winningTime plust the
 	// split time value
 	calculatedTime *widget.Label
+
+	// deadHeat - this row's boat tied with the placed boat above it and
+	// shares its place (renumberPlaces). Persisted as LapRow.DeadHeat.
+	deadHeat bool
 }
 
 // asGridRow - the lapRow as a row of fixed-width cells so its columns line up

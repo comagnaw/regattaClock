@@ -390,7 +390,7 @@ func TestClock_AdjustTime(t *testing.T) {
 	}
 }
 
-func TestClock_AdjustPlaceForNextPlace(t *testing.T) {
+func TestClock_RenumberPlaces_NextPlace(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
@@ -412,7 +412,7 @@ func TestClock_AdjustPlaceForNextPlace(t *testing.T) {
 	clock.results.updatePlace(2, nextPlace)
 	clock.results.updatePlace(3, "2")
 
-	clock.adjustPlaceForNextPlace()
+	clock.renumberPlaces()
 
 	// Lane 1 should be place 1
 	if clock.results.place(1) != "1" {
@@ -430,7 +430,7 @@ func TestClock_AdjustPlaceForNextPlace(t *testing.T) {
 	}
 }
 
-func TestClock_AdjustPlaceForDQ(t *testing.T) {
+func TestClock_RenumberPlaces_DQ(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
@@ -460,8 +460,8 @@ func TestClock_AdjustPlaceForDQ(t *testing.T) {
 	clock.results.updatePlace(4, "4")
 
 	// DQ lane 2 (place 2)
-	oldPlace := 2
-	clock.adjustPlaceForDQ(oldPlace)
+	clock.results.updatePlace(2, common.RaceDisqualification)
+	clock.renumberPlaces()
 
 	// Places after the DQ should be decremented
 	if clock.results.place(3) != "2" {

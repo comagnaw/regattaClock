@@ -232,9 +232,14 @@ type RaceResult struct {
 // lapRow in internal/clock so save and restore are field copies.
 type LapRow struct {
 	Lane  int    // OOF lane assignment; 0 = unassigned
-	Place string // "1".."6" or DQ / DNF / DNS
+	Place string // "1".."6" or DQ / DNF / DNS / EXH
 	Split string
 	Time  string
+	// DeadHeat - this boat tied with the placed boat above it in the order of
+	// finish and shares its place (2, 2, 4). Place already holds the shared
+	// number; the flag keeps the tie through a later re-placing (a DQ, an
+	// order-of-finish change) and a reopened clock.
+	DeadHeat bool `json:",omitempty"`
 }
 
 // TrimCleared drops the oldest cleared-start entries beyond MaxClearedPerRace.

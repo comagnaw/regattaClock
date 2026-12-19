@@ -65,7 +65,10 @@ the winning time and the splits. The operator enters the **order-of-finish**, on
 lane number per place. Every captured detail — the splits, the winning time, and
 the order-of-finish — stays editable by the Finish Timer after the clock has
 stopped, so the results can be corrected against feedback from the course before
-the race is reviewed, approved, and published as an official result.
+the race is reviewed, approved, and published as an official result. In the rare
+**dead heat**, the operator sets the lower boat's place to **Dead Heat (tie with
+boat above)**: the two boats share the place, and the boats behind skip it
+(2, 2, 4). The captured split is left as it is, for the operator to edit by hand.
 
 The primary Finish Timer can also open **Compare Secondary** — an independent,
 read-only window rendering the secondary team's committed result for the same
