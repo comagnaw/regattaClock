@@ -2,6 +2,7 @@ package uitheme
 
 import (
 	"image/color"
+	"math"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -55,28 +56,60 @@ func TestThemedColor_LightDefersToDefault(t *testing.T) {
 	}
 }
 
-func TestThemedColor_LightDisabledIsDarkerThanDefault(t *testing.T) {
+// contrast is the WCAG 2 contrast ratio between two colours.
+func contrast(a, b color.Color) float64 {
+	lum := func(c color.Color) float64 {
+		r, g, bl, _ := c.RGBA()
+		ch := func(v uint32) float64 {
+			s := float64(v) / 0xFFFF
+			if s <= 0.03928 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		return 0.2126*ch(r) + 0.7152*ch(g) + 0.0722*ch(bl)
+	}
+	la, lb := lum(a), lum(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// TestThemedColor_LightMatchesDarkControlContrast: the light theme keeps the
+// dark theme's contrast between a button and the window, enabled text and
+// the button, disabled text and the button, and enabled and disabled text -
+// so an active button reads as active in both (within 0.5 of dark, and the
+// enabled text at least WCAG AA).
+func TestThemedColor_LightMatchesDarkControlContrast(t *testing.T) {
+	ratios := func(v fyne.ThemeVariant) map[string]float64 {
+		th := Themed(v)
+		c := func(n fyne.ThemeColorName) color.Color { return th.Color(n, v) }
+		return map[string]float64{
+			"button vs window":    contrast(c(theme.ColorNameButton), c(theme.ColorNameBackground)),
+			"enabled text":        contrast(c(theme.ColorNameForeground), c(theme.ColorNameButton)),
+			"disabled text":       contrast(c(theme.ColorNameDisabled), c(theme.ColorNameDisabledButton)),
+			"enabled vs disabled": contrast(c(theme.ColorNameForeground), c(theme.ColorNameDisabled)),
+		}
+	}
+	dark, light := ratios(theme.VariantDark), ratios(theme.VariantLight)
+	for name, d := range dark {
+		if l := light[name]; math.Abs(l-d) > 0.5 && !(name == "enabled text" && l > d) {
+			t.Errorf("%s: light %.2f, dark %.2f - want the light theme within 0.5 of dark", name, l, d)
+		}
+	}
+	if light["enabled text"] < 4.5 {
+		t.Errorf("light enabled text contrast %.2f, want >= 4.5", light["enabled text"])
+	}
+}
+
+func TestThemedColor_LightKeepsWindowAndSemanticColours(t *testing.T) {
 	light := Themed(theme.VariantLight)
-
-	got := light.Color(theme.ColorNameDisabled, theme.VariantLight)
-	if got != color.Color(disabledLight) {
-		t.Errorf("light disabled = %v, want disabledLight %v", got, disabledLight)
-	}
-
-	// Fyne's own default light disabled grey (#E3E3E3) has too little contrast
-	// against a light background to read reliably - assert the override is
-	// meaningfully darker, not just different.
-	def := theme.DefaultTheme().Color(theme.ColorNameDisabled, theme.VariantLight)
-	gr, gg, gb, _ := got.RGBA()
-	dr, dg, db, _ := def.RGBA()
-	if gr >= dr || gg >= dg || gb >= db {
-		t.Errorf("light disabled %v is not darker than the default %v", got, def)
-	}
-
-	// Semantic colours stay untouched in light mode too.
-	if got, want := light.Color(theme.ColorNameError, theme.VariantLight),
-		theme.DefaultTheme().Color(theme.ColorNameError, theme.VariantLight); got != want {
-		t.Errorf("light error = %v, want the default %v (semantic colours are not retinted)", got, want)
+	for _, n := range []fyne.ThemeColorName{theme.ColorNameBackground, theme.ColorNameOverlayBackground,
+		theme.ColorNameError, theme.ColorNameWarning, theme.ColorNameSuccess} {
+		if got, want := light.Color(n, theme.VariantLight), theme.DefaultTheme().Color(n, theme.VariantLight); got != want {
+			t.Errorf("light %s = %v, want the default %v", n, got, want)
+		}
 	}
 }
 
