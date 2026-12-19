@@ -107,7 +107,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 - One shared `regattaData` root (LAN SMB preferred; cloud-synced folder supported — OneDrive or Google Drive, same app mode).
 - **One writer per file** — no shared write targets across personas.
 - Watch shared timing files and refresh UI when they change.
-- In every race tree, a race's **On the Water** status slowly pulses (text colour ↔ brand blue) until it is stopped, saved, approved or cancelled ([race-state-machine.md](closed/race-state-machine.md)).
+- In every race tree, a race's **On the Water** status slowly pulses, dimming toward the window (brand blue on dark, muted grey-navy on light), until it is stopped, saved, approved or cancelled ([race-state-machine.md](closed/race-state-machine.md)).
 - On restart, hydrate each persona’s view from its already-saved data.
 - Do not auto-restore the last session from preferences alone; choose a persona and confirm the regatta each launch. The one exception is the Regatta Director's opt-in "resume" shortcut.
 

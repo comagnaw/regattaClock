@@ -14,9 +14,9 @@ import (
 // in accessibility guidance (WCAG 2.3.1).
 const PulsePeriod = 1200 * time.Millisecond
 
-// Pulse fades a set of canvas.Text between the live theme's text colour and
-// the brand accent (LogoWaterBlue), together, so every row that needs
-// attention pulses in step. One animation drives them all, and it runs only
+// Pulse fades a set of canvas.Text between the live theme's text colour and a
+// dimmer colour toward the window background (PulseDim), together, so every
+// row that needs attention pulses in step - like a street light dimming. One animation drives them all, and it runs only
 // while at least one text is attached: Add the text when its row needs
 // attention, Remove it when it no longer does. Use on the UI goroutine.
 type Pulse struct {
@@ -94,13 +94,37 @@ func (p *Pulse) tick(f float32) {
 // paint colours t for the current position, resolving the text colour from
 // the live theme so a Light/Dark switch is picked up on the next frame.
 func (p *Pulse) paint(t *canvas.Text) {
-	t.Color = PulseColor(Color(theme.ColorNameForeground), p.at)
+	t.Color = PulseColor(Color(theme.ColorNameForeground), PulseDim(liveVariant()), p.at)
 	t.Refresh()
 }
 
-// PulseColor is the colour f of the way from text to the accent.
-func PulseColor(text color.Color, f float32) color.Color {
-	return blend(text, LogoWaterBlue, f)
+// PulseDim is the dim end of the fade for variant: on the dark theme the
+// brand blue, which sinks toward the navy window (11.3:1 -> 2.1:1); on the
+// light theme the muted grey-navy of disabled text, which fades toward the
+// white window (12.5:1 -> 3.3:1). Brand blue on white is nearly as dark as the
+// navy text, so a light-theme fade to it barely registers. Both are colours
+// the theme already uses.
+func PulseDim(variant fyne.ThemeVariant) color.Color {
+	if variant == theme.VariantLight {
+		return lightDisabled
+	}
+	return LogoWaterBlue
+}
+
+// PulseColor is the colour f of the way from text to dim.
+func PulseColor(text, dim color.Color, f float32) color.Color {
+	return blend(text, dim, f)
+}
+
+// liveVariant is the variant the app's brand theme is pinned to (the in-app
+// Light/Dark choice); dark when the app theme is not the brand theme.
+func liveVariant() fyne.ThemeVariant {
+	if app := fyne.CurrentApp(); app != nil {
+		if t, ok := app.Settings().Theme().(*Theme); ok {
+			return t.variant
+		}
+	}
+	return theme.VariantDark
 }
 
 // blend mixes a and b linearly in RGB: f = 0 is a, f = 1 is b.
