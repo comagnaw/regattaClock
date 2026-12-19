@@ -174,8 +174,11 @@ Assignments** and **Results**.
     white on navy. Rows follow the web page: the finish order first
     (an exhibition boat placed EXH, a lap with no lane left out), then
     every other entered lane in lane order, a scratched one placed SCR.
-    Info is the seed, the printed info and the rowers' names, as on the
-    web. The rows always fill a six-lane box. "Show results" is enabled
+    Info is the seed and the printed info, as on the web, but without
+    the rowers' names the web page adds: a crew's list would set the
+    width of the whole window. The rows always fill a six-lane box, and
+    the window is sized to the schedule's widest race with a small
+    margin. "Show results" is enabled
     by an approved result (`store.HasOfficialResult`).
 - **Does not:**
   - Write any file. STM is read-only over `start.json`, `finish.json`

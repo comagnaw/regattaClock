@@ -112,6 +112,15 @@ const (
 	// wider one in another font) still fits without the window growing.
 	onAirLanesWidthBuffer = float32(160)
 
+	// onAirResultsWidthBuffer - the results window's spare width. Smaller
+	// than the lanes window's: the School column is already as wide as the
+	// schedule's longest name, and the window grows if a later one needs
+	// more.
+	onAirResultsWidthBuffer = float32(40)
+
+	// onAirColGap - the space between two columns of the results table.
+	onAirColGap = float32(16)
+
 	// welcomeBannerWidth, welcomeBannerHeight - the wordmark as a prominent
 	// centered header on the welcome-family views. ~6.5:1 to match the SVG's
 	// viewBox so ImageFillContain leaves no letterbox gap.

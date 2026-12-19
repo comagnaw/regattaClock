@@ -107,9 +107,10 @@ func onAirResultRows(pr publish.PublishableRace) [][]string {
 	return rows
 }
 
-// onAirInfo is a row's Info cell, as the web results page writes it: the
-// entry's seed, its printed info without the seed number the Heat Sheet put
-// there, and the rowers' names.
+// onAirInfo is a row's Info cell: the entry's seed and its printed info
+// without the seed number the Heat Sheet put there, as the web results page
+// writes them. The rowers' names the web page adds are left out on air: a
+// crew's list would set the width of the whole window.
 func onAirInfo(info string, e store.ScheduleEntry) string {
 	var parts []string
 	rest := info
@@ -119,9 +120,6 @@ func onAirInfo(info string, e store.ScheduleEntry) string {
 	}
 	if rest = strings.TrimSpace(rest); rest != common.EmptyString {
 		parts = append(parts, rest)
-	}
-	if e.Athletes != common.EmptyString {
-		parts = append(parts, e.Athletes)
 	}
 	return strings.Join(parts, common.OnAirInfoSeparator)
 }
@@ -158,7 +156,7 @@ func resultsBody(title string, rows [][]string) fyne.CanvasObject {
 			cell.Color = uitheme.White
 			col.Add(cell)
 		}
-		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirMargin, onAirMargin), col))
+		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirColGap/2, onAirColGap/2), col))
 	}
 	body := container.NewVBox(heading, table)
 	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
@@ -166,7 +164,7 @@ func resultsBody(title string, rows [][]string) fyne.CanvasObject {
 
 // resultsWindowSize is the results window that fits every race on the
 // schedule: the widest title, and each column's widest possible value, over
-// six rows, plus onAirLanesWidthBuffer of spare width for long names.
+// six rows, plus onAirResultsWidthBuffer of spare width.
 func (r *Regatta) resultsWindowSize() fyne.Size {
 	line := text.OnAirLine(common.EmptyString).TextSize
 	wider := func(a, b string, size float32) string {
@@ -196,5 +194,5 @@ func (r *Regatta) resultsWindowSize() fyne.Size {
 	}
 	sample := [][]string{{place, "6", school, info, onAirTimeSample, onAirTimeSample}}
 	size := resultsBody(title, sample).MinSize()
-	return fyne.NewSize(size.Width+onAirLanesWidthBuffer, size.Height)
+	return fyne.NewSize(size.Width+onAirResultsWidthBuffer, size.Height)
 }

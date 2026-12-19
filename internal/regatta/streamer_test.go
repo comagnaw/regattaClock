@@ -641,7 +641,7 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 		{"Place", "1", "EXH", "2", "SCR", " ", " "},
 		{"Lane", "2", "4", "1", "3", " ", " "},
 		{"School", "B", "D", "A", "C", " ", " "},
-		{"Info", " ", "Smith, Jones", "Seed 3 · B boat", " ", " ", " "},
+		{"Info", " ", " ", "Seed 3 · B boat", " ", " ", " "},
 		{"Split", " ", "00:02.0", "00:04.0", " ", " ", " "},
 		{"Time", "07:01.0", "07:03.0", "07:05.0", " ", " ", " "},
 	}
@@ -657,6 +657,10 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	if have.Height > need.Height+1 {
 		t.Errorf("results window %v taller than its six-row content %v", have, need)
 	}
+	// Sized for the schedule's widest race, not the race on screen.
+	if want := r.resultsWindowSize(); have != want {
+		t.Errorf("results window %v, want the schedule-sized %v", have, want)
+	}
 }
 
 func TestOnAirInfo(t *testing.T) {
@@ -669,7 +673,8 @@ func TestOnAirInfo(t *testing.T) {
 		{"", store.ScheduleEntry{}, ""},
 		{"B boat", store.ScheduleEntry{}, "B boat"},
 		{"2 B boat", store.ScheduleEntry{Seed: &seed}, "Seed 2 · B boat"},
-		{"2", store.ScheduleEntry{Seed: &seed, Athletes: "Smith"}, "Seed 2 · Smith"},
+		{"2", store.ScheduleEntry{Seed: &seed, Athletes: "Smith"}, "Seed 2"}, // rowers' names are not shown on air
+		{"B boat", store.ScheduleEntry{Athletes: "Smith, Jones, Brown, Lee"}, "B boat"},
 	}
 	for _, c := range cases {
 		if got := onAirInfo(c.info, c.e); got != c.want {
