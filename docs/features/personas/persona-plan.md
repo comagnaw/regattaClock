@@ -726,7 +726,7 @@ read-only **Compare Secondary** window for the primary FT (this section), the
 persona role in the window title (`Race N Clock — Primary Finish Timer`), and a
 banded-zone visual pass (a "Timing" accent band carrying the race title + the
 regattaClock wordmark as a masthead, over a "Results" band and a
-reverse-contrast lanes card):
+light lanes card, dark text on the light theme's white in both app themes):
 
 1. **Auto-filled winning time.** On **First Finish** (F2; the button was labelled `Start` before the race clock, item 5), look up the ST record for this race. If present and sane, pre-fill `winningTime` with `ClockStart - StartedAt` and mark it as derived; the field stays editable. If absent, show `waiting for start time...` and recompute when the watcher delivers it. The existing `Time = Split + WinningTime` math in `adjustTime` is unchanged — only the source of `WinningTime` changes.
 2. **Persisting the result — one commit per team.** The approval panel serializes the lap rows into a `RaceResult` and atomically rewrites `finish.json` ([README.md](README.md) FT privileges); each FT persona has exactly one control that does it.
