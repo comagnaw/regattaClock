@@ -421,8 +421,8 @@ func TestOnAirFactories(t *testing.T) {
 		mono  bool
 	}{
 		{"OnAirClock", OnAirClock("12:34.5"), fyne.TextAlignCenter, 160, false},
-		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 44, false},
-		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 40, false},
+		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 48, false},
+		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 44, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -363,8 +363,9 @@ func lanesBody(title string, lines []string) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
 }
 
-// lanesWindowSize is the smallest lanes window that fits every race on the
-// schedule: the widest title and the widest lane line, over a full six rows.
+// lanesWindowSize is the lanes window that fits every race on the schedule:
+// the widest title and the widest lane line, over a full six rows, plus
+// onAirLanesWidthBuffer of spare width for long school names.
 func (r *Regatta) lanesWindowSize() fyne.Size {
 	title, line := common.EmptyString, common.EmptyString
 	wider := func(a, b string, size float32) string {
@@ -383,7 +384,8 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}
 	}
-	return lanesBody(title, []string{line}).MinSize()
+	size := lanesBody(title, []string{line}).MinSize()
+	return fyne.NewSize(size.Width+onAirLanesWidthBuffer, size.Height)
 }
 
 // laneLines is the race's lanes in order, skipping a lane with no school and

@@ -559,10 +559,14 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 		t.Errorf("rows = %q, want %q (lane 6 empty at the bottom)", rows, want)
 	}
 
-	// The window is the content's own size: no spare room beyond the margin.
+	// The window is the content's own height, and its width plus the
+	// long-name buffer: no other spare room beyond the margin.
 	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
-	if have.Width > need.Width+1 || have.Height > need.Height+1 {
-		t.Errorf("lanes window %v is larger than its content %v", have, need)
+	if have.Width > need.Width+onAirLanesWidthBuffer+1 || have.Height > need.Height+1 {
+		t.Errorf("lanes window %v is larger than its content %v plus the width buffer", have, need)
+	}
+	if have.Width+1 < need.Width+onAirLanesWidthBuffer {
+		t.Errorf("lanes window %v lacks the %v width buffer over %v", have, onAirLanesWidthBuffer, need)
 	}
 	if have.Width+1 < need.Width || have.Height+1 < need.Height {
 		t.Errorf("lanes window %v cuts off its content %v", have, need)

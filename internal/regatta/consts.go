@@ -107,6 +107,11 @@ const (
 	// onAirMargin - the small margin around an on-air window's content.
 	onAirMargin = float32(12)
 
+	// onAirLanesWidthBuffer - spare width on the lanes window beyond the
+	// schedule's longest line, so a longer school name added later (or a
+	// wider one in another font) still fits without the window growing.
+	onAirLanesWidthBuffer = float32(160)
+
 	// welcomeBannerWidth, welcomeBannerHeight - the wordmark as a prominent
 	// centered header on the welcome-family views. ~6.5:1 to match the SVG's
 	// viewBox so ImageFillContain leaves no letterbox gap.

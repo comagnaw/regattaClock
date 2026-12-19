@@ -166,7 +166,8 @@ Assignments** and **Results**.
     lane-image export used). The rows always fill a six-lane box, so a
     race with fewer lanes leaves empty rows at the bottom. The window is
     sized at session start to fit the schedule's longest race title and
-    lane line, with a small margin, and only grows if a later schedule
+    lane line, with a small margin plus spare width for long school
+    names, and only grows if a later schedule
     change needs more room. "Show lanes" is enabled for any race with at
     least one boat.
   - Show a **results** window: the selected race's approved result,

@@ -141,11 +141,11 @@ func OnAirClock(t string) *canvas.Text {
 // OnAirHeading - the race title at the top of a Streamer on-air window (wall
 // clock, lane assignments). The caller sets .Color.
 func OnAirHeading(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 44)
+	return newText(t, false, true, fyne.TextAlignCenter, 48)
 }
 
 // OnAirLine - one body line of a Streamer on-air window, such as a lane
 // assignment, left-aligned so the lane numbers line up. The caller sets .Color.
 func OnAirLine(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignLeading, 40)
+	return newText(t, false, true, fyne.TextAlignLeading, 44)
 }
