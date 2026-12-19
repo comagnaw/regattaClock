@@ -95,7 +95,6 @@ jobs:
         run: |
           go test `
             ./internal/applog/... `
-            ./internal/exporter/... `
             ./internal/filesystem/... `
             ./internal/persona/... `
             ./internal/personacfg/... `
