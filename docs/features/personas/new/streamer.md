@@ -129,13 +129,13 @@ Assignments** and **Results**.
   button opens a window. The same windows last the whole session.
 - **Fixed size, fixed look.** Each window is fixed-size
   (`Window.SetFixedSize`), so the OBS crop and scale stay valid. Lanes
-  is measured from the schedule (six rows, the longest title and school)
-  and Results uses the Referee Approval window's size, with fixed font
-  sizes. The on-air windows use
-  one theme regardless of the OS light/dark setting, so switching the
-  computer to dark mode cannot change the stream. OBS can't capture
-  transparency, so an overlay needs a solid background that OBS can
-  key out.
+  and Results are measured from the schedule (six rows, the longest
+  title, school and info) with fixed font sizes. All three windows use
+  the same navy background and white text, whatever the OS light/dark
+  setting, so switching the computer to dark mode cannot change the
+  stream and one chroma key works for every on-air window. OBS can't
+  capture transparency, so an overlay needs a solid background that OBS
+  can key out.
 - **Operator note — do not minimize.** On Windows, OBS cannot capture a
   minimized window: the source goes black or freezes. Covering the
   windows with others is fine with OBS's default Windows 10+ capture
@@ -166,14 +166,17 @@ Assignments** and **Results**.
     race with fewer lanes leaves empty rows at the bottom. The window is
     sized at session start to fit the schedule's longest race title and
     lane line, with a small margin plus spare width for long school
-    names, and only grows if a later schedule
-    change needs more room. "Show lanes" is enabled for any race with at
+    names, and only grows if a later schedule change needs more room. "Show lanes" is enabled for any race with at
     least one boat.
-  - Show a **results** window: the selected race's approved result,
-    joined to the schedule through `internal/publish`, so places, times,
-    dead heats, SCR/EXH/DQ and the Info column match what REP and SOM
-    publish. "Show results" is enabled by `store.CanPublish(res)`
-    (`RaceResult.Approved`).
+  - Show a **results** window laid out like the web results page, so a
+    regatta audience sees one format: the race title over **Place, Lane,
+    School, Info, Split, Time** columns, in the lanes window's type,
+    white on navy. Rows follow the web page: the finish order first
+    (an exhibition boat placed EXH, a lap with no lane left out), then
+    every other entered lane in lane order, a scratched one placed SCR.
+    Info is the seed, the printed info and the rowers' names, as on the
+    web. The rows always fill a six-lane box. "Show results" is enabled
+    by an approved result (`store.HasOfficialResult`).
 - **Does not:**
   - Write any file. STM is read-only over `start.json`, `finish.json`
     and `regattaSchedule.json`, like Awards, Developer and the RD, and
@@ -224,14 +227,14 @@ Assignments** and **Results**.
   (`internal/persona/store/schedule.go`) tells STM whether the on-air
   race's lanes actually changed on a schedule reload, so the window
   redraws only when they did.
-- **Results data.** *(As built.)* The window draws
-  `clock.ApprovalGrid` inside `clock.ApprovalWindowContent`, the exact
-  grid the Referee approved and that Awards' View Results shows, with
-  its fixed light theme. That already handles dead heats, SCR/EXH/DQ
-  and the Info column, so no new renderer was needed. The planned
-  `publish.BuildView` path was not used. A fingerprint of the result rows
-  and the race's lanes decides whether the on-air result changed, so it
-  redraws only on a real change.
+- **Results data.** *(As built, revised 2026-12-19.)* The window reads
+  `publish.BuildView`, the same joined view the web results file is
+  written from, and lays its rows out with the web page's own rules
+  (`internal/regatta/streamer_results.go`). A first pass reused the
+  Referee Approval grid (`clock.ApprovalGrid`); it suits the PFT and
+  Awards but not a stream, so it was replaced. `publish.Revision` tells
+  STM whether the on-air result changed, so it redraws only on a real
+  change.
 - **NTP-corrected wall clock.** `internal/timesync.Ref()` already
   measures STM's machine's offset from app startup
   (`internal/regatta/bootstrap.go`'s `timesync.Start`, with no

@@ -227,6 +227,14 @@ const (
 	OnAirLanesTitle   = "Lane Assignments"
 	OnAirResultsTitle = "Results"
 
+	// OnAirInfoSeparator joins the parts of a results row's Info cell, and
+	// OnAirSeedFormat is its seed part (arg: seed), both as the web results
+	// page writes them.
+	OnAirInfoSeparator = " · "
+	OnAirSeedFormat    = "Seed %d"
+	// OnAirLane is the results window's Lane column heading.
+	OnAirLane = "Lane"
+
 	// OnAirLaneFormat - one lane-assignment line. Args: lane, school.
 	// OnAirScratchedFormat is appended to a scratched lane. Arg: status mark.
 	OnAirLaneFormat      = "Lane %d - %s"

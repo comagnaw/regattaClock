@@ -149,3 +149,21 @@ func OnAirHeading(t string) *canvas.Text {
 func OnAirLine(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignLeading, 44)
 }
+
+// OnAirLineCenter - OnAirLine centred, for a short value in an on-air
+// table column (place, lane, split, time). The caller sets .Color.
+func OnAirLineCenter(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 44)
+}
+
+// OnAirColumnHeader - a column heading in an on-air table, a step below the
+// rows, centred over a short-value column. The caller sets .Color.
+func OnAirColumnHeader(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 32)
+}
+
+// OnAirColumnHeaderLeading - OnAirColumnHeader left-aligned, over a text
+// column (school, info). The caller sets .Color.
+func OnAirColumnHeaderLeading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 32)
+}

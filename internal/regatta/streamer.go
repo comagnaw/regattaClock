@@ -1,7 +1,6 @@
 package regatta
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -106,8 +105,7 @@ func (r *Regatta) openOnAirWindows() {
 	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle,
 		fyne.NewSize(onAirClockWidth, onAirClockHeight))
 	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, r.lanesWindowSize())
-	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle,
-		fyne.NewSize(clock.ApprovalWinWidth, clock.ApprovalWinHeight))
+	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
 
 	r.onAir = s
 	go s.runTicker()
@@ -302,14 +300,7 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 	w.slot.RemoveAll()
 	w.slot.Add(body)
 	w.slot.Refresh()
-
-	// The window is sized for the schedule's longest title and school when
-	// the session starts; a later schedule change can only grow it, so the
-	// OBS crop is disturbed only when text would otherwise be cut off.
-	need, have := body.MinSize(), w.win.Canvas().Size()
-	if need.Width > have.Width || need.Height > have.Height {
-		w.win.Resize(fyne.NewSize(max(need.Width, have.Width), max(need.Height, have.Height)))
-	}
+	growOnAirWindow(w, body)
 }
 
 // onAirLaneRows - the lane rows the lanes window always lays out: a full
@@ -378,27 +369,38 @@ func laneLines(race reader.RaceData) []string {
 	return lines
 }
 
-// renderResults shows the race's approved result in the Referee Approval
-// grid - the same view Awards' View Results shows. A result that is no longer
-// approved (or a race that left the schedule) holds the last approved version.
+// renderResults shows the race's approved result laid out like the web
+// results page (streamer_results.go). A result that is no longer approved (or
+// a race that left the schedule) holds the last approved version.
 func (r *Regatta) renderResults(w *onAirWindow) {
-	race, ok := r.raceByNumber(w.race)
-	res := r.primaryResult(w.race)
-	if !ok || !store.HasOfficialResult(res) {
+	pr, ok := r.primaryPublishable(w.race)
+	if !ok {
 		w.held = true
 		return
 	}
 	w.held = false
-	rows, _ := json.Marshal(res.Rows)
-	print := race.RaceTitle() + "\n" + strings.Join(laneLines(race), "\n") + "\n" + string(rows)
-	if print == w.print {
+	if print := pr.Title + "\n" + pr.Revision; print == w.print {
 		return
+	} else {
+		w.print = print
 	}
-	w.print = print
 
+	body := resultsBody(pr.Title, onAirResultRows(pr))
 	w.slot.RemoveAll()
-	w.slot.Add(clock.ApprovalWindowContent(race.RaceTitle(), clock.ApprovalGrid(race, res.Rows), nil))
+	w.slot.Add(body)
 	w.slot.Refresh()
+	growOnAirWindow(w, body)
+}
+
+// growOnAirWindow widens or heightens an on-air window whose new content no
+// longer fits. Windows are sized for the schedule when the session starts, so
+// this only happens after a schedule change brings longer text; it never
+// shrinks a window, which would move the OBS crop.
+func growOnAirWindow(w *onAirWindow, body fyne.CanvasObject) {
+	need, have := body.MinSize(), w.win.Canvas().Size()
+	if need.Width > have.Width || need.Height > have.Height {
+		w.win.Resize(fyne.NewSize(max(need.Width, have.Width), max(need.Height, have.Height)))
+	}
 }
 
 // refreshStreamerRow sets a row's three on-air buttons: "Clear ..." on the
@@ -417,8 +419,9 @@ func (r *Regatta) refreshStreamerRow(row *raceRow) {
 	race, _ := r.raceByNumber(n)
 	setOnAirButton(row.lanesBtn, shown(onAirLanes), common.ClearLanesButtonText, common.ShowLanesButtonText,
 		race.HasBoats())
+	_, approved := r.primaryPublishable(n)
 	setOnAirButton(row.onAirResultsBtn, shown(onAirResults), common.ClearResultsButtonText, common.ShowResultsButtonText,
-		store.HasOfficialResult(r.primaryResult(n)))
+		approved)
 }
 
 func setOnAirButton(b *widget.Button, shown bool, clearText, showText string, canShow bool) {
@@ -462,19 +465,12 @@ func (r *Regatta) updateOnAirBanner() {
 	r.onAirBanner.Show()
 }
 
-// primaryStart / primaryResult - race n in the primary team's mirrored logs.
+// primaryStart - race n's start in the primary team's mirrored start.json.
 func (r *Regatta) primaryStart(n int) store.StartRecord {
 	if tt := r.teamLogs[persona.TeamPrimary]; tt != nil && tt.start != nil {
 		return tt.start.Races[n]
 	}
 	return store.StartRecord{}
-}
-
-func (r *Regatta) primaryResult(n int) store.RaceResult {
-	if tt := r.teamLogs[persona.TeamPrimary]; tt != nil && tt.finish != nil {
-		return tt.finish.Races[n]
-	}
-	return store.RaceResult{}
 }
 
 // trueNow is this machine's NTP-corrected now, matching how a start record's

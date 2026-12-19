@@ -15,6 +15,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/persona"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // startedStreamer starts a Streamer session on sch, the way the picker does
@@ -584,5 +585,95 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	}
 	if got := w.win.Canvas().Size(); got != have {
 		t.Errorf("lanes window resized from %v to %v for a smaller race", have, got)
+	}
+}
+
+// resultTable returns the results window's heading and its table as columns
+// of text (column heading first), in order.
+func resultTable(t *testing.T, w *onAirWindow) (string, [][]string) {
+	t.Helper()
+	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
+	heading := box.Objects[0].(*canvas.Text)
+	if heading.Color != uitheme.White {
+		t.Errorf("heading colour = %v, want white", heading.Color)
+	}
+	var cols [][]string
+	for _, padded := range box.Objects[1].(*fyne.Container).Objects {
+		var col []string
+		for _, o := range padded.(*fyne.Container).Objects[0].(*fyne.Container).Objects {
+			c := o.(*canvas.Text)
+			if c.Color != uitheme.White {
+				t.Errorf("cell %q colour = %v, want white", c.Text, c.Color)
+			}
+			col = append(col, c.Text)
+		}
+		cols = append(cols, col)
+	}
+	return heading.Text, cols
+}
+
+func TestStreamerResultsWebLayout(t *testing.T) {
+	seed := 3
+	sch := twoRaceSchedule()
+	sch.Races[0].Lanes = map[int]store.ScheduleEntry{
+		1: {SchoolName: "A", AdditionalInfo: "3 B boat", Seed: &seed},
+		2: {SchoolName: "B"},
+		3: {SchoolName: "C", Status: store.StatusScratched},
+		4: {SchoolName: "D", Status: store.StatusExhibition, Athletes: "Smith, Jones"},
+	}
+	sch.Races[0].BoatCount = 4
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	res := store.RaceResult{RaceNumber: 1, Approved: true, WinningTime: "07:01.0", Rows: []store.LapRow{
+		{Lane: 2, Place: "1", Split: "", Time: "07:01.0"},
+		{Lane: 4, Place: "", Split: "00:02.0", Time: "07:03.0"},
+		{Lane: 1, Place: "2", Split: "00:04.0", Time: "07:05.0"},
+		{Lane: 0, Place: "", Time: "07:09.0"}, // a stray lap the referee never saw
+	}}
+	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: res}})
+	test.Tap(r.rows[1].onAirResultsBtn)
+	w := r.onAir.windows[onAirResults]
+
+	heading, cols := resultTable(t, w)
+	if heading != "Race 1 - V8" {
+		t.Errorf("heading = %q", heading)
+	}
+	want := [][]string{
+		{"Place", "1", "EXH", "2", "SCR", " ", " "},
+		{"Lane", "2", "4", "1", "3", " ", " "},
+		{"School", "B", "D", "A", "C", " ", " "},
+		{"Info", " ", "Smith, Jones", "Seed 3 · B boat", " ", " ", " "},
+		{"Split", " ", "00:02.0", "00:04.0", " ", " ", " "},
+		{"Time", "07:01.0", "07:03.0", "07:05.0", " ", " ", " "},
+	}
+	if !reflect.DeepEqual(cols, want) {
+		t.Errorf("table =\n%q\nwant\n%q", cols, want)
+	}
+
+	// Sized at session start for the schedule, plus the long-name buffer.
+	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
+	if have.Width+1 < need.Width || have.Height+1 < need.Height {
+		t.Errorf("results window %v cuts off its content %v", have, need)
+	}
+	if have.Height > need.Height+1 {
+		t.Errorf("results window %v taller than its six-row content %v", have, need)
+	}
+}
+
+func TestOnAirInfo(t *testing.T) {
+	seed := 2
+	cases := []struct {
+		info string
+		e    store.ScheduleEntry
+		want string
+	}{
+		{"", store.ScheduleEntry{}, ""},
+		{"B boat", store.ScheduleEntry{}, "B boat"},
+		{"2 B boat", store.ScheduleEntry{Seed: &seed}, "Seed 2 · B boat"},
+		{"2", store.ScheduleEntry{Seed: &seed, Athletes: "Smith"}, "Seed 2 · Smith"},
+	}
+	for _, c := range cases {
+		if got := onAirInfo(c.info, c.e); got != c.want {
+			t.Errorf("onAirInfo(%q, %+v) = %q, want %q", c.info, c.e, got, c.want)
+		}
 	}
 }
