@@ -364,15 +364,14 @@ func (r *Regatta) startSession(session persona.Session, schedule *store.Schedule
 		// startLog/finishLog of its own to hydrate.
 		r.hydrateDirectorLogs(session.Root, key)
 	case persona.RoleStreamer:
-		// Read-only primary-team mirror, as Awards.
+		// Read-only primary-team mirror, as Awards; the on-air windows are
+		// created hidden before the tree, whose Show/Hide bar reads them.
 		r.hydrateDirectorLogs(session.Root, key)
+		r.openOnAirWindows()
 	}
 
 	r.refreshContent()
 	r.showRaceTree()
-	if session.Role == persona.RoleStreamer {
-		r.openOnAirWindows()
-	}
 	r.startWatcher(session)
 	r.startPublishing()
 }

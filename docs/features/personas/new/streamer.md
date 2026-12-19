@@ -61,8 +61,8 @@ captures the same way. The reasons:
   directory.
 - OBS reloads an image file when it changes and can catch one half
   written. A window has no such race.
-- One rule covers everything on air: a window that stays open and shows
-  what the STM selected.
+- One rule covers everything on air: a window, shown or hidden by the
+  STM, that shows what the STM selected.
 - Each window can sit in its own OBS scene, or two can show at once
   (the clock and the lanes at the start, for example).
 
@@ -74,15 +74,22 @@ successor.
 The rules below apply to all three windows: **Wall Clock**, **Lane
 Assignments** and **Results**.
 
-- **Always open for the whole STM session.** STM opens all three at
-  persona startup, blank, next to the main race-tree window. They stay
-  open until STM quits or logs out. A closed window drops out of the OBS
-  scene, and OBS may not find it again on its own.
-- **Not closable on their own.** Each window's close button is
-  intercepted (Fyne `Window.SetCloseIntercept`) and does nothing. There
-  is no confirm dialog, because a dialog would be drawn inside the
-  captured window (see below). Closing the main STM window, or quitting
-  the app, closes all three.
+- **Shown and hidden by the STM.** *(Revised 2026-12-19, after first
+  use. This replaces "always open for the whole session", which buried
+  the race tree behind three windows at startup.)* STM creates all three
+  windows at persona startup, blank and **hidden**, so the race tree
+  stays in front. A bar at the top of the race tree has a **Show … Window
+  / Hide … Window** button for each. Showing a window brings it up and
+  hands focus back to the race tree. Hiding keeps the window and the race
+  it shows, so the next Show picks up where it left off, and a race can
+  be put on air while its window is hidden. The author accepted that a
+  hidden window may drop out of an OBS scene and is trying it in
+  operation.
+- **The close button hides.** Each window's close button is intercepted
+  (Fyne `Window.SetCloseIntercept`) and does the same as the bar's Hide,
+  with no confirm dialog, because a dialog would be drawn inside the
+  captured window (see below). The windows are only really closed on
+  Switch Persona or when the app quits.
 - **A fixed, unique title for each.** For example
   `regattaClock — Wall Clock`, `regattaClock — Lane Assignments` and
   `regattaClock — Results`. Titles never change with the race. OBS
@@ -118,8 +125,8 @@ Assignments** and **Results**.
   window at once.
 - **Updates never raise or refocus a window.** Content changes go
   through `fyne.Do` on the existing window and never call `Show()` or
-  `RequestFocus()`, and never recreate the window. The operator arranges
-  the windows once, and OBS keeps the same windows all session.
+  `RequestFocus()`, and never recreate the window. Only the STM's Show
+  button shows a window. The same windows last the whole session.
 - **Fixed size, fixed look.** Each window is fixed-size
   (`Window.SetFixedSize`), so the OBS crop and scale stay valid. Lanes
   and Results are sized for the largest race the regatta runs (most
@@ -137,7 +144,9 @@ Assignments** and **Results**.
 
 - **Does:**
   - Show a **race tree** modelled on the RD's read-only progress tree
-    (title and status per race). Each row has three controls, one per
+    (title and status per race), with the on-air **Show/Hide** bar above
+    the column headers. The STM window opens wide enough for its
+    columns. Each row has three controls, one per
     on-air window: **run clock / clear clock**, **show lanes / clear
     lanes**, and **show results / clear results**. The row currently on
     air in each window is marked.

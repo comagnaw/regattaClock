@@ -26,9 +26,10 @@ import (
 )
 
 // The Streamer (STM) persona's on-air windows (docs/features/personas/new/
-// streamer.md). Three windows - wall clock, lane assignments, results - stay
-// open for the whole session so OBS can capture them as Window Capture
-// sources. Each shows either nothing or the race the STM picked from the race
+// streamer.md). Three windows - wall clock, lane assignments, results - that
+// OBS captures as Window Capture sources. The STM shows or hides each one from
+// a bar at the top of the race tree; hiding keeps the window and what it
+// shows. Each shows either nothing or the race the STM picked from the race
 // tree; only an STM action changes which. The picked race's data stays live.
 
 // onAirKind names one of the three on-air windows.
@@ -46,13 +47,14 @@ const onAirTick = 100 * time.Millisecond
 
 // onAirWindow is one on-air window and what it is showing.
 type onAirWindow struct {
-	kind  onAirKind
-	name  string // "Wall Clock", ... - the title suffix and the switch-dialog name
-	win   fyne.Window
-	slot  *fyne.Container // the content: empty when blank
-	race  int             // 0 when blank
-	print string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
-	held  bool            // the race's data went away; the window holds its last content
+	kind    onAirKind
+	name    string // "Wall Clock", ... - the title suffix and the switch-dialog name
+	win     fyne.Window
+	slot    *fyne.Container // the content: empty when blank
+	race    int             // 0 when blank
+	print   string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
+	held    bool            // the race's data went away; the window holds its last content
+	visible bool            // on screen; toggled from the race tree's on-air bar
 }
 
 // streamer is the STM session's on-air state. Everything but the clock fields
@@ -84,8 +86,10 @@ func (r *Regatta) onAirBannerWidget() fyne.CanvasObject {
 	return r.onAirBanner
 }
 
-// openOnAirWindows opens the three on-air windows, blank, and starts the wall
-// clock's ticker. Called once per Streamer session, after the race tree.
+// openOnAirWindows creates the three on-air windows, blank and hidden, and
+// starts the wall clock's ticker. Called once per Streamer session, before
+// the race tree (whose on-air bar reads them). Nothing is shown until the STM
+// asks, so the race tree stays in front at startup.
 func (r *Regatta) openOnAirWindows() {
 	if r.onAir != nil {
 		return
@@ -111,12 +115,11 @@ func (r *Regatta) openOnAirWindows() {
 	applog.Info("on-air windows opened", "component", "streamer")
 }
 
-// newOnAirWindow builds one on-air window: a fixed, unique title; a fixed
-// size; no padding, so the background reaches every edge; and a close button
-// that does nothing. A dialog would draw inside the captured window, so the
-// close is ignored silently. The window closes with the session
-// (closeOnAirWindows) or when the app quits. Shown once, here; later updates
-// only swap its content.
+// newOnAirWindow builds one on-air window, not yet shown: a fixed, unique
+// title; a fixed size; no padding, so the background reaches every edge. Its
+// close button hides it, the same as the race tree's Hide button, so what it
+// shows is kept for the next Show. The window is only closed with the session
+// (closeOnAirWindows) or when the app quits. Updates only swap its content.
 func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *onAirWindow {
 	w := r.App.NewWindow(fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, name))
 	slot := container.NewStack()
@@ -124,9 +127,65 @@ func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *o
 	w.SetPadded(false)
 	w.SetFixedSize(true)
 	w.Resize(size)
-	w.SetCloseIntercept(func() {})
-	w.Show()
-	return &onAirWindow{kind: kind, name: name, win: w, slot: slot}
+	ow := &onAirWindow{kind: kind, name: name, win: w, slot: slot}
+	w.SetCloseIntercept(func() { r.setOnAirVisible(kind, false) })
+	return ow
+}
+
+// onAirBarWidget - the race-tree bar of Show/Hide buttons, one per on-air
+// window. Rebuilt with the tree; its labels follow each window's visibility.
+func (r *Regatta) onAirBarWidget() fyne.CanvasObject {
+	bar := container.NewHBox()
+	for k := onAirKind(0); k < onAirCount; k++ {
+		kind := k
+		r.onAirBarBtns[kind] = widget.NewButton(common.EmptyString, func() {
+			r.setOnAirVisible(kind, !r.onAir.windows[kind].visible)
+		})
+		bar.Add(r.onAirBarBtns[kind])
+	}
+	r.refreshOnAirBar()
+	return container.New(layout.NewCustomPaddedLayout(viewMargin/2, viewMargin/2, viewMargin, viewMargin), bar)
+}
+
+// setOnAirVisible shows or hides one on-air window. Showing brings it up, then
+// hands focus back to the race tree, where the STM keeps working.
+func (r *Regatta) setOnAirVisible(kind onAirKind, show bool) {
+	if r.onAir == nil {
+		return
+	}
+	w := r.onAir.windows[kind]
+	if w.visible == show {
+		return
+	}
+	w.visible = show
+	if show {
+		w.win.Show()
+		r.window.RequestFocus()
+	} else {
+		w.win.Hide()
+	}
+	applog.Info("on-air window visibility", "component", "streamer", "window", w.name, "visible", show)
+	r.refreshOnAirBar()
+}
+
+func (r *Regatta) refreshOnAirBar() {
+	if r.onAir == nil {
+		return
+	}
+	for k, b := range r.onAirBarBtns {
+		if b == nil {
+			continue
+		}
+		w := r.onAir.windows[k]
+		if w.visible {
+			b.SetText(fmt.Sprintf(common.OnAirHideFormat, w.name))
+			b.Importance = widget.HighImportance
+		} else {
+			b.SetText(fmt.Sprintf(common.OnAirShowFormat, w.name))
+			b.Importance = widget.MediumImportance
+		}
+		b.Refresh()
+	}
 }
 
 // closeOnAirWindows stops the ticker and closes the on-air windows. Called
@@ -142,6 +201,7 @@ func (r *Regatta) closeOnAirWindows() {
 		w.win.Close()
 	}
 	r.onAir = nil
+	r.onAirBarBtns = [onAirCount]*widget.Button{}
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
@@ -479,4 +539,13 @@ func (s *streamer) haltTicker() {
 		close(s.stopTicker)
 		<-s.tickerDone
 	})
+}
+
+// fitWindowWidth widens the main window to its content's minimum width when
+// the content needs more than it has. It never narrows the window.
+func (r *Regatta) fitWindowWidth() {
+	need := r.window.Content().MinSize().Width
+	if size := r.window.Canvas().Size(); need > size.Width {
+		r.window.Resize(fyne.NewSize(need, size.Height))
+	}
 }

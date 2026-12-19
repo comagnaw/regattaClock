@@ -39,6 +39,7 @@ func (r *Regatta) showRaceTree() {
 		header.Add(r.scheduleBannerWidget())
 		header.Add(r.journalStatusBanner())
 		if r.session.Role == persona.RoleStreamer {
+			header.Add(r.onAirBarWidget())
 			header.Add(r.onAirBannerWidget())
 		}
 	} else {
@@ -57,6 +58,11 @@ func (r *Regatta) showRaceTree() {
 	// that a theme change does not repaint on its own).
 	r.treeContent = container.NewBorder(header, nil, nil, nil, body)
 	r.window.SetContent(r.treeContent)
+	if r.session.Role == persona.RoleStreamer {
+		// The Streamer's three on-air buttons make its rows wider than the
+		// default window; open wide enough that no column runs off the edge.
+		r.fitWindowWidth()
+	}
 	r.refreshOnAir() // a rebuilt tree may follow a schedule change; no-op off STM
 }
 

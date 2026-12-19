@@ -96,7 +96,18 @@ func closeIntercepted(w fyne.Window) bool {
 	return f.IsValid() && !f.IsNil()
 }
 
-func TestStreamerStartupOpensBlankOnAirWindows(t *testing.T) {
+// pressClose runs a window's close-intercept callback, as the OS close
+// button does under the GLFW driver.
+func pressClose(t *testing.T, w fyne.Window) {
+	t.Helper()
+	f := reflect.ValueOf(w).Elem().FieldByName("onCloseIntercepted")
+	if !f.IsValid() || f.IsNil() {
+		t.Fatal("no close intercept")
+	}
+	reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem().Interface().(func())()
+}
+
+func TestStreamerStartupCreatesHiddenBlankOnAirWindows(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 
@@ -121,6 +132,18 @@ func TestStreamerStartupOpensBlankOnAirWindows(t *testing.T) {
 		if w.race != 0 || len(w.slot.Objects) != 0 {
 			t.Errorf("%s: not blank at startup (race %d)", w.name, w.race)
 		}
+		if w.visible {
+			t.Errorf("%s: shown at startup; the race tree must stay in front", w.name)
+		}
+	}
+	for k, b := range r.onAirBarBtns {
+		want := fmt.Sprintf(common.OnAirShowFormat, r.onAir.windows[k].name)
+		if b == nil || b.Text != want {
+			t.Errorf("bar button %d = %v, want %q", k, b, want)
+		}
+	}
+	if w := r.window.Canvas().Size().Width; w < r.window.Content().MinSize().Width {
+		t.Errorf("window %v narrower than its race tree %v", w, r.window.Content().MinSize().Width)
 	}
 	if r.startLog != nil || r.finishLog != nil {
 		t.Error("Streamer must not hydrate logs of its own - it owns no timing file")
@@ -456,4 +479,49 @@ func TestStreamerTickerGoroutineHalts(t *testing.T) {
 	time.Sleep(3 * onAirTick)
 	stopWithTimeout(t, s.haltTicker)
 	stopWithTimeout(t, s.haltTicker)
+}
+
+func TestStreamerBarShowsAndHidesWindows(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	clockWin := r.onAir.windows[onAirClock]
+	btn := r.onAirBarBtns[onAirClock]
+	title := clockWin.win.Title()
+
+	// A race can go on air while its window is hidden; showing it later
+	// reveals that race.
+	test.Tap(r.rows[1].clockBtn)
+	if clockWin.race != 1 || clockWin.visible {
+		t.Fatalf("race %d, visible %v", clockWin.race, clockWin.visible)
+	}
+
+	test.Tap(btn)
+	if !clockWin.visible || btn.Text != fmt.Sprintf(common.OnAirHideFormat, common.OnAirClockTitle) {
+		t.Errorf("Show: visible %v, button %q", clockWin.visible, btn.Text)
+	}
+
+	test.Tap(btn)
+	if clockWin.visible || btn.Text != fmt.Sprintf(common.OnAirShowFormat, common.OnAirClockTitle) {
+		t.Errorf("Hide: visible %v, button %q", clockWin.visible, btn.Text)
+	}
+	if clockWin.race != 1 || len(clockWin.slot.Objects) == 0 {
+		t.Error("hiding the window dropped what it shows")
+	}
+	if _, open := windowOpen(r, clockWin.win); !open {
+		t.Error("hiding closed the window")
+	}
+
+	// The OS close button hides, like the bar.
+	test.Tap(btn)
+	pressClose(t, clockWin.win)
+	if clockWin.visible || btn.Text != fmt.Sprintf(common.OnAirShowFormat, common.OnAirClockTitle) {
+		t.Errorf("close button: visible %v, button %q", clockWin.visible, btn.Text)
+	}
+	if _, open := windowOpen(r, clockWin.win); !open {
+		t.Error("the close button closed the window instead of hiding it")
+	}
+	if clockWin.win.Title() != title {
+		t.Errorf("title changed: %q -> %q", title, clockWin.win.Title())
+	}
 }
