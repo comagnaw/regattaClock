@@ -608,32 +608,86 @@ func (c *Clock) splitEntryOnChangedFunc(row int, timeAdjustment time.Duration) f
 	}
 }
 
-// adjustPlaceForNextPlace - iterate over laps and if lap has valid place, ensure each row's place is adjusted
-// to sequential order. An exhibition boat (schedule status EXH) takes no
-// place: its place reads EXH and the boats behind it close up.
-func (c *Clock) adjustPlaceForNextPlace() {
-	newPlace := 1
-	for _, lRow := range c.laps {
-		if laneNum := getGoodLaneNum(lRow.oofLaneNum.Text); laneNum != badLaneNum {
-			if c.isExhibition(laneNum) {
-				c.results.updatePlace(laneNum, common.RaceExhibition)
-				lRow.place.Text = common.RaceExhibition
-				continue
-			}
-			// A lane that was an exhibition boat's row before the order of
-			// finish changed is placed again.
-			if c.results.isNextPlace(laneNum) || c.results.isPlace(laneNum) || c.results.place(laneNum) == common.RaceExhibition {
-				c.results.updatePlace(laneNum, strconv.Itoa(newPlace))
-				lRow.place.Text = strconv.Itoa(newPlace)
-				newPlace++
-			}
+// renumberPlaces - the one rule for every lane's place, applied after any
+// change to the order of finish or to a place. Walking the lap rows in the
+// order the boats crossed the line:
+//   - an exhibition boat (schedule status EXH) takes no place: it reads EXH;
+//   - a DQ / DNF / DNS boat keeps its status and takes no place;
+//   - a dead-heat row shares the place of the placed boat directly above it
+//     (only EXH rows may sit between them);
+//   - every other placed boat's place is one more than the number of placed
+//     boats above it, so a tie skips places: 2, 2, 4.
+//
+// A dead heat whose boat above is no longer placed (it was DQ'd, say) is
+// dissolved. Rows with no lane, or a lane with no place yet, are left alone.
+func (c *Clock) renumberPlaces() {
+	placed, last := 0, 0
+	prevPlaced := false // the nearest non-EXH laned row above holds a place
+	for i := range c.laps {
+		lRow := &c.laps[i]
+		laneNum := getGoodLaneNum(lRow.oofLaneNum.Text)
+		if laneNum == badLaneNum {
+			continue
 		}
+		if c.isExhibition(laneNum) {
+			c.results.updatePlace(laneNum, common.RaceExhibition)
+			lRow.place.Text = common.RaceExhibition
+			lRow.deadHeat = false
+			continue
+		}
+		// A lane that was an exhibition boat's row before the order of
+		// finish changed is placed again.
+		if !c.results.isNextPlace(laneNum) && !c.results.isPlace(laneNum) && c.results.place(laneNum) != common.RaceExhibition {
+			lRow.deadHeat = false // DQ / DNF / DNS, or no place yet
+			prevPlaced = false
+			continue
+		}
+		placed++
+		if lRow.deadHeat && !prevPlaced {
+			lRow.deadHeat = false
+		}
+		place := placed
+		if lRow.deadHeat {
+			place = last
+		}
+		c.results.updatePlace(laneNum, strconv.Itoa(place))
+		lRow.place.Text = strconv.Itoa(place)
+		last, prevPlaced = place, true
 	}
+}
+
+// deadHeatAbove returns the row index of the placed boat a dead heat on row
+// would tie with - the nearest laned row above that is not an exhibition
+// boat - and whether it holds a place. False when row has no such boat
+// above, so the Dead Heat option is not offered.
+func (c *Clock) deadHeatAbove(row int) (int, bool) {
+	for i := row - 1; i >= 0; i-- {
+		lane := c.laps.getLaneNum(i)
+		if lane == badLaneNum {
+			continue
+		}
+		if c.isExhibition(lane) {
+			continue
+		}
+		return i, c.results.isNextPlace(lane) || c.results.isPlace(lane)
+	}
+	return 0, false
 }
 
 // isExhibition reports whether the schedule marks lane as an exhibition boat.
 func (c *Clock) isExhibition(lane int) bool {
 	return c.raceData.Lanes[lane].Status == reader.StatusExhibition
+}
+
+// hasDeadHeat reports whether any lap row is tied with the boat above it, so
+// the order of finish is re-placed as lanes are entered.
+func (c *Clock) hasDeadHeat() bool {
+	for _, l := range c.laps {
+		if l.deadHeat {
+			return true
+		}
+	}
+	return false
 }
 
 // hasExhibition reports whether the race has an exhibition boat, so the

@@ -372,10 +372,11 @@ func (c *Clock) serializeLapRows() []store.LapRow {
 			lane = n
 		}
 		row := store.LapRow{
-			Lane:  lane,
-			Place: c.laps.place(i),
-			Split: c.laps.split(i),
-			Time:  c.laps.calculatedTime(i),
+			Lane:     lane,
+			Place:    c.laps.place(i),
+			Split:    c.laps.split(i),
+			Time:     c.laps.calculatedTime(i),
+			DeadHeat: c.laps[i].deadHeat,
 		}
 		if c.laps.isNonPlace(i) && !keepsTime(row.Place) {
 			row.Split, row.Time = common.EmptyString, common.EmptyString
@@ -411,6 +412,7 @@ func (c *Clock) rehydrate() {
 			oof = strconv.Itoa(lr.Lane)
 		}
 		c.laps.updateLap(i, lr.Place, lr.Split, lr.Time, oof)
+		c.laps[i].deadHeat = lr.DeadHeat
 		if lr.Split != "" || lr.Place != "" {
 			restoredRows++
 		}
