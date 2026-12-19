@@ -124,25 +124,27 @@ func TestReverseCardColors_SwapByVariant(t *testing.T) {
 	}
 }
 
-func TestReverseCard_FillsWithCardColourAndOverrides(t *testing.T) {
+func TestLightCard_LightBackgroundAndPalette(t *testing.T) {
 	test.NewApp()
 
-	for _, v := range []fyne.ThemeVariant{theme.VariantLight, theme.VariantDark} {
-		card := ReverseCard(v, Rule(1, theme.ColorNameForeground))
-		if len(card.Objects) != 2 {
-			t.Fatalf("variant %d: ReverseCard should stack a fill under an override, got %d objects", v, len(card.Objects))
-		}
-		rect, ok := card.Objects[0].(*canvas.Rectangle)
-		if !ok {
-			t.Fatalf("variant %d: first object should be the card fill rectangle", v)
-		}
-		wantCard, _ := ReverseCardColors(v)
-		if rect.FillColor != wantCard {
-			t.Errorf("variant %d: card fill = %v, want %v", v, rect.FillColor, wantCard)
-		}
-		if _, ok := card.Objects[1].(*container.ThemeOverride); !ok {
-			t.Errorf("variant %d: body should be wrapped in a ThemeOverride", v)
-		}
+	card := LightCard(Rule(1, theme.ColorNameForeground))
+	if len(card.Objects) != 2 {
+		t.Fatalf("LightCard should stack a fill under an override, got %d objects", len(card.Objects))
+	}
+	rect, ok := card.Objects[0].(*canvas.Rectangle)
+	if !ok {
+		t.Fatal("first object should be the card fill rectangle")
+	}
+	// The light theme's own window background - no new colour.
+	if want := Themed(theme.VariantLight).Color(theme.ColorNameBackground, theme.VariantLight); rect.FillColor != want {
+		t.Errorf("card fill = %v, want the light background %v", rect.FillColor, want)
+	}
+	over, ok := card.Objects[1].(*container.ThemeOverride)
+	if !ok {
+		t.Fatal("body should be wrapped in a ThemeOverride")
+	}
+	if over.Theme != LightOverride {
+		t.Error("body should be forced to the light palette (dark text)")
 	}
 }
 

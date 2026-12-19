@@ -123,8 +123,6 @@ func (c *Clock) closeCompareSecondary() {
 // to parallel the live clock (same bands, same lap-grid columns, same lanes
 // table) but with plain labels instead of inputs and no controls or approval.
 func (c *Clock) compareBody(res store.RaceResult) fyne.CanvasObject {
-	variant := clockThemeVariant()
-
 	title := text.BannerHeading(fmt.Sprintf(common.CompareSecondaryBandFormat, c.raceData.RaceTitle()))
 	title.Color = uitheme.BrandNavy // dark text on the amber band
 	// The bands here are amber, not the live clock's blue, so this read-only
@@ -161,7 +159,7 @@ func (c *Clock) compareBody(res store.RaceResult) fyne.CanvasObject {
 		compareWinningLine(res.WinningTime),
 		noteSpacer,
 		uitheme.CautionBand(text.BoldLabelCenter(common.ClockResultsZoneLabel), zoneBandVPad),
-		uitheme.FullBleed(uitheme.ReverseCard(variant, container.NewVBox(container.NewPadded(resultsPanel)))),
+		uitheme.FullBleed(uitheme.LightCard(container.NewVBox(container.NewPadded(resultsPanel)))),
 	)
 }
 

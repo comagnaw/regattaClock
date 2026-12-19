@@ -218,22 +218,17 @@ func ReverseCardColors(variant fyne.ThemeVariant) (card, ink color.Color) {
 	return White, BrandNavy
 }
 
-// ReverseCard - draw body on a solid reverse-contrast card (ReverseCardColors)
-// with the opposite palette forced over it, so the widgets inside read correctly
-// on the inverted fill (a navy card wants light text). Pass the app's current
-// theme variant. Unlike AccentBand this does not bleed to the window edges; wrap
-// the result in FullBleed if that is wanted.
-func ReverseCard(variant fyne.ThemeVariant, body fyne.CanvasObject) *fyne.Container {
-	card, _ := ReverseCardColors(variant)
-
-	var over fyne.Theme = LightOverride
-	if variant == theme.VariantLight {
-		over = DarkOverride
-	}
-
+// LightCard - draw body on the light theme's own background (white) with the
+// light palette forced over it (BrandNavy text, navy-tinted controls), in both
+// app themes: the clock's Results grid and the Compare Secondary pane read
+// dark-on-light everywhere. On the dark theme it stands apart from the navy
+// window; on the light theme it is the window's own palette, set off by the
+// band above it. Unlike AccentBand this does not bleed to the window edges;
+// wrap the result in FullBleed if that is wanted.
+func LightCard(body fyne.CanvasObject) *fyne.Container {
 	return container.NewStack(
-		canvas.NewRectangle(card),
-		container.NewThemeOverride(body, over),
+		canvas.NewRectangle(LightOverride.Color(theme.ColorNameBackground, theme.VariantLight)),
+		container.NewThemeOverride(body, LightOverride),
 	)
 }
 
