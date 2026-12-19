@@ -389,3 +389,20 @@ func TestRevision_CoversCancellation(t *testing.T) {
 		t.Error("a race that was never cancelled changed revision")
 	}
 }
+
+// Setting a dead heat changes the published places, so the race's revision
+// moves and a published race shows Re-publish.
+func TestRevision_MovesWithDeadHeatPlaces(t *testing.T) {
+	before := PublishableRace{RaceNumber: 1, Title: "Race 1", WinningTime: "06:00.0", Rows: []Row{
+		{Place: "1", Lane: "1", Time: "06:00.0"}, {Place: "2", Lane: "2", Time: "06:01.5"},
+		{Place: "3", Lane: "3", Time: "06:01.8"}, {Place: "4", Lane: "4", Time: "06:04.0"},
+	}}
+	tied := before
+	tied.Rows = []Row{
+		{Place: "1", Lane: "1", Time: "06:00.0"}, {Place: "2", Lane: "2", Time: "06:01.5"},
+		{Place: "2", Lane: "3", Time: "06:01.5"}, {Place: "4", Lane: "4", Time: "06:04.0"},
+	}
+	if Revision(before) == Revision(tied) {
+		t.Error("a dead heat should change the race's revision")
+	}
+}

@@ -95,6 +95,9 @@ const (
 	// RaceScratched - the place shown for a scratched lane in the approval
 	// grids and the web results page: no boat raced, so it has no result row.
 	RaceScratched = "SCR"
+	// RaceDeadHeat - the Place option that ties a boat with the placed boat
+	// above it: both share the place, and the boats behind skip it (2, 2, 4).
+	RaceDeadHeat = "Dead Heat (tie with boat above)"
 
 	RaceOrderOfFinish = "OOF"
 	RacePlace         = "Place"

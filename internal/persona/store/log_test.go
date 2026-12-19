@@ -1,10 +1,12 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,5 +230,24 @@ func TestRegattaKey(t *testing.T) {
 	}
 	if RegattaKey("Other", "2026-04-12") == k {
 		t.Error("different name should give a different key")
+	}
+}
+
+// DeadHeat is written only on a tied row, so finish.json files written before
+// dead heats existed read the same, and an untied row is unchanged on disk.
+func TestLapRow_DeadHeatOmittedUnlessSet(t *testing.T) {
+	plain, err := json.Marshal(LapRow{Lane: 1, Place: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "DeadHeat") {
+		t.Errorf("untied row = %s, want no DeadHeat field", plain)
+	}
+	var back LapRow
+	if err := json.Unmarshal([]byte(`{"Lane":3,"Place":"2","Split":"00:01.5","Time":"06:01.5","DeadHeat":true}`), &back); err != nil {
+		t.Fatal(err)
+	}
+	if !back.DeadHeat || back.Place != "2" {
+		t.Errorf("tied row read back as %+v", back)
 	}
 }

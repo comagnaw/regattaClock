@@ -310,7 +310,7 @@ func (c *Clock) placeButtonOnTappedFunc(row int) func() {
 				dialog.ShowCustom(
 					fmt.Sprintf(common.EditPlaceTitle, row+1),
 					common.CloseButtonText,
-					c.placeSelection(row, laneNum),
+					placeSelectionCell(c.placeSelection(row, laneNum)),
 					c.window,
 				)
 			}
