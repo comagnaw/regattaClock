@@ -377,3 +377,46 @@ func (r *RegattaData) Captured() Captured {
 	}
 	return c
 }
+
+// reSpaces collapses the gaps left after removing words from the info text.
+var reSpaces = regexp.MustCompile(`\s+`)
+
+// Qualifier is the short text that tells lane's boat apart from the others in
+// the race, for the Referee Approval and View Results Info column: the
+// printed info (AdditionalInfo) without the parts that are noise or shown
+// elsewhere, then the rowers' names (Athletes), joined with " · ".
+//
+// Removed from the info: a scratch (the row shows SCR), a leading seed
+// number, the exhibition word (the Place column shows EXH), and an event
+// that is the race's own (an M-Jr-4x boat in an M-Jr-4x race). What remains
+// is kept as printed - a different event ("W-3-4+"), a source heat
+// ("Heat 2"), an A/B or other note. Empty when nothing is left, as for most
+// boats. Display only: nothing is stored.
+func (r RaceData) Qualifier(lane int) string {
+	e := r.Lanes[lane]
+	info := e.AdditionalInfo
+	if detectStatus(info) == StatusScratched {
+		info = common.EmptyString
+	}
+	info = reSeed.ReplaceAllString(info, common.EmptyString)
+	info = reExhibition.ReplaceAllString(info, common.EmptyString)
+	info = reEntryEvent.ReplaceAllStringFunc(info, func(ev string) string {
+		if sameClass(ev, r.BoatClass) {
+			return common.EmptyString
+		}
+		return ev
+	})
+	info = strings.Trim(reSpaces.ReplaceAllString(info, " "), " ,;-/")
+
+	var parts []string
+	if info != common.EmptyString {
+		parts = append(parts, info)
+	}
+	if a := strings.TrimSpace(e.Athletes); a != common.EmptyString && !strings.Contains(info, a) {
+		parts = append(parts, a)
+	}
+	return strings.Join(parts, QualifierSeparator)
+}
+
+// QualifierSeparator joins the parts of a Qualifier.
+const QualifierSeparator = " · "

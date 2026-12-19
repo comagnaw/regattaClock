@@ -104,6 +104,9 @@ const (
 	RaceSplit         = "Split"
 	RaceTime          = "Time"
 	RaceSchool        = "School"
+	// RaceInfo - the approval grids' Info column: what tells a boat apart
+	// from the others in its race (reader.RaceData.Qualifier).
+	RaceInfo = "Info"
 
 	// ClockTimingForFormat / ClockResultsZoneLabel - the accent-band headers that
 	// split the race clock into its operator-controls zone and its results
