@@ -34,8 +34,9 @@ built specifically for a live OBS/YouTube feed, not a sidecar.
   doc incorrectly linked it to REP; the author corrected that). SOM posts
   `RenderText(pr)`'s plain-text table as-is (plus any extra text the
   operator adds); STM's job is to take that **same shared text** and
-  transform it into a PNG — the same underlying per-race, per-lane joined
-  data, two different renderers. See [new/streamer.md](streamer.md) for
+  show it on the stream — the same underlying per-race, per-lane joined
+  data, two different renderers. (Since 2026-12-19 STM draws it in a live
+  on-air window rather than a PNG.) See [new/streamer.md](streamer.md) for
   STM's own design, now scoped.
 - **X API authentication:** unresolved, and deliberately **not**
   researched as part of this doc — flagged as its own prerequisite
@@ -62,14 +63,14 @@ built specifically for a live OBS/YouTube feed, not a sidecar.
 - **Does not:** Publish an unapproved race. Auto-post without the
   operator seeing and being able to edit the exact text first — there is
   no "publish directly from the row" shortcut. Post or attach an image —
-  SOM is **plain text only**; it never touches the image/PNG path
-  (`internal/exporter`'s `RenderResult`, Phase 0b) — see Streamer (STM)
-  below. Require Unicode/emoji input or
+  SOM is **plain text only**; it has no image path (the
+  `RenderResult` image path once planned in Phase 0b is unscoped) — see
+  Streamer (STM) below. Require Unicode/emoji input or
   rendering — plain ASCII-range text is sufficient; nothing in this
   design assumes emoji support anywhere in the edit box, the character
   count, or the eventual X post. Attach to a Start Timer or the
   Director. The image path is [Streamer (STM)](streamer.md)'s job — it
-  takes the same shared text and renders it as a PNG, for its own
+  shows the same joined data in a live on-air window, for its own
   OBS/YouTube feed use case, not for X; not designed further here.
 - **Entry:** No new entry point or challenge — it's a capability opened
   from an already-running PFT/SFT session's menu
