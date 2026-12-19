@@ -64,11 +64,11 @@ func TestPublishButton_PrimaryFinishTimerOnly(t *testing.T) {
 func TestPublishButton_StateFollowsApprovalAndLedger(t *testing.T) {
 	r := startedPublisher(t, "pft")
 
-	if b := r.rows[1].publishBtn; b.Disabled() || b.Text != common.PublishButtonText {
-		t.Errorf("approved, unpublished: %q disabled=%v, want enabled Publish", b.Text, b.Disabled())
+	if b := r.rows[1].publishBtn; b.Disabled() || b.Text != common.PublishButtonText || b.Importance != widget.HighImportance {
+		t.Errorf("approved, unpublished: %q disabled=%v importance=%v, want enabled, highlighted Publish", b.Text, b.Disabled(), b.Importance)
 	}
-	if b := r.rows[2].publishBtn; !b.Disabled() {
-		t.Error("unapproved race: Publish enabled, want disabled")
+	if b := r.rows[2].publishBtn; !b.Disabled() || b.Importance == widget.HighImportance {
+		t.Errorf("unapproved race: Publish disabled=%v importance=%v, want disabled and not highlighted", b.Disabled(), b.Importance)
 	}
 
 	rev := r.raceRevision(1, r.finishLog.Races[1])
@@ -97,9 +97,9 @@ func TestDerivePublishState(t *testing.T) {
 	}{
 		{"unapproved", false, false, "", "", publishState{label: common.PublishButtonText}},
 		{"unapproved but published", false, true, "", "r1", publishState{label: common.PublishedButtonText}},
-		{"approved new", true, false, "r1", "", publishState{label: common.PublishButtonText, enabled: true}},
+		{"approved new", true, false, "r1", "", publishState{label: common.PublishButtonText, enabled: true, needsAction: true}},
 		{"approved current", true, true, "r1", "r1", publishState{label: common.PublishedButtonText, enabled: true}},
-		{"approved stale", true, true, "r2", "r1", publishState{label: common.RepublishButtonText, enabled: true, stale: true}},
+		{"approved stale", true, true, "r2", "r1", publishState{label: common.RepublishButtonText, enabled: true, needsAction: true}},
 	}
 	for _, tt := range tests {
 		if got := derivePublishState(tt.canPublish, tt.rev, tt.publishedRev, tt.published); got != tt.want {
