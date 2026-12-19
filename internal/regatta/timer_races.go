@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/reader"
 	"github.com/comagnaw/regattaClock/internal/text"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // raceRow holds the widgets for one race row. Every role lays its row out as
@@ -33,6 +35,10 @@ type raceRow struct {
 	startTime     *widget.Label
 	winTime       *widget.Label
 	progress      *widget.Label
+	// progressPulse - the status drawn over progress, in its place, while the
+	// race is On the Water: a canvas.Text, so the shared pulse can fade its
+	// colour (a Label's colour comes from the theme). Hidden otherwise.
+	progressPulse *canvas.Text
 
 	startBtn   *widget.Button // start timer
 	clearBtn   *widget.Button // start timer
@@ -49,6 +55,10 @@ type raceRow struct {
 // newRaceRow, so timer and director share this.
 func (r *Regatta) raceListBody() *container.Scroll {
 	r.rows = make(map[int]*raceRow)
+	if r.pulse == nil {
+		r.pulse = uitheme.NewPulse()
+	}
+	r.pulse.Clear() // the old rows are gone
 	list := container.NewVBox()
 
 	for _, race := range r.RegattaData.SortedRaces() {
@@ -88,6 +98,8 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 	row.startTime = text.TruncatingCenter(common.NoStartTimeText)
 	row.winTime = text.TruncatingCenter(common.NoStartTimeText)
 	row.progress = text.TruncatingCenter(common.EmptyString)
+	row.progressPulse = text.CellCenter(common.EmptyString)
+	row.progressPulse.Hide()
 
 	var action fyne.CanvasObject
 	switch r.session.Role {
@@ -134,7 +146,7 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 		fixedCell(restartsColWidth, row.restarts),
 		fixedCell(startTimeColWidth, row.startTime),
 		fixedCell(winTimeColWidth, row.winTime),
-		fixedCell(statusColWidth, row.progress),
+		fixedCell(statusColWidth, container.NewStack(row.progress, container.NewCenter(row.progressPulse))),
 	)
 
 	leading := container.NewHBox(
@@ -203,7 +215,7 @@ func (r *Regatta) refreshStartRow(row *raceRow) {
 		res = r.finishLog.Races[n]
 	}
 	row.winTime.SetText(winningTimeCell(res))
-	row.progress.SetText(raceProgressStatus(rec, res, r.session.Team))
+	r.setStatus(row, raceProgressStatus(rec, res, r.session.Team), store.OnTheWater(rec, res))
 
 	// Locked once the finish timer has begun this race (persona-plan.md
 	// section 9): no changes to the start time while a result is in progress.
@@ -229,6 +241,27 @@ func (r *Regatta) refreshStartRow(row *raceRow) {
 
 // raceProgressStatus maps a team's timing state to the shared display text
 // every race tree uses ("Cancelled: Weather" for a cancelled race).
+// setStatus shows a row's status. While the race is On the Water the status
+// is drawn by progressPulse, attached to the shared pulse so it fades with
+// every other race on the water; otherwise it is the plain label. progress
+// always holds the text.
+func (r *Regatta) setStatus(row *raceRow, status string, onWater bool) {
+	row.progress.SetText(status)
+	if row.progressPulse == nil || r.pulse == nil {
+		return
+	}
+	if onWater {
+		row.progressPulse.Text = status
+		row.progress.Hide()
+		row.progressPulse.Show()
+		r.pulse.Add(row.progressPulse)
+		return
+	}
+	r.pulse.Remove(row.progressPulse)
+	row.progressPulse.Hide()
+	row.progress.Show()
+}
+
 func raceProgressStatus(start store.StartRecord, res store.RaceResult, team persona.Team) string {
 	return store.StatusText(start, res, team)
 }
@@ -268,7 +301,7 @@ func (r *Regatta) refreshFinishRow(row *raceRow) {
 	// Status always reflects the canonical team state (race-state-machine.md),
 	// not just whether this FT has opened its own clock - a peer ST recording
 	// a start already moves the race to StateStartRecorded ("On the Water").
-	row.progress.SetText(raceProgressStatus(rec, res, r.session.Team))
+	r.setStatus(row, raceProgressStatus(rec, res, r.session.Team), store.OnTheWater(rec, res))
 	r.refreshPublishButton(row, res)
 	r.refreshNoteButton(row, res)
 	r.refreshCancelButton(row, res)

@@ -129,3 +129,26 @@ func TestCanTrackWallClock(t *testing.T) {
 		t.Error("CanTrackWallClock() = false with StartedAt set, want true")
 	}
 }
+
+func TestOnTheWater(t *testing.T) {
+	now := time.Now().UTC()
+	started := StartRecord{RaceNumber: 1, StartedAt: &now}
+	cases := []struct {
+		name  string
+		start StartRecord
+		res   RaceResult
+		want  bool
+	}{
+		{"not started", StartRecord{}, RaceResult{}, false},
+		{"start recorded", started, RaceResult{}, true},
+		{"timing in progress", started, RaceResult{FirstFinishAt: &now}, true},
+		{"stopped, pending approval", started, RaceResult{FirstFinishAt: &now, StoppedAt: &now}, false},
+		{"approved", started, RaceResult{FirstFinishAt: &now, WinningTime: "06:00.0", Approved: true}, false},
+		{"cancelled", started, RaceResult{Cancelled: &Cancellation{Reason: "Weather"}}, false},
+	}
+	for _, tc := range cases {
+		if got := OnTheWater(tc.start, tc.res); got != tc.want {
+			t.Errorf("%s: OnTheWater = %v, want %v (state %v)", tc.name, got, tc.want, DeriveTeamState(tc.start, tc.res))
+		}
+	}
+}

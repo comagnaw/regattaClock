@@ -65,9 +65,9 @@ func (r *Regatta) refreshDirectorRow(row *raceRow) {
 	row.restarts.SetText(restarts)
 	row.startTime.SetText(start)
 
-	win, status, res := r.directorFinishCells(n)
+	win, status, res, onWater := r.directorFinishCells(n)
 	row.winTime.SetText(win)
-	row.progress.SetText(status)
+	r.setStatus(row, status, onWater)
 
 	// resultsBtn is nil for a role with no action cell (there is none today,
 	// since only RoleDirector/RoleAwards route here, but guard rather than
@@ -106,7 +106,7 @@ func (r *Regatta) directorStartCells(n int) (restarts, start string) {
 // timer has begun - the RD sees "On the Water" the moment the ST records a
 // start, same as every other persona's tree, via the zero-value RaceResult
 // DeriveTeamState falls through to when no finish.json entry exists yet.
-func (r *Regatta) directorFinishCells(n int) (win, status string, res store.RaceResult) {
+func (r *Regatta) directorFinishCells(n int) (win, status string, res store.RaceResult, onWater bool) {
 	tt := r.teamLogs[persona.TeamPrimary]
 
 	var start store.StartRecord
@@ -119,7 +119,7 @@ func (r *Regatta) directorFinishCells(n int) (win, status string, res store.Race
 		}
 	}
 
-	return winningTimeCell(res), raceProgressStatus(start, res, persona.TeamPrimary), res
+	return winningTimeCell(res), raceProgressStatus(start, res, persona.TeamPrimary), res, store.OnTheWater(start, res)
 }
 
 // --- watcher plumbing -----------------------------------------------------

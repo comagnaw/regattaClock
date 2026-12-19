@@ -180,6 +180,8 @@ render one shared vocabulary via `TeamState.DisplayText(team)`
 | `StateApproved` | **Official** | *(unreachable)* | Referee Approval clicked — `RaceResult.Approved = true`. |
 | `StateCancelled` | **Cancelled: *reason*** (e.g. "Cancelled: Weather") | *(unreachable)* | The primary FT's **Cancel Race** — `RaceResult.Cancelled != nil`. Takes precedence over every other state; any timing recorded before it is kept but unused. `store.StatusText` adds the reason. Added 2026-11-29. |
 
+**On the Water pulses.** In every race tree (ST, FT, RD, Awards), an **On the Water** status (`store.OnTheWater`) slowly fades between the theme's text colour and the brand blue, about 1.2 s each way, so the races out on the course stand out. One shared animation (`uitheme.Pulse`) drives every such row in step, and it runs only while at least one race is on the water. Every other status is plain text.
+
 **"Official" terminology is an open research item, not fully settled.**
 "Official" matches RegattaCentral's own vocabulary and the referee's real
 phrase ("make it official") — the same milestone that already tells the

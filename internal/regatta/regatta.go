@@ -27,6 +27,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/personacfg"
 	"github.com/comagnaw/regattaClock/internal/reader"
 	"github.com/comagnaw/regattaClock/internal/text"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // mode records which kind of persona the operator picked, so the menu and race
@@ -180,6 +181,11 @@ type Regatta struct {
 	// rows - per-race widget handles for the timer race tree, so watcher
 	// updates and button actions refresh a row in place instead of rebuilding.
 	rows map[int]*raceRow
+
+	// pulse - fades every race row whose status is On the Water, in step
+	// (setStatus). Created with the first race list; cleared when the list
+	// is rebuilt.
+	pulse *uitheme.Pulse
 
 	// openClocks - finish-timer race clocks currently on screen, keyed by race
 	// number, so a late-arriving peer start time can be pushed into the open
