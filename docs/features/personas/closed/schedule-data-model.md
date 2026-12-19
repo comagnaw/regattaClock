@@ -81,7 +81,7 @@ tree's `†` stale-lane-map mark. See "How the three files join" below.
   boat" are now distinguishable everywhere downstream (`BoatCount` still
   counts a scratched lane as an entry — it's still an entry, just one not
   expected to race — the race tree, `internal/exporter`'s exported race
-  card, `diffSchedule`'s change detector). Deliberately **not** a reuse of
+  card (removed 2026-12-19), `diffSchedule`'s change detector). Deliberately **not** a reuse of
   `internal/regattacentral.LaneStatus`: that enum models RegattaCentral's
   own post-race `ResultStatusType` and was confirmed stale on this branch
   at the time (`"DSQ"` not `"DQ"`, missing `EXH`/`REL`) relative to a

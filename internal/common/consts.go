@@ -219,9 +219,8 @@ const (
 	// OS title bar. Arg: race number.
 	ResultsWindowTitleFormat = "Race %d Results"
 
-	ConfigTitle           = "Configuration"
-	LoadDataTitle         = "Load Regatta Data"
-	CreateLaneImagesTitle = "Create Lane Images"
+	ConfigTitle   = "Configuration"
+	LoadDataTitle = "Load Regatta Data"
 	// VersionTitle is both the menu label and the title of the build-info window.
 	VersionTitle = "Version"
 

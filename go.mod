@@ -6,7 +6,6 @@ require (
 	fyne.io/fyne/v2 v2.8.5
 	github.com/beevik/ntp v1.6.0
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/sys v0.51.0
 )

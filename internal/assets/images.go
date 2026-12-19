@@ -1,6 +1,6 @@
 // Package assets holds the files compiled into the binary with //go:embed:
-// the branding wordmark and the export font. They live together here because an
-// embed directive cannot reach outside its own package directory.
+// the branding wordmark. It lives here because an embed directive cannot reach
+// outside its own package directory.
 package assets
 
 import _ "embed"
