@@ -27,10 +27,10 @@ import (
 
 // The Streamer (STM) persona's on-air windows (docs/features/personas/new/
 // streamer.md). Three windows - wall clock, lane assignments, results - that
-// OBS captures as Window Capture sources. The STM shows or hides each one from
-// a bar at the top of the race tree; hiding keeps the window and what it
-// shows. Each shows either nothing or the race the STM picked from the race
-// tree; only an STM action changes which. The picked race's data stays live.
+// OBS captures as Window Capture sources. Each shows either nothing or the
+// race the STM picked from the race tree; only an STM action changes which,
+// and putting a race on air opens the window if it is not already on screen.
+// The picked race's data stays live.
 
 // onAirKind names one of the three on-air windows.
 type onAirKind int
@@ -54,7 +54,7 @@ type onAirWindow struct {
 	race    int             // 0 when blank
 	print   string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
 	held    bool            // the race's data went away; the window holds its last content
-	visible bool            // on screen; toggled from the race tree's on-air bar
+	visible bool            // on screen: opened by a race-tree button, hidden by its close button
 }
 
 // streamer is the STM session's on-air state. Everything but the clock fields
@@ -88,8 +88,8 @@ func (r *Regatta) onAirBannerWidget() fyne.CanvasObject {
 
 // openOnAirWindows creates the three on-air windows, blank and hidden, and
 // starts the wall clock's ticker. Called once per Streamer session, before
-// the race tree (whose on-air bar reads them). Nothing is shown until the STM
-// asks, so the race tree stays in front at startup.
+// the race tree. Nothing is shown until the STM puts a race on air, so the
+// race tree stays in front at startup.
 func (r *Regatta) openOnAirWindows() {
 	if r.onAir != nil {
 		return
@@ -116,9 +116,9 @@ func (r *Regatta) openOnAirWindows() {
 
 // newOnAirWindow builds one on-air window, not yet shown: a fixed, unique
 // title; a fixed size; no padding, so the background reaches every edge. Its
-// close button hides it, the same as the race tree's Hide button, so what it
-// shows is kept for the next Show. The window is only closed with the session
-// (closeOnAirWindows) or when the app quits. Updates only swap its content.
+// close button hides it, keeping what it shows. The window is only closed with
+// the session (closeOnAirWindows) or when the app quits. Updates only swap its
+// content.
 func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *onAirWindow {
 	w := r.App.NewWindow(fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, name))
 	slot := container.NewStack()
@@ -127,64 +127,33 @@ func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *o
 	w.SetFixedSize(true)
 	w.Resize(size)
 	ow := &onAirWindow{kind: kind, name: name, win: w, slot: slot}
-	w.SetCloseIntercept(func() { r.setOnAirVisible(kind, false) })
+	w.SetCloseIntercept(func() { r.hideOnAirWindow(ow) })
 	return ow
 }
 
-// onAirBarWidget - the race-tree bar of Show/Hide buttons, one per on-air
-// window. Rebuilt with the tree; its labels follow each window's visibility.
-func (r *Regatta) onAirBarWidget() fyne.CanvasObject {
-	bar := container.NewHBox()
-	for k := onAirKind(0); k < onAirCount; k++ {
-		kind := k
-		r.onAirBarBtns[kind] = widget.NewButton(common.EmptyString, func() {
-			r.setOnAirVisible(kind, !r.onAir.windows[kind].visible)
-		})
-		bar.Add(r.onAirBarBtns[kind])
+// showOnAirWindow brings an on-air window up if it is not on screen, then
+// hands focus back to the race tree, where the STM keeps working. A window
+// already on screen is left where it is: its content is refreshed in place.
+func (r *Regatta) showOnAirWindow(w *onAirWindow) {
+	if w.visible {
+		return
 	}
-	r.refreshOnAirBar()
-	return container.New(layout.NewCustomPaddedLayout(viewMargin/2, viewMargin/2, viewMargin, viewMargin), bar)
+	w.visible = true
+	w.win.Show()
+	r.window.RequestFocus()
+	applog.Info("on-air window shown", "component", "streamer", "window", w.name)
 }
 
-// setOnAirVisible shows or hides one on-air window. Showing brings it up, then
-// hands focus back to the race tree, where the STM keeps working.
-func (r *Regatta) setOnAirVisible(kind onAirKind, show bool) {
-	if r.onAir == nil {
+// hideOnAirWindow is the on-air window's own close button: it hides the
+// window, keeping it and the race it shows. The next race-tree button for
+// that window brings it back.
+func (r *Regatta) hideOnAirWindow(w *onAirWindow) {
+	if !w.visible {
 		return
 	}
-	w := r.onAir.windows[kind]
-	if w.visible == show {
-		return
-	}
-	w.visible = show
-	if show {
-		w.win.Show()
-		r.window.RequestFocus()
-	} else {
-		w.win.Hide()
-	}
-	applog.Info("on-air window visibility", "component", "streamer", "window", w.name, "visible", show)
-	r.refreshOnAirBar()
-}
-
-func (r *Regatta) refreshOnAirBar() {
-	if r.onAir == nil {
-		return
-	}
-	for k, b := range r.onAirBarBtns {
-		if b == nil {
-			continue
-		}
-		w := r.onAir.windows[k]
-		if w.visible {
-			b.SetText(fmt.Sprintf(common.OnAirHideFormat, w.name))
-			b.Importance = widget.HighImportance
-		} else {
-			b.SetText(fmt.Sprintf(common.OnAirShowFormat, w.name))
-			b.Importance = widget.MediumImportance
-		}
-		b.Refresh()
-	}
+	w.visible = false
+	w.win.Hide()
+	applog.Info("on-air window hidden", "component", "streamer", "window", w.name)
 }
 
 // closeOnAirWindows stops the ticker and closes the on-air windows. Called
@@ -200,7 +169,6 @@ func (r *Regatta) closeOnAirWindows() {
 		w.win.Close()
 	}
 	r.onAir = nil
-	r.onAirBarBtns = [onAirCount]*widget.Button{}
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
@@ -233,7 +201,8 @@ func (r *Regatta) toggleOnAir(kind onAirKind, n int) {
 	}
 }
 
-// setOnAir points window kind at race n (0 blanks it) and draws it.
+// setOnAir points window kind at race n and draws it, opening the window if
+// it is not on screen; n of 0 blanks it and leaves it open.
 func (r *Regatta) setOnAir(kind onAirKind, n int) {
 	w := r.onAir.windows[kind]
 	applog.Info("on-air window changed", "component", "streamer", "window", w.name, "from", w.race, "to", n)
@@ -248,6 +217,7 @@ func (r *Regatta) setOnAir(kind onAirKind, n int) {
 		w.slot.Refresh()
 	} else {
 		r.renderOnAir(w)
+		r.showOnAirWindow(w)
 	}
 	for _, row := range r.rows {
 		r.refreshStreamerRow(row)
@@ -292,6 +262,9 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 	}
 	if len(w.slot.Objects) == 0 {
 		w.slot.Add(container.NewCenter(container.NewVBox(s.clockTitle, s.clockTime)))
+		// Without this, a window already on screen never repaints the face
+		// it just gained: later ticks refresh only the time text.
+		w.slot.Refresh()
 	}
 
 	rec := r.primaryStart(w.race)

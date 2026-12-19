@@ -243,11 +243,6 @@ const (
 
 	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
 	// changes from one race to another. Args: window name, shown race, new race.
-	// OnAirShowFormat / OnAirHideFormat - the race tree's on-air bar, one
-	// button per window. Arg: window name.
-	OnAirShowFormat = "Show %s Window"
-	OnAirHideFormat = "Hide %s Window"
-
 	OnAirSwitchTitle        = "Switch On-Air Race?"
 	OnAirSwitchFormat       = "%s is showing Race %d. Switch to Race %d?"
 	OnAirSwitchConfirmText  = "Switch"
