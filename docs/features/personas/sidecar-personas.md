@@ -46,6 +46,16 @@ materialization referenced just below is **retired**, not merely deferred
 — see the update note near the top of
 [future-result-driven-persona.md](future-result-driven-persona.md).
 
+**Update (2026-12-19):** STM dropped images. It now shows lane
+assignments and results in live on-air windows that OBS captures (see
+[new/streamer.md](new/streamer.md)), so **Phase 0b (`RenderResult`) has no
+consumer and is unscoped**. The `internal/exporter` package it would have
+extended, and the Director's manual "Create Lane Images" menu item, are
+removed (PR #202). The PNG mentions below (Phase 0, Phase 0b, the "Save image…"
+button, "What already exists") are kept as the historical design. If a
+future capability needs images, it starts from scratch rather than from
+`internal/exporter`.
+
 **Recommendation up front.** Build a **sidecar capability** seam: a publishing task
 attached to whichever **lead** persona is logged in (Regatta Director or a Timer), never
 its own `persona.Definition` / `Team` / `Challenge` / `Session`. The first version
@@ -256,6 +266,9 @@ func RenderText(r PublishableRace) string
 
 ### Phase 0b — image render in `internal/exporter`
 
+*Unscoped 2026-12-19: no consumer, and `internal/exporter` has been
+removed (PR #202). Kept as a record.*
+
 Add `func RenderResult(r publish.PublishableRace) (image.Image, error)` (or a sibling
 `results.go`) reusing `newDrawingContext` / `drawText`. Leave `Export` (the lane-sheet
 path) untouched.
@@ -363,8 +376,9 @@ all of `internal/publish`.
 
 ## What already exists to build on
 
-- `internal/exporter` — folder-pick → build artifact → summary dialog; freetype PNG.
-  Consumes the schedule today; `RenderResult` extends it to `store.RaceResult`.
+- ~~`internal/exporter` — folder-pick → build artifact → summary dialog; freetype PNG.
+  Consumes the schedule today; `RenderResult` extends it to `store.RaceResult`.~~
+  Removed 2026-12-19 (see the update note at the top).
 - The watcher + join + per-row refresh in `internal/regatta/director_tree.go`
   (`hydrateDirectorLogs`, `applyDirectorTimingEvent`, `directorWatchPaths`) and
   `startWatcher` in `internal/regatta/persona_startup.go`.
