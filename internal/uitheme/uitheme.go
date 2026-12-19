@@ -83,7 +83,40 @@ var darkSurfaces = map[fyne.ThemeColorName]color.Color{
 // fields like the RD's xlsx/directory readouts (widget.Entry.Disable()) hard
 // to read. A neutral dark grey, not tied to BrandNavy since the light theme's
 // other surfaces stay neutral (see the dark-mode-only comment below).
-var disabledLight = color.NRGBA{R: 0x5C, G: 0x5C, B: 0x5C, A: 0xFF}
+
+// lightSurfaces - light mode's counterpart to darkSurfaces: Fyne's neutral
+// greys restated as tints of BrandNavy, chosen so the light theme keeps the
+// dark theme's contrast between controls, text and the window (WCAG ratios,
+// dark -> light): a button against the window 1.40 -> 1.40, enabled text on
+// a button 8.1 -> 8.9, disabled text on a button 2.0 -> 2.2, and enabled vs
+// disabled text 4.0 -> 4.0. Fyne's own light palette had a button barely off
+// the white window (1.09) and, with the old disabled override (#5C5C5C),
+// disabled text indistinguishable from enabled (1.1).
+//
+// The window background and dialogs stay white; semantic colours (error,
+// warning, success) are absent so they keep their meaning.
+var lightSurfaces = map[fyne.ThemeColorName]color.Color{
+	theme.ColorNameForeground:          BrandNavy,
+	theme.ColorNameButton:              lightButton,
+	theme.ColorNameDisabledButton:      lightButton,
+	theme.ColorNameDisabled:            lightDisabled,
+	theme.ColorNameHeaderBackground:    color.NRGBA{R: 0xF5, G: 0xF7, B: 0xFA, A: 0xFF},
+	theme.ColorNameInputBackground:     color.NRGBA{R: 0xEE, G: 0xF2, B: 0xF6, A: 0xFF},
+	theme.ColorNameMenuBackground:      color.NRGBA{R: 0xEE, G: 0xF2, B: 0xF6, A: 0xFF},
+	theme.ColorNameScrollBarBackground: color.NRGBA{R: 0xE4, G: 0xE9, B: 0xEF, A: 0xFF},
+	theme.ColorNameInputBorder:         color.NRGBA{R: 0xC3, G: 0xCD, B: 0xD8, A: 0xFF},
+	theme.ColorNameSeparator:           lightButton,
+}
+
+var (
+	// lightButton - a light BrandNavy tint for buttons, enabled or not, as the
+	// dark theme draws both in one navy shade.
+	lightButton = color.NRGBA{R: 0xD2, G: 0xDB, B: 0xE5, A: 0xFF}
+
+	// lightDisabled - muted navy-grey text for a disabled control: clearly
+	// quieter than the BrandNavy enabled text, still legible on lightButton.
+	lightDisabled = color.NRGBA{R: 0x84, G: 0x94, B: 0xA7, A: 0xFF}
+)
 
 // Color on Theme resolves the brand overrides, then defers to the default theme.
 func (t *Theme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
@@ -92,18 +125,16 @@ func (t *Theme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color
 		return LogoWaterBlue
 	}
 
-	// Surfaces are only retinted in dark mode, so the Light and Dark buttons stay a
-	// real choice rather than two shades of blue.
-	if t.variant == theme.VariantDark {
-		if tinted, ok := darkSurfaces[name]; ok {
-			return tinted
-		}
+	// Each variant retints Fyne's neutral greys in the brand navy - deep shades
+	// in dark mode, light tints in light mode - so both read as one product
+	// with the same control contrast, while the window itself stays navy or
+	// white so the Light and Dark buttons remain a real choice.
+	surfaces := darkSurfaces
+	if t.variant == theme.VariantLight {
+		surfaces = lightSurfaces
 	}
-
-	// The one light-mode exception: Fyne's default disabled grey has too little
-	// contrast against a light background to read reliably.
-	if t.variant == theme.VariantLight && name == theme.ColorNameDisabled {
-		return disabledLight
+	if tinted, ok := surfaces[name]; ok {
+		return tinted
 	}
 
 	return t.Theme.Color(name, t.variant)
