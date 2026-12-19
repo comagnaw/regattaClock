@@ -60,11 +60,12 @@ func TestDeadHeat_TieForSecondSkipsThird(t *testing.T) {
 	c.placeSelectionFunc(2, 3)(common.RaceDeadHeat)
 
 	wantPlaces(t, c, "1", "2", "2", "4")
-	if c.laps.split(2) != c.laps.split(1) {
-		t.Errorf("tied split = %q, want the boat above's %q", c.laps.split(2), c.laps.split(1))
+	// The place only: the captured split is kept for the finish timer to edit.
+	if got := c.laps.split(2); got != "00:01.8" {
+		t.Errorf("tied split = %q, want the captured 00:01.8 left alone", got)
 	}
-	if c.results.time(3) != c.results.time(2) {
-		t.Errorf("tied time = %q, want the boat above's %q", c.results.time(3), c.results.time(2))
+	if got := c.results.split(3); got != "00:01.8" {
+		t.Errorf("tied lane's results split = %q, want the captured 00:01.8", got)
 	}
 }
 

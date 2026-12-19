@@ -737,7 +737,7 @@ reverse-contrast lanes card):
 
    **Places** are given in crossing order by one rule, `renumberPlaces`, applied after every change to the order of finish or to a place. An `EXH` boat takes no place. A DQ, DNF or DNS boat keeps its status. Every other boat's place is one more than the number of placed boats above it. The Place button offers DNS, DNF, DQ and Next Place, plus **Dead Heat (tie with boat above)** when the boat directly above holds a place (an `EXH` boat between them is skipped). A dead heat:
    - shares the place of the boat above, and the boats behind skip it: a tie for 2nd reads 2, 2, 4; for 1st, 1, 1, 3;
-   - copies the split of the boat above, so both get the same time; the split stays editable;
+   - changes the place only: the captured split is left as it is, and the finish timer edits it by hand if the tied boats should show the same time;
    - for a three-way tie, is set on the second and third boats;
    - is undone with Next Place, and is dissolved if the boat above is later DQ'd, DNF or DNS;
    - is saved as `LapRow.DeadHeat` on the tied row, so it survives a later re-placing and a reopened clock. `Place` holds the shared number, so the workbook, web results, Referee Approval and View Results all show it with no format change.

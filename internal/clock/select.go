@@ -61,18 +61,14 @@ func (c *Clock) placeSelectionFunc(row, lane int) func(newPlace string) {
 	return func(newPlace string) {
 		switch newPlace {
 		case nextPlace, common.RaceDeadHeat:
-			above, ok := c.deadHeatAbove(row)
-			deadHeat := newPlace == common.RaceDeadHeat && ok
+			_, ok := c.deadHeatAbove(row)
 			if newPlace == common.RaceDeadHeat && !ok {
 				return // nothing above to tie with
 			}
-			c.laps[row].deadHeat = deadHeat
-
-			// A tied boat crossed with the one above: same split, so the same
-			// time (refreshContent below). The split stays editable.
-			if deadHeat {
-				c.laps.setSplit(row, c.laps.split(above))
-			}
+			// A dead heat changes the place only. The captured split is left
+			// as it is: the finish timer edits it by hand if the tied boats
+			// should show the same time.
+			c.laps[row].deadHeat = newPlace == common.RaceDeadHeat
 
 			c.results.updatePlace(lane, nextPlace)
 
@@ -102,7 +98,6 @@ func (c *Clock) placeSelectionFunc(row, lane int) func(newPlace string) {
 		}
 
 		c.renumberPlaces()
-		c.refreshContent() // recompute times, e.g. a dead heat's copied split
 		c.window.Content().Refresh()
 	}
 }
