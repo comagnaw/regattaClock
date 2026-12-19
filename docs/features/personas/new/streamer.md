@@ -129,8 +129,9 @@ Assignments** and **Results**.
   button shows a window. The same windows last the whole session.
 - **Fixed size, fixed look.** Each window is fixed-size
   (`Window.SetFixedSize`), so the OBS crop and scale stay valid. Lanes
-  and Results are sized for the largest race the regatta runs (most
-  lanes or result rows), with fixed font sizes. The on-air windows use
+  is measured from the schedule (six rows, the longest title and school)
+  and Results uses the Referee Approval window's size, with fixed font
+  sizes. The on-air windows use
   one theme regardless of the OS light/dark setting, so switching the
   computer to dark mode cannot change the stream. OBS can't capture
   transparency, so an overlay needs a solid background that OBS can
@@ -150,18 +151,24 @@ Assignments** and **Results**.
     on-air window: **run clock / clear clock**, **show lanes / clear
     lanes**, and **show results / clear results**. The row currently on
     air in each window is marked.
-  - Run a **wall clock** window. "Run clock" is enabled by
+  - Run a **wall clock** window, in the finish timer's race-clock type
+    (bold, proportional), drawn larger. "Run clock" is enabled by
     `store.CanTrackWallClock(start)` (`internal/persona/store/state.go`),
     which means a recorded `StartRecord.StartedAt`. While it runs, the
     window shows the race's metadata above a live `MM:SS.m` elapsed
     time. That time is computed from the start record's own captured
     offset and the live NTP offset of STM's machine (see the reuse
     analysis).
-  - Show a **lane assignments** window: the selected race's title, then
-    each lane and school in lane order. Empty lanes are left out, and a
-    scratched lane is marked scratched rather than shown as racing (the
-    same rules the removed lane-image export used). "Show lanes" is
-    enabled for any race with at least one boat.
+  - Show a **lane assignments** window: the selected race's title
+    directly over each lane and school in lane order, listed from the
+    top. Empty lanes are left out, and a scratched lane is marked
+    scratched rather than shown as racing (the same rules the removed
+    lane-image export used). The rows always fill a six-lane box, so a
+    race with fewer lanes leaves empty rows at the bottom. The window is
+    sized at session start to fit the schedule's longest race title and
+    lane line, with a small margin, and only grows if a later schedule
+    change needs more room. "Show lanes" is enabled for any race with at
+    least one boat.
   - Show a **results** window: the selected race's approved result,
     joined to the schedule through `internal/publish`, so places, times,
     dead heats, SCR/EXH/DQ and the Info column match what REP and SOM

@@ -130,11 +130,12 @@ func newText(t string, mono, bold bool, align fyne.TextAlign, size float32) *can
 	}
 }
 
-// OnAirClock - the Streamer wall clock's elapsed time: very large, bold and
-// monospaced so the digits do not shift sideways as they tick. The caller sets
-// .Color, since an on-air window keeps one look whatever the app theme.
+// OnAirClock - the Streamer wall clock's elapsed time: the finish timer's race
+// clock face (Header1's bold, proportional type), drawn much larger for the
+// stream. The caller sets .Color, since an on-air window keeps one look
+// whatever the app theme.
 func OnAirClock(t string) *canvas.Text {
-	return newText(t, true, true, fyne.TextAlignCenter, 160)
+	return newText(t, false, true, fyne.TextAlignCenter, 160)
 }
 
 // OnAirHeading - the race title at the top of a Streamer on-air window (wall

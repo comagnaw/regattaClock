@@ -525,3 +525,58 @@ func TestStreamerBarShowsAndHidesWindows(t *testing.T) {
 		t.Errorf("title changed: %q -> %q", title, clockWin.win.Title())
 	}
 }
+
+// laneRowTexts returns the lanes window's heading and row texts, in order.
+func laneRowTexts(t *testing.T, w *onAirWindow) (string, []string) {
+	t.Helper()
+	padded := w.slot.Objects[0].(*fyne.Container)
+	box := padded.Objects[0].(*fyne.Container)
+	heading := box.Objects[0].(*canvas.Text).Text
+	var rows []string
+	for _, o := range box.Objects[1:] {
+		rows = append(rows, o.(*canvas.Text).Text)
+	}
+	return heading, rows
+}
+
+func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
+	sch := twoRaceSchedule()
+	sch.Races[0].Lanes = map[int]store.ScheduleEntry{
+		1: {SchoolName: "A"}, 2: {SchoolName: "B"}, 3: {SchoolName: "C"},
+		4: {SchoolName: "D"}, 5: {SchoolName: "A Very Long School Name Academy"},
+	}
+	sch.Races[0].BoatCount = 5
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	w := r.onAir.windows[onAirLanes]
+	test.Tap(r.rows[1].lanesBtn)
+
+	heading, rows := laneRowTexts(t, w)
+	if heading != "Race 1 - V8" {
+		t.Errorf("heading = %q", heading)
+	}
+	want := []string{"Lane 1 - A", "Lane 2 - B", "Lane 3 - C", "Lane 4 - D", "Lane 5 - A Very Long School Name Academy", " "}
+	if !reflect.DeepEqual(rows, want) {
+		t.Errorf("rows = %q, want %q (lane 6 empty at the bottom)", rows, want)
+	}
+
+	// The window is the content's own size: no spare room beyond the margin.
+	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
+	if have.Width > need.Width+1 || have.Height > need.Height+1 {
+		t.Errorf("lanes window %v is larger than its content %v", have, need)
+	}
+	if have.Width+1 < need.Width || have.Height+1 < need.Height {
+		t.Errorf("lanes window %v cuts off its content %v", have, need)
+	}
+
+	// A two-lane race fills the same six-row box.
+	test.Tap(r.rows[2].lanesBtn)
+	overlays := r.window.Canvas().Overlays().List()
+	test.Tap(findButtonDeep(t, overlays[len(overlays)-1], common.OnAirSwitchConfirmText))
+	_, rows = laneRowTexts(t, w)
+	if len(rows) != onAirLaneRows || rows[2] != " " {
+		t.Errorf("race 2 rows = %q, want two lanes then empty rows", rows)
+	}
+	if got := w.win.Canvas().Size(); got != have {
+		t.Errorf("lanes window resized from %v to %v for a smaller race", have, got)
+	}
+}

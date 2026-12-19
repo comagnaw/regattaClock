@@ -105,8 +105,7 @@ func (r *Regatta) openOnAirWindows() {
 
 	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle,
 		fyne.NewSize(onAirClockWidth, onAirClockHeight))
-	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle,
-		fyne.NewSize(onAirLanesWidth, onAirLanesHeight))
+	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, r.lanesWindowSize())
 	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle,
 		fyne.NewSize(clock.ApprovalWinWidth, clock.ApprovalWinHeight))
 
@@ -326,17 +325,65 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 	}
 	w.print = print
 
-	heading := text.OnAirHeading(race.RaceTitle())
+	body := lanesBody(race.RaceTitle(), lines)
+	w.slot.RemoveAll()
+	w.slot.Add(body)
+	w.slot.Refresh()
+
+	// The window is sized for the schedule's longest title and school when
+	// the session starts; a later schedule change can only grow it, so the
+	// OBS crop is disturbed only when text would otherwise be cut off.
+	need, have := body.MinSize(), w.win.Canvas().Size()
+	if need.Width > have.Width || need.Height > have.Height {
+		w.win.Resize(fyne.NewSize(max(need.Width, have.Width), max(need.Height, have.Height)))
+	}
+}
+
+// onAirLaneRows - the lane rows the lanes window always lays out: a full
+// six-lane race. Lanes are listed from the top, and a race with fewer lanes
+// leaves the rows below empty, so every race fills the same box.
+const onAirLaneRows = 6
+
+// lanesBody lays out the lanes window's content: the race title directly over
+// the lane rows, top-aligned, padded to onAirLaneRows rows, with a small
+// margin all round.
+func lanesBody(title string, lines []string) fyne.CanvasObject {
+	heading := text.OnAirHeading(title)
 	heading.Color = uitheme.White
-	body := container.NewVBox(heading, layout.NewSpacer())
-	for _, l := range lines {
+	body := container.NewVBox(heading)
+	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
+		l := " " // an empty row keeps its height
+		if i < len(lines) {
+			l = lines[i]
+		}
 		t := text.OnAirLine(l)
 		t.Color = uitheme.White
 		body.Add(t)
 	}
-	w.slot.RemoveAll()
-	w.slot.Add(container.New(layout.NewCustomPaddedLayout(viewMargin, viewMargin, viewMargin*2, viewMargin*2), body))
-	w.slot.Refresh()
+	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
+}
+
+// lanesWindowSize is the smallest lanes window that fits every race on the
+// schedule: the widest title and the widest lane line, over a full six rows.
+func (r *Regatta) lanesWindowSize() fyne.Size {
+	title, line := common.EmptyString, common.EmptyString
+	wider := func(a, b string, size float32) string {
+		style := fyne.TextStyle{Bold: true}
+		if fyne.MeasureText(b, size, style).Width > fyne.MeasureText(a, size, style).Width {
+			return b
+		}
+		return a
+	}
+	for _, race := range r.RegattaData.Races {
+		if !race.HasBoats() {
+			continue
+		}
+		title = wider(title, race.RaceTitle(), text.OnAirHeading("").TextSize)
+		for _, l := range laneLines(race) {
+			line = wider(line, l, text.OnAirLine("").TextSize)
+		}
+	}
+	return lanesBody(title, []string{line}).MinSize()
 }
 
 // laneLines is the race's lanes in order, skipping a lane with no school and

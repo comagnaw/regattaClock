@@ -98,12 +98,14 @@ const (
 	streamerActionColWidth = float32(390)
 
 	// Streamer on-air window sizes, fixed so an OBS crop and scale stay valid.
-	// Lanes is sized for a six-lane race; Results reuses the Referee Approval
-	// window's size, since it shows the same grid.
+	// The lanes window is measured from the schedule (lanesWindowSize);
+	// Results reuses the Referee Approval window's size, since it shows the
+	// same grid.
 	onAirClockWidth  = float32(900)
 	onAirClockHeight = float32(320)
-	onAirLanesWidth  = float32(1100)
-	onAirLanesHeight = float32(560)
+
+	// onAirMargin - the small margin around an on-air window's content.
+	onAirMargin = float32(12)
 
 	// welcomeBannerWidth, welcomeBannerHeight - the wordmark as a prominent
 	// centered header on the welcome-family views. ~6.5:1 to match the SVG's
