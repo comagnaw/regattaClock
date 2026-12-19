@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"testing"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/reader"
 )
@@ -444,5 +447,31 @@ func TestResults_WithEmptyLanes(t *testing.T) {
 
 	if results.school(3) != "School C" {
 		t.Errorf("Expected School C in lane 3, got %q", results.school(3))
+	}
+}
+
+// In a window wider than the clock's design width (maximised, full screen) the
+// fixed-width results table sits centred, like the controls above it, with
+// its column widths unchanged.
+func TestClock_ResultsPanelCentredWhenWide(t *testing.T) {
+	test.NewTempApp(t)
+	clk := &Clock{results: createTestResults()}
+	panel := clk.resultsPanel()
+	table := panel.Objects[0]
+	natural := table.MinSize()
+
+	wide := fyne.NewSize(natural.Width+600, natural.Height)
+	panel.Resize(wide)
+
+	left := table.Position().X
+	right := wide.Width - (left + table.Size().Width)
+	if d := left - right; d < -1 || d > 1 {
+		t.Errorf("table margins left %.1f, right %.1f - want it centred", left, right)
+	}
+	if table.Size().Width != natural.Width {
+		t.Errorf("table width = %.1f, want its natural %.1f (columns unchanged)", table.Size().Width, natural.Width)
+	}
+	if got := clk.resultsTable.Size().Width; got > natural.Width {
+		t.Errorf("inner table stretched to %.1f", got)
 	}
 }

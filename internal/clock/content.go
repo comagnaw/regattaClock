@@ -33,18 +33,6 @@ func vgap(h float32) *canvas.Rectangle {
 	return r
 }
 
-// clockThemeVariant is the app's chosen light/dark variant, read from the same
-// preference the main window writes (fyne's Settings().ThemeVariant() reports the
-// OS appearance, which the in-app Light/Dark choice overrides). It drives the
-// direction of the reverse-contrast Results card. Defaults to dark, matching the
-// main window's own fallback.
-func clockThemeVariant() fyne.ThemeVariant {
-	if fyne.CurrentApp().Preferences().String(common.PrefTheme) == common.PrefLight {
-		return theme.VariantLight
-	}
-	return theme.VariantDark
-}
-
 // timingBand - the accent band that opens the Timing zone. It doubles as the
 // window heading, read as one centred phrase: the regattaClock wordmark, then
 // "timing for <race title>", both in the band's forced-light contrast.
@@ -88,8 +76,6 @@ func bandLogo(height float32) *canvas.Image {
 // custom screen-size detection - only shows a scrollbar when its content
 // doesn't fit; on a normal-DPI display this renders identically to before.
 func (c *Clock) content() *fyne.Container {
-	variant := clockThemeVariant()
-
 	timing := container.NewVBox(
 		container.NewCenter(c.clock),
 		c.raceCaption,
@@ -112,7 +98,7 @@ func (c *Clock) content() *fyne.Container {
 
 	bottom := container.NewVBox(
 		uitheme.AccentBand(text.BoldLabelCenter(common.ClockResultsZoneLabel), zoneBandVPad),
-		uitheme.FullBleed(uitheme.ReverseCard(variant, results)),
+		uitheme.FullBleed(uitheme.LightCard(results)),
 	)
 
 	root := container.NewBorder(top, nil, nil, nil, container.NewVScroll(bottom))
@@ -175,7 +161,10 @@ func newResultsTable(res results, changed map[int]bool) (*fyne.Container, *widge
 		(resultsRowHeight+pad)*float32(rows)+2,
 	)
 
-	return container.NewGridWrap(size, container.NewStack(tbl)), tbl
+	// Centred, so in a window wider than clockWidth (maximised, full screen)
+	// the fixed-width table sits under the centred controls instead of at the
+	// left edge. Column widths are unchanged.
+	return container.NewCenter(container.NewGridWrap(size, container.NewStack(tbl))), tbl
 }
 
 // skewBannerWidget builds the (initially hidden) clock-skew banner. checkSkew

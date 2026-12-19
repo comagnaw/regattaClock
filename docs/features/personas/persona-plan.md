@@ -726,12 +726,14 @@ read-only **Compare Secondary** window for the primary FT (this section), the
 persona role in the window title (`Race N Clock — Primary Finish Timer`), and a
 banded-zone visual pass (a "Timing" accent band carrying the race title + the
 regattaClock wordmark as a masthead, over a "Results" band and a
-reverse-contrast lanes card):
+light lanes card, dark text on the light theme's white in both app themes):
 
 1. **Auto-filled winning time.** On **First Finish** (F2; the button was labelled `Start` before the race clock, item 5), look up the ST record for this race. If present and sane, pre-fill `winningTime` with `ClockStart - StartedAt` and mark it as derived; the field stays editable. If absent, show `waiting for start time...` and recompute when the watcher delivers it. The existing `Time = Split + WinningTime` math in `adjustTime` is unchanged — only the source of `WinningTime` changes.
 2. **Persisting the result — one commit per team.** The approval panel serializes the lap rows into a `RaceResult` and atomically rewrites `finish.json` ([README.md](README.md) FT privileges); each FT persona has exactly one control that does it.
 
    The **Primary Finish Timer** panel is **Referee Approval** + **Close**, plus a **Compare Secondary** toggle (see item 4). A valid winning time enables Referee Approval; approving writes the result with `Approved: true` / `ApprovedAt` stamped and **leaves the window open** so a later correction can be re-presented. There is no standalone Save — **Close** is disabled until the race is approved, then it just closes the clock (it persists nothing). So a primary `finish.json` entry that carries a `WinningTime` and `Rows` always has `Approved: true`.
+
+   The Referee Approval grid's columns are OOF, Place, Split, Time, School and **Info**. Info is what tells a boat apart from the others in its race (`reader.RaceData.Qualifier`): the Heat Sheet's printed info without a leading seed number, the exhibition word (Place shows EXH), a scratch (the row shows SCR) or the race's own event, followed by the rowers' names, joined with " · " - for example `W-3-4+`, `M-Jr-1x · Mihalovich`. It is empty for most boats. The window opens at 1460 px so every column fits at the full 48 pt; School and Info shorten with "…" when a value is too long for its column and come back in full when the window is widened.
 
    The Referee Approval grid lists the boats in the order they crossed the line: the lap rows that have a lane, with a DQ or exhibition (`EXH`) boat where it crossed. Scratched lanes follow, in lane order, with place `SCR` and no times. The read-only **View Results** window (RD, Awards) and the web results page use the same order (`clock.ApprovalGrid`, [publish-destinations.md](../publish-destinations.md)).
 

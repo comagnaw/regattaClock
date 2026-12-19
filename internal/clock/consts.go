@@ -96,8 +96,8 @@ const (
 	// it stays large (referees read it from a distance) yet always fits.
 	// ApprovalWin* is exported so the read-only View Results window
 	// (internal/regatta/results_window.go) opens at the same size.
-	refereeCols             = 5
-	ApprovalWinWidth        = float32(1100)
+	refereeCols             = 6
+	ApprovalWinWidth        = float32(1460) // every column fits at refereeFontDesign
 	ApprovalWinHeight       = float32(720)
 	refereeFontDesign       = float32(48) // font at/above this window width
 	refereeFontMin          = float32(28) // font at the narrowest usable width

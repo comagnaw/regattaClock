@@ -83,6 +83,11 @@ only as bare numbers in `additionalInfo`.
   `Example Heat Sheets and Results With Macros.xlsm`). Other layouts, such as
   older sheets laid out differently, are not supported.
 
+**Info column.** Referee Approval and View Results show a lane's
+`RaceData.Qualifier`: the printed info without the seed, the exhibition word,
+a scratch or the race's own event, then the rowers' names. It is computed for
+display only; nothing new is stored.
+
 ## Schedule model (`regattaSchedule.json`, written by the RD)
 
 In [schedule.go](../../internal/persona/store/schedule.go):

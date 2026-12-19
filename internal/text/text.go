@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -109,6 +110,14 @@ func Bold(t string) *canvas.Text {
 // for body copy that should read as a left aligned block rather than a heading
 func BoldLeading(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignLeading, 16)
+}
+
+// CellCenter - a centred canvas.Text at the theme's body text size, matching
+// a centred widget.Label, for a table cell whose text colour is set or
+// animated directly (a Label takes its colour from the theme), such as the
+// race tree's pulsing "On the Water" status.
+func CellCenter(t string) *canvas.Text {
+	return newText(t, false, false, fyne.TextAlignCenter, theme.TextSize())
 }
 
 // newText - with provided input, return fyne Text

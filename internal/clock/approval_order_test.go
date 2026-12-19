@@ -58,7 +58,7 @@ func TestApprovalGrid_CrossingOrder(t *testing.T) {
 	if want := []string{"1", "2", "3", "4", "5"}; !reflect.DeepEqual(lanes, want) {
 		t.Errorf("grid lane order = %v, want %v (crossing order, then the scratch)", lanes, want)
 	}
-	if want := []string{"5", common.RaceScratched, "", "", "School E"}; !reflect.DeepEqual(got[4], want) {
+	if want := []string{"5", common.RaceScratched, "", "", "School E", ""}; !reflect.DeepEqual(got[4], want) {
 		t.Errorf("scratched row = %v, want %v", got[4], want)
 	}
 }

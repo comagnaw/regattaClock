@@ -3,6 +3,7 @@ package clock
 import (
 	"fmt"
 	"image/color"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -45,19 +46,33 @@ func refereeDarkColor(name fyne.ThemeColorName) color.Color {
 	return theme.DefaultTheme().Color(name, theme.VariantDark)
 }
 
-// refereeColWeights is the fraction of the grid width each column gets: OOF and
-// Place are narrow (but wide enough for their headers), School is the widest.
-var refereeColWeights = [refereeCols]float32{0.11, 0.15, 0.17, 0.17, 0.40}
+// refereeColWeights is the fraction of the grid width each column gets - OOF,
+// Place, Split, Time, School, Info - in proportion to what each needs at
+// refereeFontDesign ("OOF", "Place", "01:23.4", a long school name, a
+// qualifier such as "Brown/Brown"), so at ApprovalWinWidth every column fits
+// at that size and School keeps the width the font rule expects.
+var refereeColWeights = [refereeCols]float32{0.088, 0.104, 0.13, 0.13, 0.296, 0.252}
 
-// scalingGridLayout lays the 5-column approvals grid into weighted columns and
-// scales the cell font with the window: it grows toward refereeFontDesign as the
-// window is widened and shrinks to refereeFontMin so the five columns always fit
+// refereeSchoolCol / refereeInfoCol - the free-text columns, shortened with
+// an ellipsis to fit (fitText) rather than running into the next column.
+const (
+	refereeSchoolCol = 4
+	refereeInfoCol   = 5
+)
+
+// scalingGridLayout lays the approvals grid into weighted columns and scales
+// the cell font with the window: it grows toward refereeFontDesign as the
+// window is widened and shrinks to refereeFontMin so the columns always fit
 // without a horizontal scrollbar. The font is driven by the School column, the
 // binding constraint; the short columns hold "1" / "DQ" / "01:23.4" easily at
-// that size.
-type scalingGridLayout struct{}
+// that size. full holds each School / Info cell's complete text, so a value
+// too long for its column at the current size is shortened with an ellipsis
+// and restored when the window grows; nil (a bare layout) skips that.
+type scalingGridLayout struct {
+	full map[*canvas.Text]string
+}
 
-func (scalingGridLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+func (l scalingGridLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	if len(objs) < refereeCols {
 		return
 	}
@@ -67,7 +82,7 @@ func (scalingGridLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 		colW[i] = size.Width * refereeColWeights[i]
 	}
 
-	fs := colW[refereeCols-1] / refereeCharWidthDivisor
+	fs := colW[refereeSchoolCol] / refereeCharWidthDivisor
 	switch {
 	case fs < refereeFontMin:
 		fs = refereeFontMin
@@ -78,11 +93,26 @@ func (scalingGridLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	cellH := fs*refereeRowHeightFactor + theme.Padding()*2
 
 	for idx, o := range objs {
-		if t := cellText(o); t != nil && t.TextSize != fs {
-			t.TextSize = fs
-			t.Refresh()
-		}
 		col := idx % refereeCols
+		if t := cellText(o); t != nil {
+			changed := t.TextSize != fs
+			t.TextSize = fs
+			if whole, ok := l.full[t]; ok && (col == refereeSchoolCol || col == refereeInfoCol) {
+				// Before the grid has a real size (a layout at zero width) keep
+				// the full text; fit once there is a column to fit into.
+				fitted := whole
+				if avail := colW[col] - refereeColGutter - 2*theme.Padding(); avail > 0 {
+					fitted = fitText(whole, avail, fs, t.TextStyle)
+				}
+				if fitted != t.Text {
+					t.Text = fitted
+					changed = true
+				}
+			}
+			if changed {
+				t.Refresh()
+			}
+		}
 		row := idx / refereeCols
 		var x float32
 		for i := range col {
@@ -102,6 +132,23 @@ func (scalingGridLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	rows := len(objs) / refereeCols
 	cellH := refereeFontDesign*refereeRowHeightFactor + theme.Padding()*2
 	return fyne.NewSize(refereeMinGridWidth, float32(rows)*cellH)
+}
+
+// fitText returns s, or s shortened with an ellipsis, so it measures at most
+// width at size in style.
+func fitText(s string, width, size float32, style fyne.TextStyle) string {
+	if fyne.MeasureText(s, size, style).Width <= width {
+		return s
+	}
+	const ellipsis = "…"
+	runes := []rune(s)
+	for n := len(runes) - 1; n > 0; n-- {
+		cut := strings.TrimRight(string(runes[:n]), " ") + ellipsis
+		if fyne.MeasureText(cut, size, style).Width <= width {
+			return cut
+		}
+	}
+	return ellipsis
 }
 
 // cellText finds the canvas.Text inside a grid cell (Stack{ rect, Padded{ Text } }).
