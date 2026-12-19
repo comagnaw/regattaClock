@@ -125,7 +125,7 @@ func (r results) asApprovals(oofLanes []int, race reader.RaceData) *approvals {
 		}
 		shown[lane] = true
 		n++
-		approvals.setRow(n, r.laneAsRow(lane))
+		approvals.setRow(n, append(r.laneAsRow(lane), race.Qualifier(lane)))
 	}
 	for _, row := range scratchedRows(race, shown) {
 		n++

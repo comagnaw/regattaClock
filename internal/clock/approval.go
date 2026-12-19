@@ -19,17 +19,28 @@ import (
 // race results to referee for approval
 type approvals struct {
 	*fyne.Container
+	layout scalingGridLayout
 }
 
 // initApprovalContainer - generates an approvals with a header. The grid uses
 // scalingGridLayout: weighted columns (narrow OOF/Place, wide School) and a font
 // that scales with the Referee Approval window (referee_window.go).
 func initApprovalContainer() *approvals {
-	a := &approvals{
-		container.New(scalingGridLayout{}),
-	}
+	l := scalingGridLayout{full: map[*canvas.Text]string{}}
+	a := &approvals{Container: container.New(l), layout: l}
 	a.setHeader()
 	return a
+}
+
+// addCell appends one cell, remembering its full text so the layout can
+// shorten a School or Info value to fit and restore it when there is room.
+// School and Info are leading-aligned; the rest are centred.
+func (a *approvals) addCell(col int, str string, fg, bg color.Color) {
+	cell := approvalCell(str, fg, bg, col == refereeSchoolCol || col == refereeInfoCol)
+	if t := cellText(cell); t != nil {
+		a.layout.full[t] = str
+	}
+	a.Add(cell)
 }
 
 // approvalCell - one grid cell: a background rectangle behind the text. Colours
@@ -50,11 +61,11 @@ func approvalCell(str string, fg, bg color.Color, leading bool) *fyne.Container 
 // setHeader - populates the first row of the grid with the table header, in
 // reverse contrast: a dark background with the lightest table white as the text.
 func (a *approvals) setHeader() {
-	headers := []string{common.RaceOrderOfFinish, common.RacePlace, common.RaceSplit, common.RaceTime, common.RaceSchool}
+	headers := []string{common.RaceOrderOfFinish, common.RacePlace, common.RaceSplit, common.RaceTime, common.RaceSchool, common.RaceInfo}
 	fg := refereeColor(theme.ColorNameBackground)     // lightest white used in the table
 	bg := refereeDarkColor(theme.ColorNameBackground) // default dark background
 	for i, header := range headers {
-		a.Add(approvalCell(header, fg, bg, i == 4))
+		a.addCell(i, header, fg, bg)
 	}
 }
 
@@ -66,7 +77,7 @@ func (a *approvals) setRow(row int, cells []string) {
 		bg = refereeColor(theme.ColorNameInputBackground)
 	}
 	for i, cell := range cells {
-		a.Add(approvalCell(cell, fg, bg, i == 4))
+		a.addCell(i, cell, fg, bg)
 	}
 }
 
@@ -112,13 +123,13 @@ func scratchedRows(race reader.RaceData, shown map[int]bool) [][]string {
 			continue
 		}
 		rows = append(rows, []string{strconv.Itoa(lane), common.RaceScratched,
-			common.EmptyString, common.EmptyString, e.SchoolName})
+			common.EmptyString, common.EmptyString, e.SchoolName, race.Qualifier(lane)})
 	}
 	return rows
 }
 
 // ApprovalGrid renders the exact grid the Referee Approval window shows
-// (OOF, Place, Split, Time, School - scalingGridLayout, striped rows) from a
+// (OOF, Place, Split, Time, School, Info - scalingGridLayout, striped rows) from a
 // store.RaceResult's own Rows, joined against race for school names. Rows
 // are listed in the order they were saved - lap order (serializeLapRows),
 // the order the boats crossed the line, which is also the web results'
@@ -144,7 +155,8 @@ func ApprovalGrid(race reader.RaceData, rows []store.LapRow) *fyne.Container {
 		}
 		shown[lr.Lane] = true
 		n++
-		a.setRow(n, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time, race.Lanes[lr.Lane].SchoolName})
+		a.setRow(n, []string{strconv.Itoa(lr.Lane), lr.Place, lr.Split, lr.Time,
+			race.Lanes[lr.Lane].SchoolName, race.Qualifier(lr.Lane)})
 	}
 	for _, row := range scratchedRows(race, shown) {
 		n++

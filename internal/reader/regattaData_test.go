@@ -561,3 +561,47 @@ func TestGetRowNumber(t *testing.T) {
 		})
 	}
 }
+
+func TestRaceData_Qualifier(t *testing.T) {
+	seed17, seed8 := 17, 8
+	race := RaceData{BoatClass: "M-Jr-4x", Lanes: map[int]RaceEntry{
+		1: {SchoolName: "West Springfield", AdditionalInfo: "W-3-4+"},
+		2: {SchoolName: "Justice", AdditionalInfo: "Exhibition M-1-4x", Status: StatusExhibition},
+		3: {SchoolName: "Justice", AdditionalInfo: "M-Jr-4x"}, // the race's own event
+		4: {SchoolName: "Hylton", AdditionalInfo: "M-Jr-1x", Athletes: "Mihalovich"},
+		5: {SchoolName: "Bishop Ireton", Athletes: "Sullivan"},
+		6: {SchoolName: "Robinson", AdditionalInfo: "17", Seed: &seed17},
+	}}
+	more := RaceData{BoatClass: "W-1-4+", Lanes: map[int]RaceEntry{
+		1: {SchoolName: "Fairfax", AdditionalInfo: "SCRATCHED", Status: StatusScratched},
+		2: {SchoolName: "Potomac", AdditionalInfo: "8 Exhibition", Seed: &seed8, Status: StatusExhibition},
+		3: {SchoolName: "Lake Braddock", AdditionalInfo: "Heat 2"},
+		4: {SchoolName: "Coventry Crew A"},
+		5: {SchoolName: "Oakton", AdditionalInfo: "B boat"},
+		6: {SchoolName: "Madison", AdditionalInfo: "Smith", Athletes: "Smith"},
+	}}
+	cases := []struct {
+		race RaceData
+		lane int
+		want string
+	}{
+		{race, 1, "W-3-4+"},
+		{race, 2, "M-1-4x"},
+		{race, 3, ""},
+		{race, 4, "M-Jr-1x · Mihalovich"},
+		{race, 5, "Sullivan"},
+		{race, 6, ""},
+		{more, 1, ""},
+		{more, 2, ""},
+		{more, 3, "Heat 2"},
+		{more, 4, ""},
+		{more, 5, "B boat"},
+		{more, 6, "Smith"},
+	}
+	for _, c := range cases {
+		if got := c.race.Qualifier(c.lane); got != c.want {
+			t.Errorf("%s lane %d (%q / %q): Qualifier = %q, want %q", c.race.BoatClass, c.lane,
+				c.race.Lanes[c.lane].AdditionalInfo, c.race.Lanes[c.lane].Athletes, got, c.want)
+		}
+	}
+}
