@@ -88,7 +88,7 @@ Ownership, stated as a rule the code enforces rather than a convention:
 - **Primary/Secondary Start Timer** writes only `timing/<team>/start.json`. Reads `director/regattaSchedule.json`.
 - **Primary/Secondary Finish Timer** writes only `timing/<team>/finish.json`, which *is* the race results file. Reads `director/regattaSchedule.json` and `timing/<team>/start.json`. The **primary** FT additionally reads `timing/secondary/finish.json` read-only, to feed its Compare Secondary window (section 9); it never writes it.
 
-The Director never writes results. Results are produced by the Finish Timer: the primary FT writes on **Referee Approval** (`Approved: true`), the secondary FT writes on **Save and Close** (`Approved: false`) ([README.md](README.md) Finish Timer privileges). The RD is a consumer of results, not a producer: it reads the **primary** team's `start.json` + `finish.json` for its progress tree and exports lane images. Combining the two teams' `finish.json` into one published set is left to a future results/publish persona ([reconciliation.md](closed/reconciliation.md)); the primary FT reconciles the secondary's numbers into the primary `finish.json` by hand, aided by the Compare Secondary window.
+The Director never writes results. Results are produced by the Finish Timer: the primary FT writes on **Referee Approval** (`Approved: true`), the secondary FT writes on **Save and Close** (`Approved: false`) ([README.md](README.md) Finish Timer privileges). The RD is a consumer of results, not a producer: it reads the **primary** team's `start.json` + `finish.json` for its progress tree (it also exported lane images until that menu item was removed on 2026-12-19). Combining the two teams' `finish.json` into one published set is left to a future results/publish persona ([reconciliation.md](closed/reconciliation.md)); the primary FT reconciles the secondary's numbers into the primary `finish.json` by hand, aided by the Compare Secondary window.
 
 Two changes to what exists today:
 
@@ -715,7 +715,7 @@ It becomes role-driven:
 
   This makes the Director the one person who can see the regatta stalling, so it is where the staleness indicator and the clock-skew banner from section 2.1 matter most — now scoped to the primary team's `start.json` vs `finish.json` (primary ST machine vs primary FT machine). Skew between the primary and secondary FT machines surfaces in the PFT Compare Secondary window instead.
 
-  Two consequences worth noting. The RD no longer times races at all — dropping the row buttons removes the `Time Race` path from the Director, leaving Excel import and lane-image export in the menus as its only actions. And **the Director now needs the watcher**, which the earlier draft scoped to timers only; it watches the primary team's two timing files.
+  Two consequences worth noting. The RD no longer times races at all — dropping the row buttons removes the `Time Race` path from the Director, leaving Excel import and lane-image export in the menus as its only actions (lane-image export was later removed, 2026-12-19). And **the Director now needs the watcher**, which the earlier draft scoped to timers only; it watches the primary team's two timing files.
 
 `showRaceTree` currently rebuilds the entire window content. Rebuilding on every watcher tick would throw away the user's scroll position mid-regatta, so the tree keeps a `map[int]*raceRow` of per-race widget handles and updates the affected labels in place inside `fyne.Do`.
 
@@ -829,7 +829,7 @@ The app supports two **transport** modes, not two cloud vendors. Prefer the spar
 ### New code work (both modes)
 
 - **Add a Windows CI job** *(done)*: [.github/workflows/test.yml](.github/workflows/test.yml)'s `test-windows` (OS-portable packages, every PR) and `test-windows-full` (Fyne/CGO packages, post-merge) jobs run on `windows-latest`.
-- **Sanitize filenames** *(done)*: `internal/filesystem/sanitize.go`'s `SanitizeForFilename` is wired into both places that build a filename from free-text data — the regatta name in [exporter.go](../../internal/exporter/exporter.go) and the hostname in the per-persona log filename ([regatta.go](../../internal/regatta/regatta.go)).
+- **Sanitize filenames** *(done)*: `internal/filesystem/sanitize.go`'s `SanitizeForFilename` is wired into both places that build a filename from free-text data — the regatta name in `internal/exporter/exporter.go` (since removed, 2026-12-19) and the hostname in the per-persona log filename ([regatta.go](../../internal/regatta/regatta.go)).
 - **`PrefStorageMode` / `PrefNTPServers`** on the config UI (section 6b) *(done)*: `PrefStorageMode` selects the watcher backend (`internal/watcher/mode.go`) and toggles cloud conflict-copy detection; `PrefNTPServers` feeds `internal/timesync`'s background SNTP client, started at bootstrap.
 - **`PrefLogging` / `PrefDebug`** actually drive `internal/applog` (section 6c) *(done)*: read at startup and reapplied via `applog.SetLevel` on Config-close.
 

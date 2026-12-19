@@ -90,7 +90,6 @@ lane is in [docs/features/testing/](docs/features/testing/README.md).
 - `internal/persona` and `internal/persona/store` — the persona model (roles,
   teams, challenges) and the one-writer-per-file layout of the shared
   `regattaData` tree.
-- `internal/exporter` — render per-race lane images (freetype + embedded font).
 - `internal/watcher` — watch the shared folder (cloud or SMB mode) and surface
   changes.
 - `internal/timesync` — measure NTP clock offset (never applied to the system
