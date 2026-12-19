@@ -161,7 +161,10 @@ func newResultsTable(res results, changed map[int]bool) (*fyne.Container, *widge
 		(resultsRowHeight+pad)*float32(rows)+2,
 	)
 
-	return container.NewGridWrap(size, container.NewStack(tbl)), tbl
+	// Centred, so in a window wider than clockWidth (maximised, full screen)
+	// the fixed-width table sits under the centred controls instead of at the
+	// left edge. Column widths are unchanged.
+	return container.NewCenter(container.NewGridWrap(size, container.NewStack(tbl))), tbl
 }
 
 // skewBannerWidget builds the (initially hidden) clock-skew banner. checkSkew
