@@ -20,6 +20,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/publish"
 	"github.com/comagnaw/regattaClock/internal/publish/destinations"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // Results publishing (results-publisher.md, publish-destinations.md): the
@@ -629,13 +630,18 @@ func (r *Regatta) setPublishing(on bool) {
 type publishState struct {
 	label   string
 	enabled bool
-	stale   bool // published, but the approved result has changed since
+	// needsAction - the PFT should click it: a Publish never yet published, or
+	// a Re-publish. Its text is drawn in the needs-action amber.
+	needsAction bool
 }
 
 // derivePublishState maps a race's approval and published revision to its
-// button: nothing to publish until approved or cancelled (store.CanPublish); "Published"
-// while the workbook matches the current result (still pressable, to force a
-// rewrite); "Re-publish", highlighted, once the approved result has moved on.
+// button: nothing to publish until approved or cancelled (store.CanPublish);
+// "Publish", in amber, until it is published; "Published" while every
+// destination matches the current result (still pressable: it rewrites every
+// destination, sending any pending correction to another published race
+// too, and repairs an edited file); "Re-publish", amber again, once the
+// approved result has moved on or a destination lags behind.
 func derivePublishState(canPublish bool, revision, publishedRev string, published bool) publishState {
 	switch {
 	case !canPublish && published:
@@ -643,11 +649,11 @@ func derivePublishState(canPublish bool, revision, publishedRev string, publishe
 	case !canPublish:
 		return publishState{label: common.PublishButtonText}
 	case !published:
-		return publishState{label: common.PublishButtonText, enabled: true}
+		return publishState{label: common.PublishButtonText, enabled: true, needsAction: true}
 	case publishedRev == revision:
 		return publishState{label: common.PublishedButtonText, enabled: true}
 	default:
-		return publishState{label: common.RepublishButtonText, enabled: true, stale: true}
+		return publishState{label: common.RepublishButtonText, enabled: true, needsAction: true}
 	}
 }
 
@@ -666,15 +672,18 @@ func (r *Regatta) refreshPublishButton(row *raceRow, res store.RaceResult) {
 	st := derivePublishState(canPublish, revision, publishedRev, published)
 
 	row.publishBtn.SetText(st.label)
-	importance := widget.MediumImportance
-	if st.stale {
-		importance = widget.HighImportance
-	}
-	if row.publishBtn.Importance != importance {
-		row.publishBtn.Importance = importance
-		row.publishBtn.Refresh()
-	}
 	setEnabled(row.publishBtn, st.enabled && !r.publishing)
+	if row.publishInk == nil {
+		return
+	}
+	ink := uitheme.LiveText
+	if st.needsAction {
+		ink = uitheme.ActionText
+	}
+	if row.publishInk.Theme != ink {
+		row.publishInk.Theme = ink
+		row.publishInk.Refresh()
+	}
 }
 
 // raceRevision is race n's publish.Revision as it would be published now.

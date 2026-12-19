@@ -17,6 +17,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/publish"
 	"github.com/comagnaw/regattaClock/internal/publish/destinations"
 	"github.com/comagnaw/regattaClock/internal/publish/spreadsheet"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 var publishNow = time.Date(2026, 10, 2, 10, 0, 0, 0, time.UTC)
@@ -67,19 +68,28 @@ func TestPublishButton_StateFollowsApprovalAndLedger(t *testing.T) {
 	if b := r.rows[1].publishBtn; b.Disabled() || b.Text != common.PublishButtonText {
 		t.Errorf("approved, unpublished: %q disabled=%v, want enabled Publish", b.Text, b.Disabled())
 	}
+	if r.rows[1].publishInk.Theme != uitheme.ActionText {
+		t.Error("approved, unpublished: Publish should be drawn in the needs-action amber")
+	}
 	if b := r.rows[2].publishBtn; !b.Disabled() {
 		t.Error("unapproved race: Publish enabled, want disabled")
+	}
+	if r.rows[2].publishInk.Theme != uitheme.LiveText {
+		t.Error("unapproved race: Publish should keep the theme's text")
 	}
 
 	rev := r.raceRevision(1, r.finishLog.Races[1])
 	r.applyLedger(store.DestinationSpreadsheet, spreadsheet.Ledger{1: {Revision: rev}})
-	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText || b.Importance == widget.HighImportance {
-		t.Errorf("published, current: %q importance=%v, want Published", b.Text, b.Importance)
+	if b := r.rows[1].publishBtn; b.Text != common.PublishedButtonText || b.Disabled() || r.rows[1].publishInk.Theme != uitheme.LiveText {
+		t.Errorf("published, current: %q disabled=%v, want a clickable Published in the theme's text", b.Text, b.Disabled())
 	}
 
 	r.applyLedger(store.DestinationSpreadsheet, spreadsheet.Ledger{1: {Revision: "an-older-rev"}})
-	if b := r.rows[1].publishBtn; b.Text != common.RepublishButtonText || b.Importance != widget.HighImportance {
-		t.Errorf("published, stale: %q importance=%v, want highlighted Re-publish", b.Text, b.Importance)
+	if b := r.rows[1].publishBtn; b.Text != common.RepublishButtonText || r.rows[1].publishInk.Theme != uitheme.ActionText {
+		t.Errorf("published, stale: %q, want Re-publish in the needs-action amber", b.Text)
+	}
+	if b := r.rows[1].publishBtn; b.Importance == widget.HighImportance {
+		t.Error("Re-publish should no longer be a filled (High importance) button")
 	}
 
 	r.setPublishing(true)
@@ -97,9 +107,9 @@ func TestDerivePublishState(t *testing.T) {
 	}{
 		{"unapproved", false, false, "", "", publishState{label: common.PublishButtonText}},
 		{"unapproved but published", false, true, "", "r1", publishState{label: common.PublishedButtonText}},
-		{"approved new", true, false, "r1", "", publishState{label: common.PublishButtonText, enabled: true}},
+		{"approved new", true, false, "r1", "", publishState{label: common.PublishButtonText, enabled: true, needsAction: true}},
 		{"approved current", true, true, "r1", "r1", publishState{label: common.PublishedButtonText, enabled: true}},
-		{"approved stale", true, true, "r2", "r1", publishState{label: common.RepublishButtonText, enabled: true, stale: true}},
+		{"approved stale", true, true, "r2", "r1", publishState{label: common.RepublishButtonText, enabled: true, needsAction: true}},
 	}
 	for _, tt := range tests {
 		if got := derivePublishState(tt.canPublish, tt.rev, tt.publishedRev, tt.published); got != tt.want {

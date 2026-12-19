@@ -12,6 +12,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/reader"
 	"github.com/comagnaw/regattaClock/internal/text"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // raceRow holds the widgets for one race row. Every role lays its row out as
@@ -39,6 +40,9 @@ type raceRow struct {
 	restoreBtn *widget.Button // start timer
 	timeBtn    *widget.Button // finish timer
 	publishBtn *widget.Button // primary finish timer
+	// publishInk - the theme override around publishBtn that colours its text
+	// amber while the race needs publishing (refreshPublishButton).
+	publishInk *container.ThemeOverride
 	noteBtn    *widget.Button // primary finish timer: the race note
 	cancelBtn  *widget.Button // primary finish timer: Cancel Race / Un-cancel
 	resultsBtn *widget.Button // director, awards
@@ -110,11 +114,12 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 			// (store.CanPublish) - same slot-keeping as resultsBtn below.
 			row.publishBtn = widget.NewButton(common.PublishButtonText, func() { r.publishRace(n) })
 			row.publishBtn.Disable()
+			row.publishInk = container.NewThemeOverride(row.publishBtn, uitheme.LiveText)
 			row.noteBtn = widget.NewButton(common.RaceNoteButtonText, func() { r.editRaceNote(n) })
 			row.noteBtn.Disable()
 			row.cancelBtn = widget.NewButton(common.CancelRaceButtonText, func() { r.toggleCancelRace(n) })
 			action = fixedCell(r.finishActionWidth(),
-				container.NewGridWithColumns(4, row.timeBtn, row.cancelBtn, row.noteBtn, row.publishBtn))
+				container.NewGridWithColumns(4, row.timeBtn, row.cancelBtn, row.noteBtn, row.publishInk))
 		}
 
 	case persona.RoleDirector, persona.RoleAwards:
