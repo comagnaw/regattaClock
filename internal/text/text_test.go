@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -398,5 +399,15 @@ func TestNoteCenter(t *testing.T) {
 	}
 	if l.Alignment != fyne.TextAlignCenter {
 		t.Errorf("Alignment = %v, want Center", l.Alignment)
+	}
+}
+
+func TestCellCenter(t *testing.T) {
+	c := CellCenter("On the Water")
+	if c.Text != "On the Water" || c.Alignment != fyne.TextAlignCenter || c.TextStyle.Bold {
+		t.Errorf("CellCenter = %+v, want centred, regular text", c)
+	}
+	if c.TextSize != theme.TextSize() {
+		t.Errorf("TextSize = %v, want the theme body size %v", c.TextSize, theme.TextSize())
 	}
 }

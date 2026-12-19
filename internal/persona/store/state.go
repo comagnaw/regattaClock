@@ -99,6 +99,20 @@ func (s TeamState) DisplayText(team persona.Team) string {
 	}
 }
 
+// OnTheWater reports whether one team's race is On the Water: a start is
+// recorded and the race has not been stopped, saved or approved - the state
+// the race trees draw attention to (a cancelled race never is).
+func OnTheWater(start StartRecord, res RaceResult) bool {
+	if res.Cancelled != nil {
+		return false
+	}
+	switch DeriveTeamState(start, res) {
+	case StateStartRecorded, StateTimingInProgress:
+		return true
+	}
+	return false
+}
+
 // StatusText is the race tree's status for one team's race: the state's
 // DisplayText, except that a cancelled race says why ("Cancelled: Weather").
 func StatusText(start StartRecord, res RaceResult, team persona.Team) string {
