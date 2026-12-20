@@ -496,10 +496,17 @@ func TestStreamerRaceButtonsOpenAndRefreshWindows(t *testing.T) {
 	clockWin := r.onAir.windows[onAirClock]
 	title := clockWin.win.Title()
 
-	// Run Clock opens the hidden window with the race in it.
+	// Run Clock opens the hidden window with the race in it, moved to its
+	// stacking spot once (the test driver has no native window to move).
+	if clockWin.placed {
+		t.Error("clock window placed before it was first shown")
+	}
 	test.Tap(r.rows[1].clockBtn)
 	if !clockWin.visible || clockWin.race != 1 || len(clockWin.slot.Objects) == 0 {
 		t.Fatalf("Run Clock: visible %v, race %d", clockWin.visible, clockWin.race)
+	}
+	if !clockWin.placed {
+		t.Error("clock window not placed on first show")
 	}
 	for _, other := range []onAirKind{onAirLanes, onAirResults} {
 		if r.onAir.windows[other].visible {

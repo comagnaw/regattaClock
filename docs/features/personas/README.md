@@ -118,8 +118,13 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   `rc-stm` challenge. It picks an existing `regattaData` folder the same
   way Awards and the timers do. The on-air windows are created hidden
   and blank, so the race tree is in front at startup; putting a race on
-  air opens its window (or refreshes it in place) and hands focus back
-  to the race tree. **Clear** blanks a window and leaves it open. A
+  air opens its window (or refreshes it in place) in front of the race
+  tree, which keeps the keyboard. The first time each window opens it
+  goes to its spot in a stack down the left edge of the race tree's
+  monitor, from the top: Wall Clock, Lane Assignments, then Results,
+  their frames touching (the last stays on screen, overlapping, if the
+  stack is taller than the screen); after that it reopens wherever the
+  STM last left it. On Linux the window manager places it. **Clear** blanks a window and leaves it open. A
   window's own close button hides it, keeping its race, and the next
   button for that window brings it back. The windows are only closed on
   Switch Persona or when the app quits.
