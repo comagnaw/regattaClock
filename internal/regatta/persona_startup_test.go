@@ -198,8 +198,8 @@ func TestTimerShowsPersonaPicker(t *testing.T) {
 	labels := buttonLabels(r.window.Content())
 	for _, want := range []string{
 		"Primary Start Timer", "Primary Finish Timer", "Secondary Start Timer", "Secondary Finish Timer",
-		persona.DirectorDefinition.Label,
-		common.PersonaSocialMediaLabel, common.PersonaStreamingLabel,
+		persona.DirectorDefinition.Label, persona.StreamerDefinition.Label,
+		common.PersonaSocialMediaLabel,
 		common.PersonaRegisterResultsLabel, common.PersonaDeveloperLabel,
 	} {
 		if !slices.Contains(labels, want) {
@@ -218,7 +218,7 @@ func TestPersonaPicker_PlaceholdersDisabled(t *testing.T) {
 	content := r.window.Content()
 
 	for _, label := range []string{
-		common.PersonaSocialMediaLabel, common.PersonaStreamingLabel,
+		common.PersonaSocialMediaLabel,
 		common.PersonaRegisterResultsLabel, common.PersonaDeveloperLabel,
 	} {
 		b := findButtonByLabel(content, label)
@@ -237,7 +237,7 @@ func TestPersonaPicker_PlaceholdersDisabled(t *testing.T) {
 	for _, label := range []string{
 		"Primary Start Timer", "Primary Finish Timer",
 		"Secondary Start Timer", "Secondary Finish Timer",
-		persona.DirectorDefinition.Label,
+		persona.DirectorDefinition.Label, persona.StreamerDefinition.Label,
 	} {
 		b := findButtonByLabel(content, label)
 		if b == nil || b.Disabled() {

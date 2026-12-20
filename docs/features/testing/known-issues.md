@@ -33,7 +33,7 @@ touched concurrently there.
 ## Testing rule
 
 **A test must not let a background goroutine drive a Fyne render while the test
-goroutine also renders.** The three background render sources in this codebase:
+goroutine also renders.** The four background render sources in this codebase:
 
 - the `internal/regatta` schedule watcher — `consumeWatcher` → `applyWatchEvent`
   → `fyne.Do(onScheduleChanged)` → `showRaceTree` / `refreshAllRows`;
@@ -42,7 +42,9 @@ goroutine also renders.** The three background render sources in this codebase:
 - the `internal/regatta` published-ledger load — a primary finish timer with a
   usable results folder reads the workbook in `loadPublishedLedger` →
   `fyne.Do(applyLedger)` → `refreshAllRows`. Unwaited, its repaint can land in
-  the *next* test's window build.
+  the *next* test's window build;
+- the `internal/regatta` Streamer wall clock — `streamer.runTicker` →
+  `fyne.Do` repaint of the on-air clock every 100 ms while a race is tracked.
 
 Quiesce the background source before the test measures text itself:
 
@@ -56,6 +58,9 @@ Quiesce the background source before the test measures text itself:
   text. (No `internal/clock` test currently hits the overlap — the ticker only
   re-renders the short digit string, which does not exercise the crashing GSUB
   ligature path — but the helper is there if one is added.)
+- `r.onAir.haltTicker` (in `internal/regatta`) — stops the Streamer's wall-clock
+  ticker. `startedStreamer` already does this; a test drives a tick itself with
+  `streamer.tick` on the test goroutine.
 - `quiescePublisher(t, r)` (in `internal/regatta`) — waits for the ledger load.
   `startedPublisherWith` already does this; call it in any other test that
   starts a `pft` session whose `finish.json` records a reachable `ResultsDir`.

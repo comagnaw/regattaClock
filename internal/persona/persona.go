@@ -25,6 +25,7 @@ const (
 	RoleStart    Role = "start"
 	RoleFinish   Role = "finish"
 	RoleAwards   Role = "awards"
+	RoleStreamer Role = "streamer"
 
 	TeamExecutive Team = "executive"
 	TeamPrimary   Team = "primary"
@@ -80,13 +81,22 @@ var AwardsDefinition = Definition{
 	ID: "awd", Role: RoleAwards, Team: TeamExecutive, Label: "Awards", Challenge: "rc-awd", File: "",
 }
 
-// All returns every persona - the timer registry plus the director and
-// Awards - as a fresh slice the caller may reorder or filter without
+// StreamerDefinition is Streamer (STM), a standalone, read-only Executive-team
+// persona for the machine running OBS. It mirrors the primary team's race tree
+// like Awards and drives three on-air windows (wall clock, lane assignments,
+// results) that OBS captures. Like Awards it never writes anything, so File is
+// empty and Session.WritePath has no branch for it.
+var StreamerDefinition = Definition{
+	ID: "stm", Role: RoleStreamer, Team: TeamExecutive, Label: "Streamer", Challenge: "rc-stm", File: "",
+}
+
+// All returns every persona - the timer registry plus the director, Awards and
+// Streamer - as a fresh slice the caller may reorder or filter without
 // affecting the package state.
 func All() []Definition {
-	out := make([]Definition, 0, len(Registry)+2)
+	out := make([]Definition, 0, len(Registry)+3)
 	out = append(out, Registry...)
-	out = append(out, DirectorDefinition, AwardsDefinition)
+	out = append(out, DirectorDefinition, AwardsDefinition, StreamerDefinition)
 	return out
 }
 
@@ -147,7 +157,7 @@ func (s Session) FinishPath() string {
 
 // WritePath is the single file this persona is allowed to write: its team's
 // start.json for a start timer, its team's finish.json for a finish timer, and
-// the schedule for the director. A read-only role (e.g. Awards) has no write
+// the schedule for the director. A read-only role (Awards, Streamer) has no write
 // path at all - "" is a safety net, not something normal operation should
 // ever exercise, since a read-only persona's own code must never call
 // store.Save*.

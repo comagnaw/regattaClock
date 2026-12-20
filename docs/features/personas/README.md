@@ -29,7 +29,7 @@ Background routines that are not the running race clock (or the direct recording
 
 | Team | Code | Who |
 |------|------|-----|
-| Executive | `executive` | Regatta Director, Awards (and future non-timing officials — e.g. the result-publishing personas assessed in [future-result-driven-persona.md](future-result-driven-persona.md)) |
+| Executive | `executive` | Regatta Director, Awards, Streamer (and future non-timing officials — e.g. the result-publishing personas assessed in [future-result-driven-persona.md](future-result-driven-persona.md)) |
 | Primary | `primary` | Primary Start Timer + Primary Finish Timer |
 | Secondary | `secondary` | Secondary Start Timer + Secondary Finish Timer |
 
@@ -41,6 +41,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 |---------|----|------|---------------------|
 | Regatta Director | `rd` | Executive | `rc-rd` |
 | Awards | `awd` | Executive | `rc-awd` |
+| Streamer | `stm` | Executive | `rc-stm` |
 | Primary Start Timer | `pst` | Primary | `rc-pst` |
 | Secondary Start Timer | `sst` | Secondary | `rc-sst` |
 | Primary Finish Timer | `pft` | Primary | `rc-pft` |
@@ -48,7 +49,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 
 ### Regatta Director (RD)
 
-- **Does:** Load / refresh schedule from an **origin** (Excel today; future web API) into `regattaSchedule.json` **only when normalized schedule content actually changes**; establish `regattaData`, keeping what the Heat Sheet says about each race and lane (advancement rule, seeds, exhibition boats, rowers' names) as printed, with a count of each in the import confirmation ([heat-sheet-metadata.md](../heat-sheet-metadata.md)); notice origin fingerprint changes, ignore no-op workbook saves; Apply meaningful updates on confirmation; view live progress; export; read the **primary team's** `start.json` + `finish.json` for the progress tree; open a read-only **View Results** window for any race whose primary-team result is approved (`store.HasOfficialResult`; a cancelled race has none), showing the exact OOF/Place/Split/Time/School/Info grid the Referee Approval window showed — shared with Awards below, see [race-state-machine.md](closed/race-state-machine.md#whats-next-for-not-yet-built-personas).
+- **Does:** Load / refresh schedule from an **origin** (Excel today; future web API) into `regattaSchedule.json` **only when normalized schedule content actually changes**; establish `regattaData`, keeping what the Heat Sheet says about each race and lane (advancement rule, seeds, exhibition boats, rowers' names) as printed, with a count of each in the import confirmation ([heat-sheet-metadata.md](../heat-sheet-metadata.md)); notice origin fingerprint changes, ignore no-op workbook saves; Apply meaningful updates on confirmation; view live progress; read the **primary team's** `start.json` + `finish.json` for the progress tree; open a read-only **View Results** window for any race whose primary-team result is approved (`store.HasOfficialResult`; a cancelled race has none), showing the exact OOF/Place/Split/Time/School/Info grid the Referee Approval window showed — shared with Awards below, see [race-state-machine.md](closed/race-state-machine.md#whats-next-for-not-yet-built-personas).
 - **Does not:** Time races; write start times or finish results; silently overwrite the schedule without confirmation while racing is underway.
 - **Entry:** A persona on the one startup picker, gated by the `rc-rd` challenge — choosing it opens the Set Regatta Directory / Load Excel File view and never auto-restores. A separate "resume as director" shortcut appears when the last run was the director and reopens that regatta directly. The **Load Regatta Data** menu returns to the same setup view, so the RD can switch regattas without restarting. Excel import confirms the parsed metadata before writing the schedule. **Pushing a Heat Sheet edit:** save the workbook. Within about 10 s a banner over the race tree summarises what changed (races changed, with scratch/restore, lane/class and time counts, plus races added or removed). Its **Apply** writes the change to `regattaData` for every timer; **Dismiss** ignores that change. **Reload Heat Sheet** in the menu does the same on demand. While Excel holds the workbook open (Windows, OneDrive, a shared folder), a separate banner says so, and the change is picked up once it is closed.
 - **Constraint:** Timers consume only `regattaSchedule.json`, never the origin. That keeps a future Excel → API pivot inside the RD/reader layer.
@@ -72,6 +73,69 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   primary-only invariant the RD tree already enforces. Awards has no
   write path at all (`Session.WritePath()` returns `""` for it) and never
   calls a `store.Save*` function.
+
+### Streamer (STM)
+
+- **Does:** Run on the machine that also runs OBS for the live stream,
+  and feed it three **on-air windows** that OBS captures with Window
+  Capture: **Wall Clock**, **Lane Assignments** and **Results**. The
+  race tree is the RD's read-only, primary-team progress tree, opened
+  wide enough for its columns, with three buttons per race:
+  **Run / Clear Clock** (enabled once the race has a recorded start,
+  `store.CanTrackWallClock`), **Show / Clear Lanes** (any race with
+  boats) and **Show / Clear Results** (an approved result,
+  `store.HasOfficialResult`). The button for the race a window shows is
+  highlighted.
+  - **Wall Clock:** the race title over a live `MM:SS.m` elapsed time in
+    the finish timer's race-clock type, drawn larger. Elapsed time is
+    NTP-corrected: this machine's `timesync.Ref()` against the start
+    record's own `ClockRef`.
+  - **Lane Assignments:** the race title directly over `Lane N - School`
+    in lane order, listed from the top in a six-lane box (a race with
+    fewer lanes leaves empty rows at the bottom). Empty lanes are left
+    out; a scratched lane is marked `(SCR)`.
+  - **Results:** laid out like the web results page, so a regatta
+    audience sees one format: Place, Lane, School, Info, Split, Time,
+    from `publish.BuildView` with the web page's row rules (finish order
+    with EXH, then the other lanes with SCR). Info is the seed and the
+    printed info, without the rowers' names the web page adds.
+  - **What a window shows is the STM's choice.** Only those buttons
+    change which race a window shows. Switching a window to another race
+    asks first (Cancel leaves it as it was). Approval never stops the
+    clock. The chosen race's data stays live: a corrected start moves
+    the clock, a schedule change redraws the lanes, a revised approved
+    result redraws the results.
+  - **Holds:** if the chosen race's data goes away (its start is
+    cleared, its result is un-approved, or it leaves the schedule) the
+    window keeps what it last showed and a banner on the race tree says
+    so, until the STM clears or switches that window.
+- **Does not:** Write any file — no timing data, schedule or images
+  (`Session.WritePath()` is `""`). Show a result before it is approved.
+  Draw a dialog in an on-air window: every dialog is parented to the race
+  tree, so nothing but the race goes out on the stream. Change an on-air
+  window's title.
+- **Entry:** **Streamer** on the picker's **Media** tab, gated by the
+  `rc-stm` challenge. It picks an existing `regattaData` folder the same
+  way Awards and the timers do. The on-air windows are created hidden
+  and blank, so the race tree is in front at startup; putting a race on
+  air opens its window (or refreshes it in place) and hands focus back
+  to the race tree. **Clear** blanks a window and leaves it open. A
+  window's own close button hides it, keeping its race, and the next
+  button for that window brings it back. The windows are only closed on
+  Switch Persona or when the app quits.
+- **Constraint:** OBS finds a window by its title, then its class and
+  executable, and every window in the app shares a class and executable,
+  so each on-air window keeps one fixed, unique title
+  (`regattaClock — Wall Clock`, `— Lane Assignments`, `— Results`) and
+  draws the race inside. Each window has a fixed size, measured at
+  session start from the schedule (the Results and Lanes windows from
+  its longest title, school and info) and only grown if a later schedule
+  change needs room, so an OBS crop stays valid. All three use the same
+  navy background and white text whatever the OS theme, so one chroma
+  key works for every window. On Windows, OBS cannot capture a minimized
+  window: hide one with its close button, never minimize it. Only the
+  clock's 100 ms tick and a redraw when a watched file changes run in the
+  background, so STM does not compete with OBS for the CPU.
 
 ### Start Timer (ST)
 
@@ -113,25 +177,26 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 
 ## Startup (high level)
 
-1. On the one picker, press your persona's button and enter its challenge code in the prompt. Personas are grouped into **Timers** (the four timing personas), **Media**, and **Admins** (the `executive` team — Regatta Director and Awards) tabs. Media (Social Media / Streaming / Register Results) and Developer are greyed-out placeholders for personas not built yet. The Director may instead take the "resume as director" shortcut below the tabs when it was the last persona used.
+1. On the one picker, press your persona's button and enter its challenge code in the prompt. Personas are grouped into **Timers** (the four timing personas), **Media** (Streamer) and **Admins** (the Regatta Director and Awards) tabs. Social Media and Register Results on the Media tab, and Developer on Admins, are greyed-out placeholders for personas not built yet. The Director may instead take the "resume as director" shortcut below the tabs when it was the last persona used.
 2. Select `regattaData` and confirm title / date / schedule. Choosing "Regatta Director" always lands on Set Regatta Directory / Load Excel File (it does not auto-restore); the Director points at a directory and imports Excel, confirming the parsed metadata before the schedule is written. Only the "resume as director" shortcut reopens the previous regatta directly.
-3. **Any persona other than the Regatta Director** (a timer, or Awards): if the schedule's date is already in the past (read in the host's timezone), a second confirmation warns that this is an already-run regatta before the session starts. An empty or unrecognised date skips this check.
+3. **Any persona other than the Regatta Director** (a timer, Awards or Streamer): if the schedule's date is already in the past (read in the host's timezone), a second confirmation warns that this is an already-run regatta before the session starts. An empty or unrecognised date skips this check.
 4. Show the role-specific race tree.
 
 ## Privilege summary
 
-| Action | RD | AWD | ST | FT |
-|--------|----|-----|----|----|
-| Write schedule (`director/regattaSchedule.json`) | yes | no | no | no |
-| Write start times (own team) | no | no | yes | no |
-| Write finish results (own team) | no | no | no | yes |
-| Read schedule | yes | yes | yes | yes |
-| Read start times | primary team | primary team | own | own team |
-| Read finish results | primary team | primary team | no* | own team + secondary (primary FT, read-only)** |
-| Start Time / Clear / Restore UI | no | no | yes | no |
-| Time Race / clock UI | no | no | no | yes |
-| Progress-only race tree | yes | yes | — | — |
-| View Results (read-only approved-result grid) | yes | yes | no | no |
+| Action | RD | AWD | STM | ST | FT |
+|--------|----|-----|-----|----|----|
+| Write schedule (`director/regattaSchedule.json`) | yes | no | no | no | no |
+| Write start times (own team) | no | no | no | yes | no |
+| Write finish results (own team) | no | no | no | no | yes |
+| Read schedule | yes | yes | yes | yes | yes |
+| Read start times | primary team | primary team | primary team | own | own team |
+| Read finish results | primary team | primary team | primary team | no* | own team + secondary (primary FT, read-only)** |
+| Start Time / Clear / Restore UI | no | no | no | yes | no |
+| Time Race / clock UI | no | no | no | no | yes |
+| Progress-only race tree | yes | yes | yes | — | — |
+| View Results (read-only approved-result grid) | yes | yes | no | no | no |
+| On-air windows (wall clock, lanes, results) | no | no | yes | no | no |
 
 \*ST does not need finish results for its job.
 \**The primary FT mirrors `timing/secondary/finish.json` read-only for the

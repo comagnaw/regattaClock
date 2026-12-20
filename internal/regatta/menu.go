@@ -5,14 +5,14 @@ import (
 	"github.com/comagnaw/regattaClock/internal/common"
 )
 
-// makeMenu - generate app menu. Excel import and lane-image export belong to the
-// Regatta Director; a timer's menu carries neither, so the loader is
-// unreachable from a timing window.
+// makeMenu - generate app menu. Excel import belongs to the Regatta Director;
+// a timer's menu does not carry it, so the loader is unreachable from a timing
+// window.
 func (r *Regatta) makeMenu() *fyne.MainMenu {
 	var items []*fyne.MenuItem
 
 	if r.mode == modeDirector {
-		items = append(items, r.importItem(), r.reloadScheduleItem(), r.createLaneImages())
+		items = append(items, r.importItem(), r.reloadScheduleItem())
 	}
 	if r.mode == modeTimer && r.isPublisher() {
 		items = append(items, r.publishDestinationsItem())
@@ -53,13 +53,6 @@ func (r *Regatta) importItem() *fyne.MenuItem {
 func (r *Regatta) reloadScheduleItem() *fyne.MenuItem {
 	return fyne.NewMenuItem(common.ReloadScheduleTitle, func() {
 		r.reloadSchedule()
-	})
-}
-
-// createLaneImages - menu item to load RegattaData
-func (r *Regatta) createLaneImages() *fyne.MenuItem {
-	return fyne.NewMenuItem(common.CreateLaneImagesTitle, func() {
-		r.exporter()
 	})
 }
 

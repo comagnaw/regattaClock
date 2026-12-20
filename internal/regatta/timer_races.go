@@ -48,6 +48,11 @@ type raceRow struct {
 	noteBtn    *widget.Button // primary finish timer: the race note
 	cancelBtn  *widget.Button // primary finish timer: Cancel Race / Un-cancel
 	resultsBtn *widget.Button // director, awards
+
+	// streamer: one toggle per on-air window (streamer.go)
+	clockBtn        *widget.Button
+	lanesBtn        *widget.Button
+	onAirResultsBtn *widget.Button
 }
 
 // raceListBody builds the scrolling race list and records a raceRow per race so
@@ -136,6 +141,15 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 		row.resultsBtn = widget.NewButton(common.ViewResultsButtonText, func() { r.openResultsWindow(n) })
 		row.resultsBtn.Disable()
 		action = fixedCell(viewResultsColWidth, row.resultsBtn)
+
+	case persona.RoleStreamer:
+		// Labels and enablement come from refreshStreamerRow, which
+		// raceListBody calls straight after construction.
+		row.clockBtn = widget.NewButton(common.RunClockButtonText, func() { r.toggleOnAir(onAirClock, n) })
+		row.lanesBtn = widget.NewButton(common.ShowLanesButtonText, func() { r.toggleOnAir(onAirLanes, n) })
+		row.onAirResultsBtn = widget.NewButton(common.ShowResultsButtonText, func() { r.toggleOnAir(onAirResults, n) })
+		action = fixedCell(streamerActionColWidth,
+			container.NewGridWithColumns(3, row.clockBtn, row.lanesBtn, row.onAirResultsBtn))
 	}
 
 	var cells []fyne.CanvasObject
@@ -185,6 +199,9 @@ func (r *Regatta) refreshRow(n int) {
 		r.refreshFinishRow(row)
 	case persona.RoleDirector, persona.RoleAwards:
 		r.refreshDirectorRow(row)
+	case persona.RoleStreamer:
+		r.refreshDirectorRow(row) // same primary-team data columns
+		r.refreshStreamerRow(row)
 	}
 }
 
@@ -340,6 +357,7 @@ func (r *Regatta) refreshAllRows() {
 		r.refreshRow(n)
 	}
 	r.refreshStaleLaneLegend()
+	r.refreshOnAir()
 }
 
 func (r *Regatta) raceByNumber(n int) (reader.RaceData, bool) {

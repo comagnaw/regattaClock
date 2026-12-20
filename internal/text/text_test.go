@@ -411,3 +411,50 @@ func TestCellCenter(t *testing.T) {
 		t.Errorf("TextSize = %v, want the theme body size %v", c.TextSize, theme.TextSize())
 	}
 }
+
+func TestOnAirFactories(t *testing.T) {
+	cases := []struct {
+		name  string
+		got   *canvas.Text
+		align fyne.TextAlign
+		size  float32
+		mono  bool
+	}{
+		{"OnAirClock", OnAirClock("12:34.5"), fyne.TextAlignCenter, 160, false},
+		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 48, false},
+		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 44, false},
+		{"OnAirLineCenter", OnAirLineCenter("1"), fyne.TextAlignCenter, 44, false},
+		{"OnAirColumnHeader", OnAirColumnHeader("Place"), fyne.TextAlignCenter, 32, false},
+		{"OnAirColumnHeaderLeading", OnAirColumnHeaderLeading("School"), fyne.TextAlignLeading, 32, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.got == nil {
+				t.Fatal("returned nil")
+			}
+			if !c.got.TextStyle.Bold {
+				t.Error("should be bold")
+			}
+			if c.got.TextStyle.Monospace != c.mono {
+				t.Errorf("Monospace = %v, want %v", c.got.TextStyle.Monospace, c.mono)
+			}
+			if c.got.Alignment != c.align {
+				t.Errorf("Alignment = %v, want %v", c.got.Alignment, c.align)
+			}
+			if c.got.TextSize != c.size {
+				t.Errorf("TextSize = %v, want %v", c.got.TextSize, c.size)
+			}
+		})
+	}
+}
+
+// TestOnAirClockMatchesRaceClockFace - the stream's wall clock uses the
+// finish timer's race-clock type (Header1), only larger.
+func TestOnAirClockMatchesRaceClockFace(t *testing.T) {
+	if got, want := OnAirClock("x").TextStyle, Header1("x").TextStyle; got != want {
+		t.Errorf("OnAirClock style = %+v, want the race clock's %+v", got, want)
+	}
+	if OnAirClock("x").TextSize <= Header1("x").TextSize {
+		t.Error("OnAirClock should be drawn larger than the race clock")
+	}
+}

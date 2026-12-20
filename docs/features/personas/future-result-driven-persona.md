@@ -23,10 +23,12 @@ attached to a Finish Timer, not a standalone persona either. It reads
 package `social-media.md` depends on) rather than depending on the
 Results Publisher feature's internals. The **social-image** persona
 sketched below is superseded, not deferred: it is now **Streamer (STM)**
-— see [new/streamer.md](new/streamer.md), a standalone Executive-team
-persona (not a sidecar) that renders both lane-assignment and results
-PNGs for a live OBS/YouTube feed, gated on `RaceResult.Approved` the same
-way this doc's own recommendation anticipated.
+— see [README.md](README.md#streamer-stm), a standalone Executive-team
+persona (not a sidecar) that supplies lane assignments and results to a
+live OBS/YouTube feed, gated on `RaceResult.Approved` the same way this
+doc's own recommendation anticipated. (As of 2026-12-19 STM shows them in
+live on-air windows rather than PNGs, and `internal/exporter`, which this
+doc points to for image rendering, is removed in PR #202.)
 
 **Also retired by STM's resolution: the materialized `regattaData/results/`
 directory this doc reserves below ("What to reserve now").** That

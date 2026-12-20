@@ -73,7 +73,6 @@ Pre-1.0 (`0.x`), following semver's initial-development clause:
   / save);
 - an on-disk format read across sessions or by another operator — `data.json`,
   `regattaSchedule.json`, the persona files;
-- exported PNG naming or layout;
 - the `regattaClock -v` JSON shape.
 
 The bump for a given release is chosen **ad-hoc at promotion time** by reviewing
