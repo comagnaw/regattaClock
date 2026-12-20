@@ -33,7 +33,7 @@ only** (PFT/SFT), narrower than the general `isLead()` guard below.
 **Update (2026-09-16):** the image side of Phase 0 has a resolution too.
 The "social-image publisher" this doc's Phase 0 table and Phase 0b left as
 an unnamed future consumer of a "Save image" sidecar button is now
-**Streamer (STM)** — see [new/streamer.md](new/streamer.md) — and STM is a
+**Streamer (STM)** — see [README.md](README.md#streamer-stm) — and STM is a
 **standalone persona, not a sidecar**. Phase 0b's `RenderResult` function
 (`internal/exporter`) is still reused as designed, but STM builds and
 calls it directly rather than through the sidecar's own Phase 0c "Save
@@ -48,7 +48,7 @@ materialization referenced just below is **retired**, not merely deferred
 
 **Update (2026-12-19):** STM dropped images. It now shows lane
 assignments and results in live on-air windows that OBS captures (see
-[new/streamer.md](new/streamer.md)), so **Phase 0b (`RenderResult`) has no
+[README.md](README.md#streamer-stm)), so **Phase 0b (`RenderResult`) has no
 consumer and is unscoped**. The `internal/exporter` package it would have
 extended, and the Director's manual "Create Lane Images" menu item, are
 removed (PR #202). The PNG mentions below (Phase 0, Phase 0b, the "Save image…"
@@ -86,7 +86,7 @@ thing that is *not* a persona.
 | Class | Examples | Hosts a sidecar? | Is a sidecar? |
 |-------|----------|------------------|---------------|
 | **Lead** | Regatta Director; Primary/Secondary Start & Finish Timer | yes — at most one | no |
-| **Standalone** *(non-lead)* | Streamer (STM) *(scoped, [new/streamer.md](new/streamer.md))*; a dedicated "Publisher" persona *(optional, later)* | no | no |
+| **Standalone** *(non-lead)* | Streamer (STM) *(built, [README.md](README.md#streamer-stm))*; a dedicated "Publisher" persona *(optional, later)* | no | no |
 | **Sidecar capability** *(not a persona)* | `social-post`, `register-results` | — it *is* the attachment | onto a **Lead** only |
 
 - A **Lead** has a primary duty that is timing or directing. It may additionally enable
@@ -95,7 +95,7 @@ thing that is *not* a persona.
   instance. It **does not participate in the sidecar mechanism in either direction** — it
   neither hosts a sidecar nor is one. **Streamer (STM)** is the worked example: it manages
   its own external surface (the OBS/YouTube feed) and hosts nothing — see
-  [new/streamer.md](new/streamer.md) now that it's scoped. A dedicated **Publisher** persona
+  [README.md](README.md#streamer-stm) now that it's scoped. A dedicated **Publisher** persona
   (below) is also Standalone — its job *is* one publish capability, run alone.
 - A **Sidecar capability** never runs alone and never nests.
 
@@ -215,7 +215,7 @@ Increment 1 uses that package.
 | **1** | **Register Results** (automated) — push to RegattaCentral. Forces the config + secrets decision, an outbox/retry design, and a field-mapping spec. Detailed in [regattacentral-integration.md](regattacentral-integration.md#write-integration--register-results-phase-d) (Phase D). | `internal/publish` `Target`, `internal/regattacentral`, `internal/secretstore`, an outbox, `net/http` |
 | **2** | **Social Post** (automated) — X API: OAuth, media upload, rate limits. Own doc. | `golang.org/x/oauth2`, media upload |
 | later | **Standalone "Publisher" persona** (Media tab) for a publish-only machine — one capability, chosen at launch, attaches nothing. | a new `persona.Role`, a `Definition`, a picker entry, `startPublisherFlow` |
-| deferred | reconciliation verdict, `disputed` handling — unchanged. **Developer** — Standalone; scoped in its own later doc. **Streamer (STM)** — Standalone; now scoped, see [new/streamer.md](new/streamer.md). `regattaData/results/` materialization — retired, not deferred; see [future-result-driven-persona.md](future-result-driven-persona.md). | — |
+| deferred | reconciliation verdict, `disputed` handling — unchanged. **Developer** — Standalone; scoped in its own later doc. **Streamer (STM)** — Standalone; built, see [README.md](README.md#streamer-stm). `regattaData/results/` materialization — retired, not deferred; see [future-result-driven-persona.md](future-result-driven-persona.md). | — |
 
 ## Implementation steps
 
@@ -405,7 +405,7 @@ all of `internal/publish`.
 - The Media-tab `Register Results` / `Social Media` buttons are sidecar capabilities (and,
   standalone, the Publisher persona) — **not** new personas yet. `Developer` stays
   unscoped; `Streaming` is now scoped as **Streamer (STM)**, Standalone, hosts no
-  sidecar — see [new/streamer.md](new/streamer.md).
+  sidecar — see [README.md](README.md#streamer-stm).
 
 ## Open decisions
 

@@ -23,7 +23,7 @@ attached to a Finish Timer, not a standalone persona either. It reads
 package `social-media.md` depends on) rather than depending on the
 Results Publisher feature's internals. The **social-image** persona
 sketched below is superseded, not deferred: it is now **Streamer (STM)**
-— see [new/streamer.md](new/streamer.md), a standalone Executive-team
+— see [README.md](README.md#streamer-stm), a standalone Executive-team
 persona (not a sidecar) that supplies lane assignments and results to a
 live OBS/YouTube feed, gated on `RaceResult.Approved` the same way this
 doc's own recommendation anticipated. (As of 2026-12-19 STM shows them in

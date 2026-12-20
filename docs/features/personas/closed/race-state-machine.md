@@ -229,7 +229,7 @@ The shape above repeats once per consumer, all keyed off the same
 - **Streamer (STM)** — *two* independent sub-states, not one: lane-image
   freshness (keyed off `ScheduleRace.LaneMapHash`, tracks Phase 0, not
   Phase 2) and results-image freshness (keyed off `Revision`, tracks Phase
-  2), per [streamer.md](../new/streamer.md). *(2026-12-19: STM dropped
+  2), per the [Streamer (STM)](../README.md#streamer-stm) design (since built). *(2026-12-19: STM dropped
   images for live on-air windows. It still uses `LaneMapHash` and
   `Revision` to decide when an on-air window redraws, but holds them in
   memory only and persists no state.)*
