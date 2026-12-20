@@ -106,16 +106,29 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     cancelled race, or when the start is too bad to derive from; its
     space is kept, so the window never changes size. The FT writes
     nothing extra for it.
+  - **Titles:** the Lane Assignments, Results and slideshow windows
+    title a race `#5 M-1x Heat 1` (`reader.RaceData.OnAirTitle`):
+    `RaceTitle`'s number, class and flight without the word "Race" or
+    the " - " between them. Only the Streamer uses it; the FT, the
+    approval windows and published results keep `Race 5 - M-1x - Heat 1`.
+  - **Info:** the Lane Assignments and Results windows show the same
+    Info as the published web results (`reader.EntryInfo`): the seed,
+    then what tells the boat apart (`Qualifier`: another class than the
+    race's, an A/B or other note, the rowers' names), without what is
+    shown elsewhere or is the race's own (a scratch or exhibition word,
+    the race's own class). Unrecognised text is kept as printed.
   - **Lane Assignments:** laid out like the old lane-image PNGs: the
     race title in the same type as the lanes, a blank line, then
-    `Lane N - School` in lane order, listed from the top in a six-lane box (a race with
-    fewer lanes leaves empty rows at the bottom). Empty lanes are left
-    out; a scratched lane is marked `(SCR)`.
+    `1  School (notes)` in lane order, listed from the top in a six-lane
+    box (a race with fewer lanes leaves empty rows at the bottom). The
+    brackets hold the lane's status (SCR, EXH) - this window has no
+    place column - then its Info: `3  Madison (SCR)`, `2  Oakton (B)`,
+    `4  Hylton (EXH · M-JR-1x · Smith)`; none for a boat with neither.
+    Empty lanes are left out.
   - **Results:** laid out like the web results page, so a regatta
     audience sees one format: Place, Lane, School, Info, Split, Time,
     from `publish.BuildView` with the web page's row rules (finish order
-    with EXH, then the other lanes with SCR). Info is the seed and the
-    printed info, without the rowers' names the web page adds.
+    with EXH, then the other lanes with SCR), with the Info above.
   - **Results Slideshow:** for a lunch or weather break. **Start /
     Stop Slideshow** in the race tree's header (enabled once any race
     has an approved result) opens its own window, separate from Results

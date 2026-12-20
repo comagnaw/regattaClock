@@ -183,6 +183,21 @@ func (r *RaceData) RaceTitle() string {
 	return titleText
 }
 
+// OnAirTitle is the race's title for the Streamer's on-air windows: "#5
+// M-1x Heat 1" - RaceTitle's number, class and flight without the word
+// "Race" or the " - " between them. Hyphens inside a class ("M-JR-4+") are
+// the class's own and stay. Only the Streamer uses it: the FT, the approval
+// windows and published results keep RaceTitle.
+func (r *RaceData) OnAirTitle() string {
+	parts := []string{fmt.Sprintf("#%d", r.RaceNumber)}
+	for _, p := range []string{r.BoatClass, r.FlightInfo} {
+		if p != common.EmptyString {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
 // RaceDetail is RaceTitle() without the leading "Race N" - just the boat
 // class / flight info portion (e.g. "Varsity 8 - Heat 1"), empty if neither
 // is set. For a view that already has the race number in its own column
@@ -393,7 +408,13 @@ var reSpaces = regexp.MustCompile(`\s+`)
 // ("Heat 2"), an A/B or other note. Empty when nothing is left, as for most
 // boats. Display only: nothing is stored.
 func (r RaceData) Qualifier(lane int) string {
-	e := r.Lanes[lane]
+	return EntryQualifier(r.BoatClass, r.Lanes[lane])
+}
+
+// EntryQualifier is Qualifier for one entry in a race of class raceClass,
+// for a caller holding an entry rather than the race (the Streamer's
+// windows, the web results).
+func EntryQualifier(raceClass string, e RaceEntry) string {
 	info := e.AdditionalInfo
 	if detectStatus(info) == StatusScratched {
 		info = common.EmptyString
@@ -401,7 +422,7 @@ func (r RaceData) Qualifier(lane int) string {
 	info = reSeed.ReplaceAllString(info, common.EmptyString)
 	info = reExhibition.ReplaceAllString(info, common.EmptyString)
 	info = reEntryEvent.ReplaceAllStringFunc(info, func(ev string) string {
-		if sameClass(ev, r.BoatClass) {
+		if sameClass(ev, raceClass) {
 			return common.EmptyString
 		}
 		return ev
@@ -420,3 +441,21 @@ func (r RaceData) Qualifier(lane int) string {
 
 // QualifierSeparator joins the parts of a Qualifier.
 const QualifierSeparator = " · "
+
+// EntryInfo is the Info a regatta audience sees for an entry - the
+// Streamer's on-air windows and the published web results: its seed, then
+// its Qualifier, joined with QualifierSeparator ("Seed 3 · B boat ·
+// Smith"). The seed leads, as a final's seeding matters to viewers; the
+// Qualifier already leaves out what is shown elsewhere or is the race's own
+// (a scratch, the exhibition word, the race's own class). Display only.
+func EntryInfo(raceClass string, e RaceEntry) string {
+	q := EntryQualifier(raceClass, e)
+	if e.Seed == nil {
+		return q
+	}
+	seed := fmt.Sprintf(common.InfoSeedFormat, *e.Seed)
+	if q == common.EmptyString {
+		return seed
+	}
+	return seed + QualifierSeparator + q
+}

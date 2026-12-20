@@ -211,7 +211,7 @@ func (r *Regatta) advanceSlide() {
 		ss.grid.root.Hide()
 		return
 	}
-	ss.grid.set(pr.Title, onAirResultRows(pr))
+	ss.grid.set(onAirResultsTitle(pr), onAirResultRows(pr))
 	ss.grid.root.Show()
 	growOnAirWindow(ss.win, ss.grid.root)
 }

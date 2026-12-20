@@ -113,6 +113,13 @@ type lane struct {
 	Seed           *int   `json:"seed,omitempty"`       // optional: the Heat Sheet's seed
 	Athletes       string `json:"athletes,omitempty"`   // optional: rowers' names as printed
 	FormerName     string `json:"formerName,omitempty"` // optional: the school's name at the time
+	// Info is the Info column ready to show (store.ScheduleEntry.Info): the
+	// seed, the printed info without the noise and the race's own class, and
+	// the rowers' names - the same text the Streamer's windows show. The app
+	// always sets it, even to "", so the page can tell it from a file written
+	// before it existed (or the past-results archive), which has none and
+	// round-trips unchanged; the page then builds Info from the fields above.
+	Info *string `json:"info,omitempty"`
 }
 
 type result struct {
@@ -243,19 +250,21 @@ func toScheduled(pr publish.PublishableRace) race {
 		FlightInfo:    pr.FlightInfo,
 		Status:        StatusScheduled,
 		Progression:   pr.Progression,
-		Lanes:         lanesOf(pr.Lanes, pr.FormerNames),
+		Lanes:         lanesOf(pr.Lanes, pr.FormerNames, pr.BoatClass),
 		Results:       []result{},
 	}
 	return r
 }
 
 // lanesOf is the schedule's lane map as written: school, info and status as
-// printed, plus the seed and athletes the Heat Sheet gave.
-func lanesOf(entries map[int]store.ScheduleEntry, formers map[int]string) map[string]lane {
+// printed, plus the seed and athletes the Heat Sheet gave, and the Info
+// column ready to show for a race of class raceClass.
+func lanesOf(entries map[int]store.ScheduleEntry, formers map[int]string, raceClass string) map[string]lane {
 	out := make(map[string]lane, len(entries))
 	for n, e := range entries {
 		out[strconv.Itoa(n)] = lane{School: e.SchoolName, AdditionalInfo: e.AdditionalInfo,
-			Status: string(e.Status), Seed: e.Seed, Athletes: e.Athletes, FormerName: formers[n]}
+			Status: string(e.Status), Seed: e.Seed, Athletes: e.Athletes, FormerName: formers[n],
+			Info: ptr(e.Info(raceClass))}
 	}
 	return out
 }
@@ -272,7 +281,7 @@ func toRace(pr publish.PublishableRace, entry publish.LedgerEntry) race {
 		Note:          pr.Note,
 		Revision:      entry.Revision,
 		PublishedAt:   entry.PublishedAt.UTC(),
-		Lanes:         lanesOf(pr.Lanes, pr.FormerNames),
+		Lanes:         lanesOf(pr.Lanes, pr.FormerNames, pr.BoatClass),
 		Results:       make([]result, 0, len(pr.Rows)),
 	}
 	if !pr.ApprovedAt.IsZero() {
@@ -348,3 +357,6 @@ func Read(path string) (publish.Published, error) {
 	}
 	return out, nil
 }
+
+// ptr returns a pointer to v, for an optional field that is always written.
+func ptr[T any](v T) *T { return &v }
