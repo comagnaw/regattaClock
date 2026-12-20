@@ -50,8 +50,9 @@ cloud-synced folder — and each runs regattaClock as a single **persona**:
   on-air windows OBS captures — a **wall clock** and the race's **lane
   assignments**, shown together by one button (the clock waits at zero and
   starts itself with the race), and its approved **results** in the web
-  results layout. All three are white on broadcast chroma green, so one
-  chroma key works for every window. It writes nothing.
+  results layout, plus a **results slideshow** that cycles every approved
+  result for a lunch or weather break. All are white on broadcast chroma
+  green, so one chroma key works for every window. It writes nothing.
 
 Every persona reads the one shared schedule and writes only its own file, so the
 teams never overwrite each other's work. Additional personas — for social media

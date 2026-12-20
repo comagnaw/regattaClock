@@ -65,6 +65,7 @@ type streamer struct {
 	windows [onAirCount]*onAirWindow
 
 	clockTime *canvas.Text
+	slides    *slideshow // the Results Slideshow window, apart from windows[]
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -110,6 +111,7 @@ func (r *Regatta) openOnAirWindows() {
 	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
 
 	r.onAir = s
+	s.slides = r.newSlideshow()
 	go s.runTicker()
 	applog.Info("on-air windows opened", "component", "streamer")
 }
@@ -156,13 +158,15 @@ func (r *Regatta) showOnAirWindow(w *onAirWindow) {
 // Wall Clock, then Lane Assignments, then Results, each frame touching the
 // one above. Every window has its spot whichever are open, so they never
 // shuffle. A stack taller than the screen keeps the last window on screen,
-// overlapping the one above.
+// overlapping the one above. The Results Slideshow takes the Results
+// window's spot: the two are used at different times.
 func (r *Regatta) placeOnAirWindow(w *onAirWindow) {
+	spot := min(w.kind, onAirResults)
 	var above float32
-	for _, o := range r.onAir.windows[:w.kind] {
+	for _, o := range r.onAir.windows[:spot] {
 		above += o.win.Canvas().Size().Height
 	}
-	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), above, w.win.Canvas().Size().Height, int(w.kind))
+	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), above, w.win.Canvas().Size().Height, int(spot))
 }
 
 // nativeHandle is a window's native handle (an NSWindow on macOS, an HWND on
@@ -206,10 +210,14 @@ func (r *Regatta) closeOnAirWindows() {
 		return
 	}
 	s.haltTicker()
+	s.slides.on = false
+	s.slides.haltRunner()
+	s.slides.win.win.Close()
 	for _, w := range s.windows {
 		w.win.Close()
 	}
 	r.onAir = nil
+	r.slideshowBtn = nil
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
@@ -286,6 +294,7 @@ func (r *Regatta) refreshOnAir() {
 		}
 	}
 	r.updateOnAirBanner()
+	r.refreshSlideshowButton()
 }
 
 func (r *Regatta) renderOnAir(w *onAirWindow) {
