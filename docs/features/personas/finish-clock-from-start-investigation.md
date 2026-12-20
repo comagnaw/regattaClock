@@ -98,7 +98,7 @@ This is the model this doc's request describes, and it changes the operator work
 
 ## Clock-skew and time-base risks
 
-The display would become `timesync.Ref().Corrected(time.Now()) − rec.Clock.Corrected(StartedAt)`. That is the formula [new/streamer.md](new/streamer.md) already specifies for the planned Streamer wall clock. Today only the winning time depends on cross-machine time; a race clock would put that dependence on screen.
+The display would become `timesync.Ref().Corrected(time.Now()) − rec.Clock.Corrected(StartedAt)`. That is the formula the Streamer wall clock uses ([README.md](README.md#streamer-stm)). Today only the winning time depends on cross-machine time; a race clock would put that dependence on screen.
 
 - **Uncorrected skew is invisible.** If NTP is pending or unreachable on both machines, both offsets are 0, so real skew goes undetected and no banner fires (`checkSkew`, `persist.go:241`). The display would just be wrong by the skew. The `WrittenAt` fallback check in `persona-plan.md` §2.1 has not been built.
 - **The offset re-measure steps the display.** `timesync` re-measures every 15 minutes (`DefaultInterval`). Freeze the `ClockRef` when the race clock starts, and compute from a monotonic base after that:

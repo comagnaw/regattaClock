@@ -15,7 +15,7 @@ publisher" from
 both are SOM; SOM is text-only. That doc also sketched a separate
 "social-image publisher" concept (PNG output); that concept is now
 superseded by **Streamer (STM)** — see
-[new/streamer.md](streamer.md), a standalone Executive-team persona
+[Streamer (STM)](../README.md#streamer-stm), a standalone Executive-team persona
 built specifically for a live OBS/YouTube feed, not a sidecar.
 
 ## Decisions made (author, 2026-09-16)
@@ -36,7 +36,7 @@ built specifically for a live OBS/YouTube feed, not a sidecar.
   operator adds); STM's job is to take that **same shared text** and
   show it on the stream — the same underlying per-race, per-lane joined
   data, two different renderers. (Since 2026-12-19 STM draws it in a live
-  on-air window rather than a PNG.) See [new/streamer.md](streamer.md) for
+  on-air window rather than a PNG.) See [Streamer (STM)](../README.md#streamer-stm) for
   STM's own design, now scoped.
 - **X API authentication:** unresolved, and deliberately **not**
   researched as part of this doc — flagged as its own prerequisite
@@ -69,7 +69,7 @@ built specifically for a live OBS/YouTube feed, not a sidecar.
   rendering — plain ASCII-range text is sufficient; nothing in this
   design assumes emoji support anywhere in the edit box, the character
   count, or the eventual X post. Attach to a Start Timer or the
-  Director. The image path is [Streamer (STM)](streamer.md)'s job — it
+  Director. The image path is [Streamer (STM)](../README.md#streamer-stm)'s job — it
   shows the same joined data in a live on-air window, for its own
   OBS/YouTube feed use case, not for X; not designed further here.
 - **Entry:** No new entry point or challenge — it's a capability opened
