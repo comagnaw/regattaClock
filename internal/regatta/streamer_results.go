@@ -125,7 +125,7 @@ func onAirInfo(info string, e store.ScheduleEntry) string {
 }
 
 // resultsBody lays out the results window: the race title, then a table of
-// column headings over the rows, padded to onAirLaneRows rows so every race
+// column headings over the rows, both centred in the window, padded to onAirLaneRows rows so every race
 // fills the same box. Each column is as wide as its widest cell.
 func resultsBody(title string, rows [][]string) fyne.CanvasObject {
 	heading := text.OnAirHeading(title)
@@ -158,7 +158,7 @@ func resultsBody(title string, rows [][]string) fyne.CanvasObject {
 		}
 		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirColGap/2, onAirColGap/2), col))
 	}
-	body := container.NewVBox(heading, table)
+	body := container.NewVBox(heading, container.NewCenter(table))
 	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
 }
 

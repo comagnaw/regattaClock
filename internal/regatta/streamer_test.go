@@ -175,6 +175,7 @@ func TestStreamerRunClockGatedOnStart(t *testing.T) {
 
 func TestStreamerClockRunClearKeepsWindowAndTitle(t *testing.T) {
 	sch := twoRaceSchedule()
+	sch.Races[0].Lanes[1] = store.ScheduleEntry{SchoolName: "A Very Long School Name Academy"}
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
 	titles := onAirTitles(r)
@@ -192,6 +193,16 @@ func TestStreamerClockRunClearKeepsWindowAndTitle(t *testing.T) {
 	}
 	if !strings.Contains(r.onAir.clockTitle.Text, "Race 1") {
 		t.Errorf("clock heading = %q, want the race title", r.onAir.clockTitle.Text)
+	}
+	clockSize, lanesSize := w.win.Canvas().Size(), r.onAir.windows[onAirLanes].win.Canvas().Size()
+	if clockSize.Width != lanesSize.Width {
+		t.Errorf("clock window width %v, want the lanes window's %v", clockSize.Width, lanesSize.Width)
+	}
+	if need := w.slot.Objects[0].MinSize(); clockSize.Width+1 < need.Width {
+		t.Errorf("clock window width %v cuts off its face %v", clockSize.Width, need.Width)
+	}
+	if need := w.slot.Objects[0].MinSize(); clockSize.Height > need.Height+1 || clockSize.Height+1 < need.Height {
+		t.Errorf("clock window height %v, want its face's %v", clockSize.Height, need.Height)
 	}
 
 	test.Tap(r.rows[1].clockBtn)
@@ -489,10 +500,17 @@ func TestStreamerRaceButtonsOpenAndRefreshWindows(t *testing.T) {
 	clockWin := r.onAir.windows[onAirClock]
 	title := clockWin.win.Title()
 
-	// Run Clock opens the hidden window with the race in it.
+	// Run Clock opens the hidden window with the race in it, moved to its
+	// stacking spot once (the test driver has no native window to move).
+	if clockWin.placed {
+		t.Error("clock window placed before it was first shown")
+	}
 	test.Tap(r.rows[1].clockBtn)
 	if !clockWin.visible || clockWin.race != 1 || len(clockWin.slot.Objects) == 0 {
 		t.Fatalf("Run Clock: visible %v, race %d", clockWin.visible, clockWin.race)
+	}
+	if !clockWin.placed {
+		t.Error("clock window not placed on first show")
 	}
 	for _, other := range []onAirKind{onAirLanes, onAirResults} {
 		if r.onAir.windows[other].visible {
@@ -538,7 +556,7 @@ func laneRowTexts(t *testing.T, w *onAirWindow) (string, []string) {
 	t.Helper()
 	padded := w.slot.Objects[0].(*fyne.Container)
 	box := padded.Objects[0].(*fyne.Container)
-	heading := box.Objects[0].(*canvas.Text).Text
+	heading := box.Objects[0].(*fyne.Container).Objects[0].(*canvas.Text).Text
 	var rows []string
 	for _, o := range box.Objects[1:] {
 		rows = append(rows, o.(*canvas.Text).Text)
@@ -560,6 +578,14 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	heading, rows := laneRowTexts(t, w)
 	if heading != "Race 1 - V8" {
 		t.Errorf("heading = %q", heading)
+	}
+	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
+	headingBox := box.Objects[0].(*fyne.Container)
+	if a := headingBox.Objects[0].(*canvas.Text).Alignment; a != fyne.TextAlignLeading {
+		t.Errorf("lanes heading alignment = %v, want leading, in line with the lanes", a)
+	}
+	if gap := box.Objects[1].Position().Y - (headingBox.Objects[0].Position().Y + headingBox.Objects[0].Size().Height); gap < onAirLanesHeadingGap {
+		t.Errorf("gap under the lanes heading = %v, want at least %v", gap, onAirLanesHeadingGap)
 	}
 	want := []string{"Lane 1 - A", "Lane 2 - B", "Lane 3 - C", "Lane 4 - D", "Lane 5 - A Very Long School Name Academy", " "}
 	if !reflect.DeepEqual(rows, want) {
@@ -602,7 +628,7 @@ func resultTable(t *testing.T, w *onAirWindow) (string, [][]string) {
 		t.Errorf("heading colour = %v, want white", heading.Color)
 	}
 	var cols [][]string
-	for _, padded := range box.Objects[1].(*fyne.Container).Objects {
+	for _, padded := range box.Objects[1].(*fyne.Container).Objects[0].(*fyne.Container).Objects {
 		var col []string
 		for _, o := range padded.(*fyne.Container).Objects[0].(*fyne.Container).Objects {
 			c := o.(*canvas.Text)
@@ -651,6 +677,17 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	}
 	if !reflect.DeepEqual(cols, want) {
 		t.Errorf("table =\n%q\nwant\n%q", cols, want)
+	}
+
+	// The table is centred under the title: the window is sized for the
+	// schedule's widest school, so this race's narrower table has room on
+	// both sides.
+	centre := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container).Objects[1].(*fyne.Container)
+	table := centre.Objects[0]
+	left := table.Position().X
+	right := centre.Size().Width - table.Position().X - table.Size().Width
+	if left <= 1 || left-right > 1 || right-left > 1 {
+		t.Errorf("results table margins left %v / right %v, want equal and non-zero (centred)", left, right)
 	}
 
 	// Sized at session start for the schedule, plus the long-name buffer.

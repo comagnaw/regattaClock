@@ -10,12 +10,14 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/clock"
 	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/nativewin"
 	"github.com/comagnaw/regattaClock/internal/persona"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/reader"
@@ -54,6 +56,7 @@ type onAirWindow struct {
 	print   string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
 	held    bool            // the race's data went away; the window holds its last content
 	visible bool            // on screen: opened by a race-tree button, hidden by its close button
+	placed  bool            // moved to its stacking spot; after that it stays wherever the STM puts it
 }
 
 // streamer is the STM session's on-air state. Everything but the clock fields
@@ -102,9 +105,11 @@ func (r *Regatta) openOnAirWindows() {
 	s.clockTitle.Color = uitheme.White
 	s.clockTime.Color = uitheme.White
 
-	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle,
-		fyne.NewSize(onAirClockWidth, onAirClockHeight))
-	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, r.lanesWindowSize())
+	// On-air window sizes are fixed, so an OBS crop and scale stay valid, and
+	// measured from the schedule. The clock is as wide as the lanes window.
+	lanes := r.lanesWindowSize()
+	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle, r.clockWindowSize(lanes.Width))
+	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, lanes)
 	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
 
 	r.onAir = s
@@ -129,17 +134,58 @@ func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *o
 	return ow
 }
 
-// showOnAirWindow brings an on-air window up if it is not on screen, then
-// hands focus back to the race tree, where the STM keeps working. A window
-// already on screen is left where it is: its content is refreshed in place.
+// showOnAirWindow brings an on-air window up if it is not on screen, in front
+// of the race tree while the race tree keeps the keyboard, where the STM keeps
+// working. The first time, it goes to its stacking spot (placeOnAirWindow);
+// after that it reopens wherever it was last. A window already on screen is
+// left where it is: its content is refreshed in place.
 func (r *Regatta) showOnAirWindow(w *onAirWindow) {
 	if w.visible {
 		return
 	}
 	w.visible = true
 	w.win.Show()
+	if !w.placed {
+		w.placed = true
+		r.placeOnAirWindow(w)
+	}
 	r.window.RequestFocus()
+	nativewin.Raise(nativeHandle(w.win))
 	applog.Info("on-air window shown", "component", "streamer", "window", w.name)
+}
+
+// placeOnAirWindow moves an on-air window to its spot in a stack down the
+// left edge of the race tree's monitor, from the top of its work area: the
+// Wall Clock, then Lane Assignments, then Results, each frame touching the
+// one above. Every window has its spot whichever are open, so they never
+// shuffle. A stack taller than the screen keeps the last window on screen,
+// overlapping the one above.
+func (r *Regatta) placeOnAirWindow(w *onAirWindow) {
+	var above float32
+	for _, o := range r.onAir.windows[:w.kind] {
+		above += o.win.Canvas().Size().Height
+	}
+	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), above, w.win.Canvas().Size().Height, int(w.kind))
+}
+
+// nativeHandle is a window's native handle (an NSWindow on macOS, an HWND on
+// Windows), or 0 where there is none - another platform, a window not yet
+// shown, or Fyne's test driver.
+func nativeHandle(w fyne.Window) uintptr {
+	nw, ok := w.(driver.NativeWindow)
+	if !ok {
+		return 0
+	}
+	var h uintptr
+	nw.RunNative(func(ctx any) {
+		switch c := ctx.(type) {
+		case driver.MacWindowContext:
+			h = c.NSWindow
+		case driver.WindowsWindowContext:
+			h = c.HWND
+		}
+	})
+	return h
 }
 
 // hideOnAirWindow is the on-air window's own close button: it hides the
@@ -259,11 +305,12 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 		s.clockTitle.Refresh()
 	}
 	if len(w.slot.Objects) == 0 {
-		w.slot.Add(container.NewCenter(container.NewVBox(s.clockTitle, s.clockTime)))
+		w.slot.Add(clockFace(s.clockTitle, s.clockTime))
 		// Without this, a window already on screen never repaints the face
 		// it just gained: later ticks refresh only the time text.
 		w.slot.Refresh()
 	}
+	growOnAirWindow(w, w.slot.Objects[0])
 
 	rec := r.primaryStart(w.race)
 	if !store.CanTrackWallClock(rec) {
@@ -278,6 +325,28 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 		s.clockTime.Text = clock.FormatElapsed(trueNow().Sub(base))
 		s.clockTime.Refresh()
 	}
+}
+
+// clockFace lays out the wall clock: the race title over the running time,
+// centred, with a small margin all round.
+func clockFace(title, elapsed *canvas.Text) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin),
+		container.NewCenter(container.NewVBox(title, elapsed)))
+}
+
+// clockWindowSize is the wall clock window: as wide as the lanes window
+// (width), or wider if the longest race title or the clock face needs it, and
+// as tall as the title over the clock face.
+func (r *Regatta) clockWindowSize(width float32) fyne.Size {
+	title := text.OnAirHeading(common.EmptyString)
+	for _, race := range r.RegattaData.Races {
+		if t := race.RaceTitle(); fyne.MeasureText(t, title.TextSize, title.TextStyle).Width >
+			fyne.MeasureText(title.Text, title.TextSize, title.TextStyle).Width {
+			title.Text = t
+		}
+	}
+	size := clockFace(title, text.OnAirClock(onAirTimeSample)).MinSize()
+	return fyne.NewSize(max(width, size.Width), size.Height)
 }
 
 // renderLanes shows the race's lane assignments. A race that left the
@@ -309,12 +378,13 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 const onAirLaneRows = 6
 
 // lanesBody lays out the lanes window's content: the race title directly over
-// the lane rows, top-aligned, padded to onAirLaneRows rows, with a small
+// the lane rows (onAirLanesHeadingGap below it) and left-aligned with them,
+// top-aligned, padded to onAirLaneRows rows, with a small
 // margin all round.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirHeading(title)
+	heading := text.OnAirHeadingLeading(title)
 	heading.Color = uitheme.White
-	body := container.NewVBox(heading)
+	body := container.NewVBox(container.New(layout.NewCustomPaddedLayout(0, onAirLanesHeadingGap, 0, 0), heading))
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
 		l := " " // an empty row keeps its height
 		if i < len(lines) {
@@ -343,7 +413,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.RaceTitle(), text.OnAirHeading("").TextSize)
+		title = wider(title, race.RaceTitle(), text.OnAirHeadingLeading("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}

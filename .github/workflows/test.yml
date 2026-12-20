@@ -96,6 +96,7 @@ jobs:
           go test `
             ./internal/applog/... `
             ./internal/filesystem/... `
+            ./internal/nativewin/... `
             ./internal/persona/... `
             ./internal/personacfg/... `
             ./internal/publish/... `
