@@ -281,3 +281,37 @@ func TestNoSkewBannerWhenOffsetsAgree(t *testing.T) {
 		t.Error("skew banner should stay hidden when offsets are within threshold")
 	}
 }
+
+// TestWinningTimeFrom - the Streamer's read of the first finish: the FT's own
+// derivation, ok only when both stamps are set and the value is one the FT
+// would pre-fill.
+func TestWinningTimeFrom(t *testing.T) {
+	start := time.Date(2026, 5, 1, 8, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { v := start.Add(d); return &v }
+	rec := store.StartRecord{RaceNumber: 1, StartedAt: &start}
+	cases := []struct {
+		name   string
+		rec    store.StartRecord
+		res    store.RaceResult
+		want   time.Duration
+		wantOK bool
+	}{
+		{"no first finish", rec, store.RaceResult{}, 0, false},
+		{"no start", store.StartRecord{}, store.RaceResult{FirstFinishAt: at(7 * time.Minute)}, 0, false},
+		{"plausible", rec, store.RaceResult{FirstFinishAt: at(7*time.Minute + 1200*time.Millisecond)}, 7*time.Minute + 1200*time.Millisecond, true},
+		{"negative", rec, store.RaceResult{FirstFinishAt: at(-time.Second)}, -time.Second, false},
+		{"stale start", rec, store.RaceResult{FirstFinishAt: at(2 * time.Hour)}, 2 * time.Hour, false},
+		{"offsets applied", store.StartRecord{StartedAt: &start, Clock: timesync.ClockRef{Offset: time.Second}},
+			store.RaceResult{FirstFinishAt: at(7 * time.Minute), FirstFinishClock: timesync.ClockRef{Offset: 3 * time.Second}},
+			7*time.Minute + 2*time.Second, true},
+	}
+	for _, c := range cases {
+		got, ok := WinningTimeFrom(c.rec, c.res)
+		if ok != c.wantOK || (c.want != 0 && got != c.want) {
+			t.Errorf("%s: WinningTimeFrom = %v, %v; want %v, %v", c.name, got, ok, c.want, c.wantOK)
+		}
+	}
+	if got := FormatWinningTime(7*time.Minute + 1200*time.Millisecond); got != "07:01.2" {
+		t.Errorf("FormatWinningTime = %q, want 07:01.2", got)
+	}
+}

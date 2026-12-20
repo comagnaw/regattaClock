@@ -129,7 +129,7 @@ func (c *Clock) syncAfterFirstFinish(rec store.StartRecord) {
 			c.setRaceCaption(common.RaceClockCaption + unverifiedSuffix(res.FirstFinishClock, rec.Clock))
 			return // keep counting from the base already set; no jump
 		}
-		wt := res.FirstFinishClock.Corrected(*res.FirstFinishAt).Sub(rec.Clock.Corrected(*rec.StartedAt))
+		wt := derivedWinningTime(rec, res)
 		if wt > 0 && wt <= maxPlausibleRace {
 			c.clockState.showFrom(c.clockState.splitStart().Add(-wt))
 			c.raceMode = raceClockFromStart

@@ -64,8 +64,9 @@ type onAirWindow struct {
 type streamer struct {
 	windows [onAirCount]*onAirWindow
 
-	clockTime *canvas.Text
-	slides    *slideshow // the Results Slideshow window, apart from windows[]
+	clockTime    *canvas.Text
+	clockWinning *canvas.Text // "Winning Time ..." under the clock; " " until the first finish
+	slides       *slideshow   // the Results Slideshow window, apart from windows[]
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -97,11 +98,13 @@ func (r *Regatta) openOnAirWindows() {
 		return
 	}
 	s := &streamer{
-		clockTime:  text.OnAirClock(common.EmptyString),
-		stopTicker: make(chan struct{}),
-		tickerDone: make(chan struct{}),
+		clockTime:    text.OnAirClock(common.EmptyString),
+		clockWinning: text.OnAirLineCenter(" "),
+		stopTicker:   make(chan struct{}),
+		tickerDone:   make(chan struct{}),
 	}
 	s.clockTime.Color = uitheme.White
+	s.clockWinning.Color = uitheme.White
 
 	// On-air window sizes are fixed, so an OBS crop and scale stay valid, and
 	// measured from the schedule. The clock is as wide as the lanes window.
@@ -314,8 +317,9 @@ func (r *Regatta) renderOnAir(w *onAirWindow) {
 // moves it live; a start the ST cleared puts it back to zero to wait again.
 func (r *Regatta) renderClock(w *onAirWindow) {
 	s := r.onAir
+	r.renderWinningTime(w.race)
 	if len(w.slot.Objects) == 0 {
-		w.slot.Add(clockFace(s.clockTime))
+		w.slot.Add(clockFace(s.clockTime, s.clockWinning))
 		// Without this, a window already on screen never repaints the face
 		// it just gained: later ticks refresh only the time text.
 		w.slot.Refresh()
@@ -339,18 +343,45 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 	}
 }
 
-// clockFace lays out the wall clock: the running time alone - the race title
-// is on the Lane Assignments window, which always shows the same race -
-// centred, with a small margin all round.
-func clockFace(elapsed *canvas.Text) fyne.CanvasObject {
+// renderWinningTime sets the line under the running clock. Once the race is
+// official it is the referee's winning time. Before that it is the time the
+// FT's First Finish press implies - the FT's own pre-filled value
+// (clock.WinningTimeFrom), live as soon as finish.json carries it - so viewers
+// see the winner's time while the clock runs on for the boats behind. Blank
+// (its height kept) until the first finish, for a cancelled race, or when the
+// start is too bad to derive from.
+func (r *Regatta) renderWinningTime(n int) {
+	res := r.primaryResult(n)
+	shown := " "
+	switch {
+	case res.Cancelled != nil:
+	case store.HasOfficialResult(res) && res.WinningTime != common.EmptyString:
+		shown = fmt.Sprintf(common.OnAirWinningTimeFormat, res.WinningTime)
+	default:
+		if wt, ok := clock.WinningTimeFrom(r.primaryStart(n), res); ok {
+			shown = fmt.Sprintf(common.OnAirWinningTimeFormat, clock.FormatWinningTime(wt))
+		}
+	}
+	if w := r.onAir.clockWinning; w.Text != shown {
+		w.Text = shown
+		w.Refresh()
+	}
+}
+
+// clockFace lays out the wall clock: the running time - the race title is on
+// the Lane Assignments window, which always shows the same race - over the
+// winning-time line, whose space is kept while it is blank so the window
+// never changes size; centred, with a small margin all round.
+func clockFace(elapsed, winning *canvas.Text) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin),
-		container.NewCenter(elapsed))
+		container.NewCenter(container.NewVBox(elapsed, winning)))
 }
 
 // clockWindowSize is the wall clock window: as wide as the lanes window
 // (width), or wider if the clock face needs it, and as tall as the face.
 func (r *Regatta) clockWindowSize(width float32) fyne.Size {
-	size := clockFace(text.OnAirClock(onAirTimeSample)).MinSize()
+	size := clockFace(text.OnAirClock(onAirTimeSample),
+		text.OnAirLineCenter(fmt.Sprintf(common.OnAirWinningTimeFormat, onAirTimeSample))).MinSize()
 	return fyne.NewSize(max(width, size.Width), size.Height)
 }
 

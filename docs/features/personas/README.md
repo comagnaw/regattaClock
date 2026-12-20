@@ -90,13 +90,22 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   its state; the two windows never show different races), and **Show / Clear Results** puts it on the Results
   window (an approved result, `store.HasOfficialResult`). The button for
   the race a window shows is highlighted.
-  - **Wall Clock:** a live `MM:SS.m` elapsed time alone, in the finish
-    timer's race-clock type, drawn larger; the race title is on the Lane
-    Assignments window beside it. The STM puts the race up before it
-    starts, while the crews are on the line: the clock waits at
-    `00:00.0` until the ST's start arrives (`store.CanTrackWallClock`),
-    then runs by itself. Elapsed time is NTP-corrected: this machine's
-    `timesync.Ref()` against the start record's own `ClockRef`.
+  - **Wall Clock:** a live `MM:SS.m` elapsed time, in the finish
+    timer's race-clock type, drawn larger, over a **Winning Time** line;
+    the race title is on the Lane Assignments window beside it. The STM
+    puts the race up before it starts, while the crews are on the line:
+    the clock waits at `00:00.0` until the ST's start arrives
+    (`store.CanTrackWallClock`), then runs by itself. Elapsed time is
+    NTP-corrected: this machine's `timesync.Ref()` against the start
+    record's own `ClockRef`. The clock keeps running after the finish, so
+    viewers can judge how far back each boat is, while the line under it
+    shows `Winning Time 07:01.2` as soon as the FT's First Finish reaches
+    `finish.json`: the time the FT pre-fills (`clock.WinningTimeFrom`,
+    the same derivation), following a re-time, then the referee's winning
+    time once official. It is blank before the first finish, for a
+    cancelled race, or when the start is too bad to derive from; its
+    space is kept, so the window never changes size. The FT writes
+    nothing extra for it.
   - **Lane Assignments:** laid out like the old lane-image PNGs: the
     race title in the same type as the lanes, a blank line, then
     `Lane N - School` in lane order, listed from the top in a six-lane box (a race with
