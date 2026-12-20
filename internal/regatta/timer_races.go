@@ -50,8 +50,7 @@ type raceRow struct {
 	resultsBtn *widget.Button // director, awards
 
 	// streamer: one toggle per on-air window (streamer.go)
-	clockBtn        *widget.Button
-	lanesBtn        *widget.Button
+	raceBtn         *widget.Button // Streamer: the Wall Clock and Lane Assignments together
 	onAirResultsBtn *widget.Button
 }
 
@@ -145,11 +144,10 @@ func (r *Regatta) newRaceRow(race reader.RaceData) *raceRow {
 	case persona.RoleStreamer:
 		// Labels and enablement come from refreshStreamerRow, which
 		// raceListBody calls straight after construction.
-		row.clockBtn = widget.NewButton(common.RunClockButtonText, func() { r.toggleOnAir(onAirClock, n) })
-		row.lanesBtn = widget.NewButton(common.ShowLanesButtonText, func() { r.toggleOnAir(onAirLanes, n) })
-		row.onAirResultsBtn = widget.NewButton(common.ShowResultsButtonText, func() { r.toggleOnAir(onAirResults, n) })
+		row.raceBtn = widget.NewButton(common.ShowRaceButtonText, func() { r.toggleOnAir(n, onAirClock, onAirLanes) })
+		row.onAirResultsBtn = widget.NewButton(common.ShowResultsButtonText, func() { r.toggleOnAir(n, onAirResults) })
 		action = fixedCell(streamerActionColWidth,
-			container.NewGridWithColumns(3, row.clockBtn, row.lanesBtn, row.onAirResultsBtn))
+			container.NewGridWithColumns(2, row.raceBtn, row.onAirResultsBtn))
 	}
 
 	var cells []fyne.CanvasObject

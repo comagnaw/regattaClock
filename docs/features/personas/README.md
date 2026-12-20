@@ -80,16 +80,19 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   and feed it three **on-air windows** that OBS captures with Window
   Capture: **Wall Clock**, **Lane Assignments** and **Results**. The
   race tree is the RD's read-only, primary-team progress tree, opened
-  wide enough for its columns, with three buttons per race:
-  **Run / Clear Clock** (enabled once the race has a recorded start,
-  `store.CanTrackWallClock`), **Show / Clear Lanes** (any race with
-  boats) and **Show / Clear Results** (an approved result,
-  `store.HasOfficialResult`). The button for the race a window shows is
-  highlighted.
-  - **Wall Clock:** the race title over a live `MM:SS.m` elapsed time in
-    the finish timer's race-clock type, drawn larger. Elapsed time is
-    NTP-corrected: this machine's `timesync.Ref()` against the start
-    record's own `ClockRef`.
+  wide enough for its columns, with two buttons per race:
+  **Show / Clear Race** puts the race on the Wall Clock *and* the Lane
+  Assignments window together (any race with boats; the two never show
+  different races), and **Show / Clear Results** puts it on the Results
+  window (an approved result, `store.HasOfficialResult`). The button for
+  the race a window shows is highlighted.
+  - **Wall Clock:** a live `MM:SS.m` elapsed time alone, in the finish
+    timer's race-clock type, drawn larger; the race title is on the Lane
+    Assignments window beside it. The STM puts the race up before it
+    starts, while the crews are on the line: the clock waits at
+    `00:00.0` until the ST's start arrives (`store.CanTrackWallClock`),
+    then runs by itself. Elapsed time is NTP-corrected: this machine's
+    `timesync.Ref()` against the start record's own `ClockRef`.
   - **Lane Assignments:** the race title directly over `Lane N - School`
     in lane order, listed from the top in a six-lane box (a race with
     fewer lanes leaves empty rows at the bottom). Empty lanes are left
@@ -100,15 +103,17 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     with EXH, then the other lanes with SCR). Info is the seed and the
     printed info, without the rowers' names the web page adds.
   - **What a window shows is the STM's choice.** Only those buttons
-    change which race a window shows. Switching a window to another race
-    asks first (Cancel leaves it as it was). Approval never stops the
-    clock. The chosen race's data stays live: a corrected start moves
-    the clock, a schedule change redraws the lanes, a revised approved
-    result redraws the results.
-  - **Holds:** if the chosen race's data goes away (its start is
-    cleared, its result is un-approved, or it leaves the schedule) the
-    window keeps what it last showed and a banner on the race tree says
-    so, until the STM clears or switches that window.
+    change which race a window shows. Switching to another race asks
+    first, once for the clock and lanes together (Cancel leaves them as
+    they were). Approval never stops the clock. The chosen race's data
+    stays live: the start arriving starts the clock, a corrected start
+    moves it, a cleared start puts it back to `00:00.0` to wait again, a
+    schedule change redraws the lanes, a revised approved result redraws
+    the results.
+  - **Holds:** if the chosen race's lanes or result go away (it leaves
+    the schedule, or its result is un-approved) the window keeps what it
+    last showed and a banner on the race tree says so, until the STM
+    clears or switches that window.
 - **Does not:** Write any file — no timing data, schedule or images
   (`Session.WritePath()` is `""`). Show a result before it is approved.
   Draw a dialog in an on-air window: every dialog is parented to the race

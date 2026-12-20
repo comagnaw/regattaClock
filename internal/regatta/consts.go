@@ -92,10 +92,10 @@ const (
 	// the button plus the inset).
 	viewResultsColWidth = float32(140)
 
-	// streamerActionColWidth - the Streamer row's three on-air toggles (Run /
-	// Clear Clock, Show / Clear Lanes, Show / Clear Results), equal cells sized
-	// for the widest label, "Clear Results".
-	streamerActionColWidth = float32(390)
+	// streamerActionColWidth - the Streamer row's two on-air toggles (Show /
+	// Clear Race, Show / Clear Results), equal cells sized for the widest
+	// label, "Clear Results".
+	streamerActionColWidth = float32(260)
 
 	// onAirMargin - the small margin around an on-air window's content.
 	onAirMargin = float32(12)
