@@ -144,8 +144,9 @@ func TestDirectorRow_ScheduledTime(t *testing.T) {
 	})
 	r.raceListBody()
 
-	if got := r.rows[1].scheduledTime.Text; got != "09:00 AM" {
-		t.Errorf("scheduled time = %q, want %q", got, "09:00 AM")
+	// Shown in 24-hour form, as the standard Heat Sheet prints it (reader.Time24).
+	if got := r.rows[1].scheduledTime.Text; got != "09:00" {
+		t.Errorf("scheduled time = %q, want %q", got, "09:00")
 	}
 }
 

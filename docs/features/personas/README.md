@@ -107,10 +107,8 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     space is kept, so the window never changes size. The FT writes
     nothing extra for it.
   - **Titles:** the Lane Assignments, Results and slideshow windows
-    title a race `#5 M-1x Heat 1` (`reader.RaceData.OnAirTitle`):
-    `RaceTitle`'s number, class and flight without the word "Race" or
-    the " - " between them. Only the Streamer uses it; the FT, the
-    approval windows and published results keep `Race 5 - M-1x - Heat 1`.
+    title a race `#5 09:42 M-1x Heat 1`, the app's one race title
+    (see [Race titles](#race-titles)).
   - **Info:** the Lane Assignments and Results windows show the same
     Info as the published web results (`reader.EntryInfo`): the seed,
     then what tells the boat apart (`Qualifier`: another class than the
@@ -225,6 +223,26 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 - In every race tree, a race's **On the Water** status slowly pulses, dimming toward the window (brand blue on dark, muted grey-navy on light), until it is stopped, saved, approved or cancelled ([race-state-machine.md](closed/race-state-machine.md)).
 - On restart, hydrate each persona’s view from its already-saved data.
 - Do not auto-restore the last session from preferences alone; choose a persona and confirm the regatta each launch. The one exception is the Regatta Director's opt-in "resume" shortcut.
+
+## Race titles
+
+Every window in the app titles a race the same way,
+`reader.RaceData.RaceTitle`: `#7 09:42 W-1-4+ Heat 2` - the race number, the
+scheduled time, the boat class and the flight, each left out when empty.
+That covers the FT's clock banner (`Timing for #7 09:42 W-1-4+ Heat 2`), the
+Referee Approval, Compare and View Results windows, and the Streamer's
+on-air windows.
+
+- **24-hour time,** as the standard Heat Sheet prints it (`reader.Time24`):
+  `09:42 AM` and `9:42` show as `09:42`, `1:15 PM` as `13:15`; text it cannot
+  read is shown as printed. The race tree's Time column uses the same form.
+- **The race tree** shows `RaceDetail` (`W-1-4+ Heat 2`) beside its own
+  number and Time columns.
+- **Published results keep their title,** `reader.RaceData.PublishedTitle`:
+  `Race 7 - W-1-4+ - Heat 2`, the form every published web file and the
+  converted archive carry, so the results page reads alike across them.
+  `publish.Revision` fingerprints that title, so the app's new title does not
+  move a published race's revision (turning Published to Re-publish).
 
 ## Startup (high level)
 

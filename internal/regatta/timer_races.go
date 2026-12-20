@@ -84,8 +84,8 @@ func (r *Regatta) raceListBody() *container.Scroll {
 
 // newRaceRow builds one race's row: Race number, then Scheduled Time
 // (left-anchored, fixed width) - Title (flexible width, fills the middle,
-// RaceDetail() rather than RaceTitle() since the race number already has
-// its own column) - the role's action, then Restarts, Start Time, Winning
+// RaceDetail() rather than RaceTitle() since the race number and time
+// already have their own columns) - the role's action, then Restarts, Start Time, Winning
 // Time, Status (right-anchored). Every role shows the same data columns in
 // the same order; only the action cell differs per role (Start/Clear/Restore
 // for the ST, Time Race for the FT, none for the read-only RD). This is the

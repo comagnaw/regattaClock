@@ -495,14 +495,14 @@ func TestOnScheduleChangedRefreshesTitleInPlace(t *testing.T) {
 	next := *sch
 	next.Races = append([]store.ScheduleRace(nil), sch.Races...)
 	next.Races[0].BoatClass = "JV8"
-	next.Races[0].ScheduledTime = "09:30 AM"
+	next.Races[0].ScheduledTime = "1:30 PM"
 
 	r.onScheduleChanged(&next)
 
 	if !strings.Contains(r.rows[1].title.Text, "JV8") {
 		t.Errorf("row 1 title = %q, want it to reflect the new class", r.rows[1].title.Text)
 	}
-	if r.rows[1].scheduledTime.Text != "09:30 AM" {
+	if r.rows[1].scheduledTime.Text != "13:30" {
 		t.Errorf("row 1 scheduled time = %q, want it to reflect the reload", r.rows[1].scheduledTime.Text)
 	}
 }
