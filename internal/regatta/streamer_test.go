@@ -191,9 +191,10 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 	if got := r.onAir.clockTime.Text; !strings.HasPrefix(got, "02:0") {
 		t.Errorf("elapsed = %q, want about two minutes", got)
 	}
-	// The clock shows the time alone: the title is on the lanes window.
-	if got := onAirTexts(t, w.slot); len(got) != 1 || got[0] != r.onAir.clockTime.Text {
-		t.Errorf("clock window texts = %q, want the time alone", got)
+	// The clock shows the time, over a winning-time line kept blank until the
+	// first finish - no title: that is on the lanes window.
+	if got := onAirTexts(t, w.slot); len(got) != 2 || got[0] != r.onAir.clockTime.Text || got[1] != " " {
+		t.Errorf("clock window texts = %q, want the time over a blank winning-time line", got)
 	}
 	clockSize, lanesSize := w.win.Canvas().Size(), r.onAir.windows[onAirLanes].win.Canvas().Size()
 	if clockSize.Width != lanesSize.Width {
@@ -789,5 +790,58 @@ func TestStreamerShowRaceOffOnceRaceIsOver(t *testing.T) {
 	}}, finishLog())
 	if b := r.rows[1].raceBtn; b.Disabled() {
 		t.Error("Show Race disabled for a stopped race awaiting a re-row")
+	}
+}
+
+// TestStreamerClockShowsWinningTime - the line under the running clock: blank
+// until the FT's First Finish reaches finish.json, then the winning time it
+// implies (the FT's own pre-filled value), following a re-time; the referee's
+// winning time once official; blank again for a cancelled race. The clock
+// keeps running throughout, and the window never changes size.
+func TestStreamerClockShowsWinningTime(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	rec := startedRec(1, 8)
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: rec}}, nil)
+	test.Tap(r.rows[1].raceBtn)
+	w := r.onAir.windows[onAirClock]
+	size := w.win.Canvas().Size()
+	line := func() string { return r.onAir.clockWinning.Text }
+
+	if line() != " " {
+		t.Errorf("before the first finish: %q, want blank", line())
+	}
+
+	at := func(d time.Duration) *time.Time { v := rec.StartedAt.Add(d); return &v }
+	first := store.RaceResult{RaceNumber: 1, FirstFinishAt: at(7*time.Minute + 1200*time.Millisecond)}
+	pushPrimary(r, nil, finishLog(first))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:01.2"); line() != want {
+		t.Errorf("after First Finish: %q, want %q", line(), want)
+	}
+	if !r.onAir.clockOn || !strings.HasPrefix(r.onAir.clockTime.Text, "08:0") {
+		t.Errorf("the clock stopped or moved at the first finish: %q running %v", r.onAir.clockTime.Text, r.onAir.clockOn)
+	}
+
+	first.FirstFinishAt = at(7*time.Minute + 3500*time.Millisecond) // the FT re-times
+	pushPrimary(r, nil, finishLog(first))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:03.5"); line() != want {
+		t.Errorf("after a re-time: %q, want %q", line(), want)
+	}
+
+	official := first
+	official.Approved, official.WinningTime = true, "07:03.4" // the referee's edit
+	pushPrimary(r, nil, finishLog(official))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:03.4"); line() != want {
+		t.Errorf("once official: %q, want the referee's %q", line(), want)
+	}
+
+	official.Cancelled = &store.Cancellation{Reason: "Weather"}
+	pushPrimary(r, nil, finishLog(official))
+	if line() != " " {
+		t.Errorf("cancelled: %q, want blank", line())
+	}
+
+	if got := w.win.Canvas().Size(); got != size {
+		t.Errorf("clock window resized from %v to %v by the winning-time line", size, got)
 	}
 }

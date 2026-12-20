@@ -240,8 +240,11 @@ const (
 
 	// OnAirLaneFormat - one lane-assignment line. Args: lane, school.
 	// OnAirScratchedFormat is appended to a scratched lane. Arg: status mark.
-	OnAirLaneFormat      = "Lane %d - %s"
-	OnAirScratchedFormat = " (%s)"
+	OnAirLaneFormat = "Lane %d - %s"
+	// OnAirWinningTimeFormat - the line under the Streamer's running wall
+	// clock once the first boat is in. Arg: winning time ("07:01.2").
+	OnAirWinningTimeFormat = "Winning Time %s"
+	OnAirScratchedFormat   = " (%s)"
 
 	// Streamer race-tree buttons: Show / Clear Race toggles the Wall Clock and
 	// Lane Assignments windows together between this race and blank; Show /
