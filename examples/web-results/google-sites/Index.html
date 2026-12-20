@@ -278,9 +278,14 @@
     return r.place || (l.status === "EXH" ? "EXH" : "");
   }
 
-  // The Info column: the entry's seed, its printed info (without the seed
-  // number the Heat Sheet printed there) and the rowers' names.
+  // The Info column. A file published by regattaClock 0.20 or later carries
+  // it ready to show (lane.info: the seed, the printed info without the race's
+  // own class or a scratch / exhibition word, and the rowers' names - the same
+  // text the stream shows). An older file has no info, so it is built here
+  // from the seed, the printed info (without the seed number the Heat Sheet
+  // printed there) and the rowers' names.
   function infoText(info, l) {
+    if (l && typeof l.info === "string") { return l.info; }
     var parts = [];
     var rest = info || "";
     if (l.seed !== undefined && l.seed !== null) {

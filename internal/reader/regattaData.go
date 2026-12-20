@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/comagnaw/regattaClock/internal/common"
 )
@@ -171,8 +172,28 @@ func newRaceData(raceNum int) RaceData {
 	}
 }
 
-// RaceTitle create the race title text
+// RaceTitle is the race's title everywhere in the app - the FT's clock
+// banner, the approval and Compare windows, View Results and the Streamer's
+// on-air windows: "#7 09:42 W-1-4+ Heat 2" - the race number, the scheduled
+// time in 24-hour form (Time24), the boat class and the flight, each left out
+// when empty. Hyphens inside a class ("M-JR-4+") are the class's own.
+// Published results keep the older form: see PublishedTitle.
 func (r *RaceData) RaceTitle() string {
+	parts := []string{fmt.Sprintf("#%d", r.RaceNumber)}
+	for _, p := range []string{Time24(r.ScheduledTime), r.BoatClass, r.FlightInfo} {
+		if p != common.EmptyString {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// PublishedTitle is the title written into published web results ("Race 7 -
+// W-1-4+ - Heat 2") and fingerprinted in publish.Revision. It keeps the form
+// every published file and the converted archive already carry, so the
+// results page reads alike across old and new files and an upgrade does not
+// move every published race's revision (turning Published to Re-publish).
+func (r *RaceData) PublishedTitle() string {
 	titleText := fmt.Sprintf("Race %d", r.RaceNumber)
 	if r.BoatClass != common.EmptyString {
 		titleText = fmt.Sprintf("%s - %s", titleText, r.BoatClass)
@@ -183,33 +204,44 @@ func (r *RaceData) RaceTitle() string {
 	return titleText
 }
 
-// RaceDetail is RaceTitle() without the leading "Race N" - just the boat
-// class / flight info portion (e.g. "Varsity 8 - Heat 1"), empty if neither
-// is set. For a view that already has the race number in its own column
-// (the race tree), where repeating it in the title would be redundant.
-// Every other caller keeps using RaceTitle() unchanged.
+// RaceDetail is RaceTitle without the race number and time - just the boat
+// class and flight ("W-1-4+ Heat 2"), empty if neither is set. For the race
+// tree, whose own columns show the number and the time.
 func (r *RaceData) RaceDetail() string {
-	detail := common.EmptyString
-	if r.BoatClass != common.EmptyString {
-		detail = r.BoatClass
-	}
-	if r.FlightInfo != common.EmptyString {
-		if detail != common.EmptyString {
-			detail = fmt.Sprintf("%s - %s", detail, r.FlightInfo)
-		} else {
-			detail = r.FlightInfo
+	var parts []string
+	for _, p := range []string{r.BoatClass, r.FlightInfo} {
+		if p != common.EmptyString {
+			parts = append(parts, p)
 		}
 	}
-	return detail
+	return strings.Join(parts, " ")
 }
 
-// ScheduledTimeDisplay - the race's scheduled start time, or the shared "no
-// time" placeholder when the workbook did not have one for this race.
+// time24Layouts - the scheduled-time forms Time24 reads: the standard Heat
+// Sheet's 24-hour cell ("09:42", h:mm), and the 12-hour forms other sheets,
+// the sample generator and converted past results have carried.
+var time24Layouts = []string{"15:04", "15:04:05", "03:04 PM", "3:04 PM", "03:04PM", "3:04PM", "03:04:05 PM", "3:04:05 PM"}
+
+// Time24 is a scheduled time in 24-hour "HH:MM" form, as the standard Heat
+// Sheet prints it: "09:42 AM" and "9:42" become "09:42", "1:15 PM" becomes
+// "13:15". Text it cannot read is returned as printed, and "" stays "".
+func Time24(s string) string {
+	t := strings.TrimSpace(s)
+	for _, layout := range time24Layouts {
+		if v, err := time.Parse(layout, strings.ToUpper(t)); err == nil {
+			return v.Format("15:04")
+		}
+	}
+	return t
+}
+
+// ScheduledTimeDisplay - the race's scheduled start time in 24-hour form
+// (Time24), or the shared "no time" placeholder when the workbook did not have one for this race.
 func (r *RaceData) ScheduledTimeDisplay() string {
 	if r.ScheduledTime == common.EmptyString {
 		return common.NoStartTimeText
 	}
-	return r.ScheduledTime
+	return Time24(r.ScheduledTime)
 }
 
 // HasBoats - returns true if row from RaceData has boats
@@ -393,7 +425,13 @@ var reSpaces = regexp.MustCompile(`\s+`)
 // ("Heat 2"), an A/B or other note. Empty when nothing is left, as for most
 // boats. Display only: nothing is stored.
 func (r RaceData) Qualifier(lane int) string {
-	e := r.Lanes[lane]
+	return EntryQualifier(r.BoatClass, r.Lanes[lane])
+}
+
+// EntryQualifier is Qualifier for one entry in a race of class raceClass,
+// for a caller holding an entry rather than the race (the Streamer's
+// windows, the web results).
+func EntryQualifier(raceClass string, e RaceEntry) string {
 	info := e.AdditionalInfo
 	if detectStatus(info) == StatusScratched {
 		info = common.EmptyString
@@ -401,7 +439,7 @@ func (r RaceData) Qualifier(lane int) string {
 	info = reSeed.ReplaceAllString(info, common.EmptyString)
 	info = reExhibition.ReplaceAllString(info, common.EmptyString)
 	info = reEntryEvent.ReplaceAllStringFunc(info, func(ev string) string {
-		if sameClass(ev, r.BoatClass) {
+		if sameClass(ev, raceClass) {
 			return common.EmptyString
 		}
 		return ev
@@ -420,3 +458,21 @@ func (r RaceData) Qualifier(lane int) string {
 
 // QualifierSeparator joins the parts of a Qualifier.
 const QualifierSeparator = " · "
+
+// EntryInfo is the Info a regatta audience sees for an entry - the
+// Streamer's on-air windows and the published web results: its seed, then
+// its Qualifier, joined with QualifierSeparator ("Seed 3 · B boat ·
+// Smith"). The seed leads, as a final's seeding matters to viewers; the
+// Qualifier already leaves out what is shown elsewhere or is the race's own
+// (a scratch, the exhibition word, the race's own class). Display only.
+func EntryInfo(raceClass string, e RaceEntry) string {
+	q := EntryQualifier(raceClass, e)
+	if e.Seed == nil {
+		return q
+	}
+	seed := fmt.Sprintf(common.InfoSeedFormat, *e.Seed)
+	if q == common.EmptyString {
+		return seed
+	}
+	return seed + QualifierSeparator + q
+}

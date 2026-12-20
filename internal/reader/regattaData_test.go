@@ -155,7 +155,7 @@ func TestRaceData_RaceTitle(t *testing.T) {
 				BoatClass:  common.EmptyString,
 				FlightInfo: common.EmptyString,
 			},
-			expected: "Race 1",
+			expected: "#1",
 		},
 		{
 			name: "race with boat class",
@@ -165,7 +165,7 @@ func TestRaceData_RaceTitle(t *testing.T) {
 				BoatClass:  "Varsity 8",
 				FlightInfo: common.EmptyString,
 			},
-			expected: "Race 2 - Varsity 8",
+			expected: "#2 Varsity 8",
 		},
 		{
 			name: "race with flight info",
@@ -175,7 +175,7 @@ func TestRaceData_RaceTitle(t *testing.T) {
 				BoatClass:  common.EmptyString,
 				FlightInfo: "Heat 1",
 			},
-			expected: "Race 3 - Heat 1",
+			expected: "#3 Heat 1",
 		},
 		{
 			name: "race with both class and flight",
@@ -185,7 +185,7 @@ func TestRaceData_RaceTitle(t *testing.T) {
 				BoatClass:  "JV 4",
 				FlightInfo: "Final",
 			},
-			expected: "Race 4 - JV 4 - Final",
+			expected: "#4 JV 4 Final",
 		},
 		{
 			name: "race with zero boats",
@@ -195,7 +195,7 @@ func TestRaceData_RaceTitle(t *testing.T) {
 				BoatClass:  "Novice 8",
 				FlightInfo: "Semi-Final",
 			},
-			expected: "Race 5 - Novice 8 - Semi-Final",
+			expected: "#5 Novice 8 Semi-Final",
 		},
 	}
 
@@ -233,7 +233,7 @@ func TestRaceData_RaceDetail(t *testing.T) {
 		{
 			name:     "both boat class and flight info",
 			race:     RaceData{RaceNumber: 4, BoatClass: "JV 4", FlightInfo: "Final"},
-			expected: "JV 4 - Final",
+			expected: "JV 4 Final",
 		},
 	}
 
@@ -254,9 +254,9 @@ func TestRaceData_ScheduledTimeDisplay(t *testing.T) {
 		expected string
 	}{
 		{
-			name:     "scheduled time set",
+			name:     "12-hour scheduled time shown in 24-hour form",
 			race:     RaceData{ScheduledTime: "09:00 AM"},
-			expected: "09:00 AM",
+			expected: "09:00",
 		},
 		{
 			name:     "24h scheduled time set",
@@ -603,5 +603,88 @@ func TestRaceData_Qualifier(t *testing.T) {
 			t.Errorf("%s lane %d (%q / %q): Qualifier = %q, want %q", c.race.BoatClass, c.lane,
 				c.race.Lanes[c.lane].AdditionalInfo, c.race.Lanes[c.lane].Athletes, got, c.want)
 		}
+	}
+}
+
+// TestEntryInfo - the Info a regatta audience sees: the seed, then the
+// Qualifier (what tells the boat apart, without noise or the race's own
+// class), so A/B boats, another class and rowers' names show, and SCR / EXH
+// words, a repeated class and a printed seed number do not.
+func TestEntryInfo(t *testing.T) {
+	seed3 := 3
+	cases := []struct {
+		name string
+		e    RaceEntry
+		want string
+	}{
+		{"nothing", RaceEntry{}, ""},
+		{"race's own class", RaceEntry{AdditionalInfo: "M-1x"}, ""},
+		{"scratched", RaceEntry{AdditionalInfo: "SCRATCHED"}, ""},
+		{"exhibition word, own class", RaceEntry{AdditionalInfo: "M-1x   Exhibition"}, ""},
+		{"another class", RaceEntry{AdditionalInfo: "M-JR-1x"}, "M-JR-1x"},
+		{"A boat", RaceEntry{AdditionalInfo: "A"}, "A"},
+		{"rower", RaceEntry{AdditionalInfo: "M-1x", Athletes: "Smith"}, "Smith"},
+		{"class and rower", RaceEntry{AdditionalInfo: "M-JR-1x", Athletes: "Smith"}, "M-JR-1x · Smith"},
+		{"seed only", RaceEntry{AdditionalInfo: "3", Seed: &seed3}, "Seed 3"},
+		{"seed, B boat, rower", RaceEntry{AdditionalInfo: "3 B boat", Seed: &seed3, Athletes: "Smith"}, "Seed 3 · B boat · Smith"},
+		{"leftover note kept", RaceEntry{AdditionalInfo: "Ehibition"}, "Ehibition"},
+	}
+	for _, c := range cases {
+		if got := EntryInfo("M-1x", c.e); got != c.want {
+			t.Errorf("%s (%q): EntryInfo = %q, want %q", c.name, c.e.AdditionalInfo, got, c.want)
+		}
+	}
+}
+
+func TestRaceData_Titles(t *testing.T) {
+	cases := []struct {
+		rd                       RaceData
+		title, published, detail string
+	}{
+		{RaceData{RaceNumber: 7, ScheduledTime: "09:42 AM", BoatClass: "W-1-4+", FlightInfo: "Heat 2"},
+			"#7 09:42 W-1-4+ Heat 2", "Race 7 - W-1-4+ - Heat 2", "W-1-4+ Heat 2"},
+		{RaceData{RaceNumber: 5, ScheduledTime: "13:15", BoatClass: "M-JR-4+", FlightInfo: "Final"},
+			"#5 13:15 M-JR-4+ Final", "Race 5 - M-JR-4+ - Final", "M-JR-4+ Final"},
+		{RaceData{RaceNumber: 12, BoatClass: "W-1x"}, "#12 W-1x", "Race 12 - W-1x", "W-1x"},
+		{RaceData{RaceNumber: 3, ScheduledTime: "1:05 PM", FlightInfo: "Final"}, "#3 13:05 Final", "Race 3 - Final", "Final"},
+		{RaceData{RaceNumber: 9}, "#9", "Race 9", ""},
+	}
+	for _, c := range cases {
+		if got := c.rd.RaceTitle(); got != c.title {
+			t.Errorf("RaceTitle(%+v) = %q, want %q", c.rd, got, c.title)
+		}
+		if got := c.rd.PublishedTitle(); got != c.published {
+			t.Errorf("PublishedTitle(%+v) = %q, want %q (the published form must not change)", c.rd, got, c.published)
+		}
+		if got := c.rd.RaceDetail(); got != c.detail {
+			t.Errorf("RaceDetail(%+v) = %q, want %q", c.rd, got, c.detail)
+		}
+	}
+}
+
+func TestTime24(t *testing.T) {
+	cases := map[string]string{
+		"09:42":       "09:42",
+		"9:42":        "09:42",
+		"13:15":       "13:15",
+		"09:42 AM":    "09:42",
+		"9:42 am":     "09:42",
+		"12:05 PM":    "12:05",
+		"12:05 AM":    "00:05",
+		"1:15 PM":     "13:15",
+		"01:15PM":     "13:15",
+		"09:42:00":    "09:42",
+		"":            "",
+		"  10:10 AM ": "10:10",
+		"TBD":         "TBD",
+		"after lunch": "after lunch",
+	}
+	for in, want := range cases {
+		if got := Time24(in); got != want {
+			t.Errorf("Time24(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := (&RaceData{ScheduledTime: "1:15 PM"}).ScheduledTimeDisplay(); got != "13:15" {
+		t.Errorf("ScheduledTimeDisplay = %q, want 13:15 (the race tree's Time column)", got)
 	}
 }

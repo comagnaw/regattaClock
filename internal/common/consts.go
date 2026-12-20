@@ -230,18 +230,20 @@ const (
 	// a break scene in OBS.
 	OnAirSlideshowTitle = "Results Slideshow"
 
-	// OnAirInfoSeparator joins the parts of a results row's Info cell, and
-	// OnAirSeedFormat is its seed part (arg: seed), both as the web results
-	// page writes them.
-	OnAirInfoSeparator = " · "
-	OnAirSeedFormat    = "Seed %d"
+	// InfoSeedFormat - the seed part of the Info a regatta audience sees
+	// (reader.EntryInfo: the Streamer's windows and the web results). Arg: seed.
+	InfoSeedFormat = "Seed %d"
 	// OnAirLane is the results window's Lane column heading.
 	OnAirLane = "Lane"
 
-	// OnAirLaneFormat - one lane-assignment line. Args: lane, school.
-	// OnAirScratchedFormat is appended to a scratched lane. Arg: status mark.
-	OnAirLaneFormat      = "Lane %d - %s"
-	OnAirScratchedFormat = " (%s)"
+	// OnAirLaneFormat - one lane-assignment line, "1  Robinson". Args: lane,
+	// school. OnAirLaneNoteFormat is appended when the lane has a status or
+	// Info: "3  Robinson (SCR)", "4  Oakton (EXH · B boat)". Arg: the notes.
+	OnAirLaneFormat     = "%d  %s"
+	OnAirLaneNoteFormat = " (%s)"
+	// OnAirWinningTimeFormat - the line under the Streamer's running wall
+	// clock once the first boat is in. Arg: winning time ("07:01.2").
+	OnAirWinningTimeFormat = "Winning Time %s"
 
 	// Streamer race-tree buttons: Show / Clear Race toggles the Wall Clock and
 	// Lane Assignments windows together between this race and blank; Show /

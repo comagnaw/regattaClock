@@ -64,8 +64,9 @@ type onAirWindow struct {
 type streamer struct {
 	windows [onAirCount]*onAirWindow
 
-	clockTime *canvas.Text
-	slides    *slideshow // the Results Slideshow window, apart from windows[]
+	clockTime    *canvas.Text
+	clockWinning *canvas.Text // "Winning Time ..." under the clock; " " until the first finish
+	slides       *slideshow   // the Results Slideshow window, apart from windows[]
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -97,11 +98,13 @@ func (r *Regatta) openOnAirWindows() {
 		return
 	}
 	s := &streamer{
-		clockTime:  text.OnAirClock(common.EmptyString),
-		stopTicker: make(chan struct{}),
-		tickerDone: make(chan struct{}),
+		clockTime:    text.OnAirClock(common.EmptyString),
+		clockWinning: text.OnAirLineCenter(" "),
+		stopTicker:   make(chan struct{}),
+		tickerDone:   make(chan struct{}),
 	}
 	s.clockTime.Color = uitheme.White
+	s.clockWinning.Color = uitheme.White
 
 	// On-air window sizes are fixed, so an OBS crop and scale stay valid, and
 	// measured from the schedule. The clock is as wide as the lanes window.
@@ -314,8 +317,9 @@ func (r *Regatta) renderOnAir(w *onAirWindow) {
 // moves it live; a start the ST cleared puts it back to zero to wait again.
 func (r *Regatta) renderClock(w *onAirWindow) {
 	s := r.onAir
+	r.renderWinningTime(w.race)
 	if len(w.slot.Objects) == 0 {
-		w.slot.Add(clockFace(s.clockTime))
+		w.slot.Add(clockFace(s.clockTime, s.clockWinning))
 		// Without this, a window already on screen never repaints the face
 		// it just gained: later ticks refresh only the time text.
 		w.slot.Refresh()
@@ -339,18 +343,45 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 	}
 }
 
-// clockFace lays out the wall clock: the running time alone - the race title
-// is on the Lane Assignments window, which always shows the same race -
-// centred, with a small margin all round.
-func clockFace(elapsed *canvas.Text) fyne.CanvasObject {
+// renderWinningTime sets the line under the running clock. Once the race is
+// official it is the referee's winning time. Before that it is the time the
+// FT's First Finish press implies - the FT's own pre-filled value
+// (clock.WinningTimeFrom), live as soon as finish.json carries it - so viewers
+// see the winner's time while the clock runs on for the boats behind. Blank
+// (its height kept) until the first finish, for a cancelled race, or when the
+// start is too bad to derive from.
+func (r *Regatta) renderWinningTime(n int) {
+	res := r.primaryResult(n)
+	shown := " "
+	switch {
+	case res.Cancelled != nil:
+	case store.HasOfficialResult(res) && res.WinningTime != common.EmptyString:
+		shown = fmt.Sprintf(common.OnAirWinningTimeFormat, res.WinningTime)
+	default:
+		if wt, ok := clock.WinningTimeFrom(r.primaryStart(n), res); ok {
+			shown = fmt.Sprintf(common.OnAirWinningTimeFormat, clock.FormatWinningTime(wt))
+		}
+	}
+	if w := r.onAir.clockWinning; w.Text != shown {
+		w.Text = shown
+		w.Refresh()
+	}
+}
+
+// clockFace lays out the wall clock: the running time - the race title is on
+// the Lane Assignments window, which always shows the same race - over the
+// winning-time line, whose space is kept while it is blank so the window
+// never changes size; centred, with a small margin all round.
+func clockFace(elapsed, winning *canvas.Text) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin),
-		container.NewCenter(elapsed))
+		container.NewCenter(container.NewVBox(elapsed, winning)))
 }
 
 // clockWindowSize is the wall clock window: as wide as the lanes window
 // (width), or wider if the clock face needs it, and as tall as the face.
 func (r *Regatta) clockWindowSize(width float32) fyne.Size {
-	size := clockFace(text.OnAirClock(onAirTimeSample)).MinSize()
+	size := clockFace(text.OnAirClock(onAirTimeSample),
+		text.OnAirLineCenter(fmt.Sprintf(common.OnAirWinningTimeFormat, onAirTimeSample))).MinSize()
 	return fyne.NewSize(max(width, size.Width), size.Height)
 }
 
@@ -382,12 +413,18 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 // leaves the rows below empty, so every race fills the same box.
 const onAirLaneRows = 6
 
+// onAirLanesTitleIndent - the four spaces that indent the lanes window's
+// title past the lane numbers, so the title stands apart from the rows
+// without being centred far from them.
+const onAirLanesTitleIndent = "    "
+
 // lanesBody lays out the lanes window's content as the old lane-image PNGs
-// did: the race title in the same type as the lane rows, a blank line, then
-// the rows, all left-aligned and top-aligned, padded to onAirLaneRows rows,
-// with a small margin all round. The blank line is what sets the title apart.
+// did: the race title in the same type as the lane rows, indented four
+// spaces, a blank line, then the rows, left-aligned and top-aligned, padded
+// to onAirLaneRows rows, with a small margin all round. The indent and the
+// blank line are what set the title apart.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirLine(title)
+	heading := text.OnAirLine(onAirLanesTitleIndent + title)
 	heading.Color = uitheme.White
 	body := container.NewVBox(heading, text.OnAirLine(" ")) // " ": the blank line keeps its height
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
@@ -427,8 +464,10 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 	return fyne.NewSize(size.Width+onAirLanesWidthBuffer, size.Height)
 }
 
-// laneLines is the race's lanes in order, skipping a lane with no school and
-// marking a scratched lane rather than showing it as racing.
+// laneLines is the race's lanes in order, "1  Robinson", skipping a lane
+// with no school. In brackets after the school: the lane's status (SCR, EXH)
+// - this window has no place column, so a scratch must not look like a boat
+// racing - then its Info (reader.EntryInfo), as the web results show it.
 func laneLines(race reader.RaceData) []string {
 	var lines []string
 	for lane, e := range race.OrderedLanes() {
@@ -436,8 +475,15 @@ func laneLines(race reader.RaceData) []string {
 			continue
 		}
 		line := fmt.Sprintf(common.OnAirLaneFormat, lane, e.SchoolName)
-		if e.Status == reader.StatusScratched {
-			line += fmt.Sprintf(common.OnAirScratchedFormat, reader.StatusScratched)
+		var notes []string
+		if e.Status != reader.StatusOK {
+			notes = append(notes, string(e.Status))
+		}
+		if info := reader.EntryInfo(race.BoatClass, e); info != common.EmptyString {
+			notes = append(notes, info)
+		}
+		if len(notes) > 0 {
+			line += fmt.Sprintf(common.OnAirLaneNoteFormat, strings.Join(notes, reader.QualifierSeparator))
 		}
 		lines = append(lines, line)
 	}
@@ -460,7 +506,7 @@ func (r *Regatta) renderResults(w *onAirWindow) {
 		w.print = print
 	}
 
-	body := resultsBody(pr.Title, onAirResultRows(pr))
+	body := resultsBody(onAirResultsTitle(pr), onAirResultRows(pr))
 	w.slot.RemoveAll()
 	w.slot.Add(body)
 	w.slot.Refresh()

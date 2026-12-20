@@ -130,7 +130,7 @@ func (c *Clock) deriveWinningTime() bool {
 
 	finish := res.FirstFinishClock.Corrected(*res.FirstFinishAt)
 	start := rec.Clock.Corrected(*rec.StartedAt)
-	wt := finish.Sub(start)
+	wt := derivedWinningTime(rec, res)
 
 	applog.Info("winning time derived", "component", "clock", "race", n,
 		"seconds", wt.Seconds(),
@@ -170,6 +170,33 @@ func (c *Clock) deriveWinningTime() bool {
 	}
 	return true
 }
+
+// derivedWinningTime is the winning time the first finish implies: the FT's
+// First Finish press minus the ST's start, each shifted by its own machine's
+// measured offset (persona-plan.md 2.1). Both stamps must be set. The one
+// formula behind the FT's pre-filled winning time, its race-clock display
+// (syncAfterFirstFinish) and the Streamer's on-air winning time
+// (WinningTimeFrom), so none of them can disagree.
+func derivedWinningTime(rec store.StartRecord, res store.RaceResult) time.Duration {
+	return res.FirstFinishClock.Corrected(*res.FirstFinishAt).Sub(rec.Clock.Corrected(*rec.StartedAt))
+}
+
+// WinningTimeFrom is the winning time race's first finish implies, for a
+// reader of the timing files (the Streamer) rather than the FT itself: ok is
+// false until both the start and the first finish are recorded, and for a
+// value the FT would not pre-fill either - zero or negative, or longer than
+// maxPlausibleRace (a bad or stale start).
+func WinningTimeFrom(rec store.StartRecord, res store.RaceResult) (time.Duration, bool) {
+	if rec.StartedAt == nil || res.FirstFinishAt == nil {
+		return 0, false
+	}
+	wt := derivedWinningTime(rec, res)
+	return wt, wt > 0 && wt <= maxPlausibleRace
+}
+
+// FormatWinningTime is a winning time as the FT's Winning Time field writes
+// it ("07:01.2").
+func FormatWinningTime(d time.Duration) string { return formatTime(d) }
 
 // noteWinningTime sets the helper line under the Winning Time field. An empty
 // message clears it; the line's space is reserved either way, so a note never

@@ -16,6 +16,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/persona"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
+	"github.com/comagnaw/regattaClock/internal/reader"
 	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
@@ -191,9 +192,10 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 	if got := r.onAir.clockTime.Text; !strings.HasPrefix(got, "02:0") {
 		t.Errorf("elapsed = %q, want about two minutes", got)
 	}
-	// The clock shows the time alone: the title is on the lanes window.
-	if got := onAirTexts(t, w.slot); len(got) != 1 || got[0] != r.onAir.clockTime.Text {
-		t.Errorf("clock window texts = %q, want the time alone", got)
+	// The clock shows the time, over a winning-time line kept blank until the
+	// first finish - no title: that is on the lanes window.
+	if got := onAirTexts(t, w.slot); len(got) != 2 || got[0] != r.onAir.clockTime.Text || got[1] != " " {
+		t.Errorf("clock window texts = %q, want the time over a blank winning-time line", got)
 	}
 	clockSize, lanesSize := w.win.Canvas().Size(), r.onAir.windows[onAirLanes].win.Canvas().Size()
 	if clockSize.Width != lanesSize.Width {
@@ -367,12 +369,12 @@ func TestStreamerLanesWindowLiveAndScratch(t *testing.T) {
 
 	test.Tap(r.rows[1].raceBtn)
 	got := onAirTexts(t, w.slot)
-	for _, want := range []string{"Race 1 - V8", "Lane 1 - A", "Lane 2 - B", "Lane 3 - Scratch U (SCR)"} {
+	for _, want := range []string{"#1 V8", "1  A", "2  B", "3  Scratch U (SCR)"} {
 		if !containsText(got, want) {
 			t.Errorf("lanes %v missing %q", got, want)
 		}
 	}
-	if containsText(got, "Lane 4") {
+	if containsText(got, "4  ") {
 		t.Errorf("lanes %v show an empty lane", got)
 	}
 
@@ -390,7 +392,7 @@ func TestStreamerLanesWindowLiveAndScratch(t *testing.T) {
 	sch3.Races[0].Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "A"}, 2: {SchoolName: "Q"}}
 	sch3.Races[0].BoatCount = 2
 	r.onScheduleChanged(&sch3)
-	if !containsText(onAirTexts(t, w.slot), "Lane 2 - Q") {
+	if !containsText(onAirTexts(t, w.slot), "2  Q") {
 		t.Errorf("lanes %v did not follow the schedule change", onAirTexts(t, w.slot))
 	}
 	if w.race != 1 {
@@ -583,7 +585,7 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	test.Tap(r.rows[1].raceBtn)
 
 	heading, rows := laneRowTexts(t, w)
-	if heading != "Race 1 - V8" {
+	if heading != onAirLanesTitleIndent+"#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
 	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
@@ -597,7 +599,7 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	if blank.Text != " " || blank.Size().Height != first.Size().Height {
 		t.Errorf("no full blank line under the title: %q, height %v vs a lane row's %v", blank.Text, blank.Size().Height, first.Size().Height)
 	}
-	want := []string{"Lane 1 - A", "Lane 2 - B", "Lane 3 - C", "Lane 4 - D", "Lane 5 - A Very Long School Name Academy", " "}
+	want := []string{"1  A", "2  B", "3  C", "4  D", "5  A Very Long School Name Academy", " "}
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("rows = %q, want %q (lane 6 empty at the bottom)", rows, want)
 	}
@@ -674,14 +676,16 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	w := r.onAir.windows[onAirResults]
 
 	heading, cols := resultTable(t, w)
-	if heading != "Race 1 - V8" {
+	if heading != "#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
+	// Info is reader.EntryInfo, as the web results now publish it: the seed
+	// and the printed note, and the rowers' names - for the EXH boat here.
 	want := [][]string{
 		{"Place", "1", "EXH", "2", "SCR", " ", " "},
 		{"Lane", "2", "4", "1", "3", " ", " "},
 		{"School", "B", "D", "A", "C", " ", " "},
-		{"Info", " ", " ", "Seed 3 · B boat", " ", " ", " "},
+		{"Info", " ", "Smith, Jones", "Seed 3 · B boat", " ", " ", " "},
 		{"Split", " ", "00:02.0", "00:04.0", " ", " ", " "},
 		{"Time", "07:01.0", "07:03.0", "07:05.0", " ", " ", " "},
 	}
@@ -711,26 +715,6 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	// Sized for the schedule's widest race, not the race on screen.
 	if want := r.resultsWindowSize(); have != want {
 		t.Errorf("results window %v, want the schedule-sized %v", have, want)
-	}
-}
-
-func TestOnAirInfo(t *testing.T) {
-	seed := 2
-	cases := []struct {
-		info string
-		e    store.ScheduleEntry
-		want string
-	}{
-		{"", store.ScheduleEntry{}, ""},
-		{"B boat", store.ScheduleEntry{}, "B boat"},
-		{"2 B boat", store.ScheduleEntry{Seed: &seed}, "Seed 2 · B boat"},
-		{"2", store.ScheduleEntry{Seed: &seed, Athletes: "Smith"}, "Seed 2"}, // rowers' names are not shown on air
-		{"B boat", store.ScheduleEntry{Athletes: "Smith, Jones, Brown, Lee"}, "B boat"},
-	}
-	for _, c := range cases {
-		if got := onAirInfo(c.info, c.e); got != c.want {
-			t.Errorf("onAirInfo(%q, %+v) = %q, want %q", c.info, c.e, got, c.want)
-		}
 	}
 }
 
@@ -789,5 +773,81 @@ func TestStreamerShowRaceOffOnceRaceIsOver(t *testing.T) {
 	}}, finishLog())
 	if b := r.rows[1].raceBtn; b.Disabled() {
 		t.Error("Show Race disabled for a stopped race awaiting a re-row")
+	}
+}
+
+// TestStreamerClockShowsWinningTime - the line under the running clock: blank
+// until the FT's First Finish reaches finish.json, then the winning time it
+// implies (the FT's own pre-filled value), following a re-time; the referee's
+// winning time once official; blank again for a cancelled race. The clock
+// keeps running throughout, and the window never changes size.
+func TestStreamerClockShowsWinningTime(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	rec := startedRec(1, 8)
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: rec}}, nil)
+	test.Tap(r.rows[1].raceBtn)
+	w := r.onAir.windows[onAirClock]
+	size := w.win.Canvas().Size()
+	line := func() string { return r.onAir.clockWinning.Text }
+
+	if line() != " " {
+		t.Errorf("before the first finish: %q, want blank", line())
+	}
+
+	at := func(d time.Duration) *time.Time { v := rec.StartedAt.Add(d); return &v }
+	first := store.RaceResult{RaceNumber: 1, FirstFinishAt: at(7*time.Minute + 1200*time.Millisecond)}
+	pushPrimary(r, nil, finishLog(first))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:01.2"); line() != want {
+		t.Errorf("after First Finish: %q, want %q", line(), want)
+	}
+	if !r.onAir.clockOn || !strings.HasPrefix(r.onAir.clockTime.Text, "08:0") {
+		t.Errorf("the clock stopped or moved at the first finish: %q running %v", r.onAir.clockTime.Text, r.onAir.clockOn)
+	}
+
+	first.FirstFinishAt = at(7*time.Minute + 3500*time.Millisecond) // the FT re-times
+	pushPrimary(r, nil, finishLog(first))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:03.5"); line() != want {
+		t.Errorf("after a re-time: %q, want %q", line(), want)
+	}
+
+	official := first
+	official.Approved, official.WinningTime = true, "07:03.4" // the referee's edit
+	pushPrimary(r, nil, finishLog(official))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:03.4"); line() != want {
+		t.Errorf("once official: %q, want the referee's %q", line(), want)
+	}
+
+	official.Cancelled = &store.Cancellation{Reason: "Weather"}
+	pushPrimary(r, nil, finishLog(official))
+	if line() != " " {
+		t.Errorf("cancelled: %q, want blank", line())
+	}
+
+	if got := w.win.Canvas().Size(); got != size {
+		t.Errorf("clock window resized from %v to %v by the winning-time line", size, got)
+	}
+}
+
+// TestStreamerLaneLinesShowStatusAndInfo - "1  School (notes)": the lane's
+// status (SCR, EXH) then its Info, in brackets; a boat with neither has none.
+func TestStreamerLaneLinesShowStatusAndInfo(t *testing.T) {
+	seed := 4
+	race := reader.RaceData{RaceNumber: 1, BoatClass: "M-1x", Lanes: map[int]reader.RaceEntry{
+		1: {SchoolName: "Robinson", AdditionalInfo: "M-1x"},
+		2: {SchoolName: "Oakton", AdditionalInfo: "B"},
+		3: {SchoolName: "Madison", AdditionalInfo: "SCRATCHED", Status: reader.StatusScratched},
+		4: {SchoolName: "Hylton", AdditionalInfo: "M-JR-1x Exhibition", Status: reader.StatusExhibition, Athletes: "Smith"},
+		5: {SchoolName: "Lake Braddock", AdditionalInfo: "4", Seed: &seed},
+	}}
+	want := []string{
+		"1  Robinson",
+		"2  Oakton (B)",
+		"3  Madison (SCR)",
+		"4  Hylton (EXH · M-JR-1x · Smith)",
+		"5  Lake Braddock (Seed 4)",
+	}
+	if got := laneLines(race); !reflect.DeepEqual(got, want) {
+		t.Errorf("laneLines =\n%q\nwant\n%q", got, want)
 	}
 }

@@ -90,23 +90,44 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   its state; the two windows never show different races), and **Show / Clear Results** puts it on the Results
   window (an approved result, `store.HasOfficialResult`). The button for
   the race a window shows is highlighted.
-  - **Wall Clock:** a live `MM:SS.m` elapsed time alone, in the finish
-    timer's race-clock type, drawn larger; the race title is on the Lane
-    Assignments window beside it. The STM puts the race up before it
-    starts, while the crews are on the line: the clock waits at
-    `00:00.0` until the ST's start arrives (`store.CanTrackWallClock`),
-    then runs by itself. Elapsed time is NTP-corrected: this machine's
-    `timesync.Ref()` against the start record's own `ClockRef`.
+  - **Wall Clock:** a live `MM:SS.m` elapsed time, in the finish
+    timer's race-clock type, drawn larger, over a **Winning Time** line;
+    the race title is on the Lane Assignments window beside it. The STM
+    puts the race up before it starts, while the crews are on the line:
+    the clock waits at `00:00.0` until the ST's start arrives
+    (`store.CanTrackWallClock`), then runs by itself. Elapsed time is
+    NTP-corrected: this machine's `timesync.Ref()` against the start
+    record's own `ClockRef`. The clock keeps running after the finish, so
+    viewers can judge how far back each boat is, while the line under it
+    shows `Winning Time 07:01.2` as soon as the FT's First Finish reaches
+    `finish.json`: the time the FT pre-fills (`clock.WinningTimeFrom`,
+    the same derivation), following a re-time, then the referee's winning
+    time once official. It is blank before the first finish, for a
+    cancelled race, or when the start is too bad to derive from; its
+    space is kept, so the window never changes size. The FT writes
+    nothing extra for it.
+  - **Titles:** the Lane Assignments, Results and slideshow windows
+    title a race `#5 09:42 M-1x Heat 1`, the app's one race title
+    (see [Race titles](#race-titles)).
+  - **Info:** the Lane Assignments and Results windows show the same
+    Info as the published web results (`reader.EntryInfo`): the seed,
+    then what tells the boat apart (`Qualifier`: another class than the
+    race's, an A/B or other note, the rowers' names), without what is
+    shown elsewhere or is the race's own (a scratch or exhibition word,
+    the race's own class). Unrecognised text is kept as printed.
   - **Lane Assignments:** laid out like the old lane-image PNGs: the
-    race title in the same type as the lanes, a blank line, then
-    `Lane N - School` in lane order, listed from the top in a six-lane box (a race with
-    fewer lanes leaves empty rows at the bottom). Empty lanes are left
-    out; a scratched lane is marked `(SCR)`.
+    race title in the same type as the lanes, indented four spaces past
+    the lane numbers, a blank line, then
+    `1  School (notes)` in lane order, listed from the top in a six-lane
+    box (a race with fewer lanes leaves empty rows at the bottom). The
+    brackets hold the lane's status (SCR, EXH) - this window has no
+    place column - then its Info: `3  Madison (SCR)`, `2  Oakton (B)`,
+    `4  Hylton (EXH · M-JR-1x · Smith)`; none for a boat with neither.
+    Empty lanes are left out.
   - **Results:** laid out like the web results page, so a regatta
     audience sees one format: Place, Lane, School, Info, Split, Time,
     from `publish.BuildView` with the web page's row rules (finish order
-    with EXH, then the other lanes with SCR). Info is the seed and the
-    printed info, without the rowers' names the web page adds.
+    with EXH, then the other lanes with SCR), with the Info above.
   - **Results Slideshow:** for a lunch or weather break. **Start /
     Stop Slideshow** in the race tree's header (enabled once any race
     has an approved result) opens its own window, separate from Results
@@ -203,6 +224,26 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 - In every race tree, a race's **On the Water** status slowly pulses, dimming toward the window (brand blue on dark, muted grey-navy on light), until it is stopped, saved, approved or cancelled ([race-state-machine.md](closed/race-state-machine.md)).
 - On restart, hydrate each persona’s view from its already-saved data.
 - Do not auto-restore the last session from preferences alone; choose a persona and confirm the regatta each launch. The one exception is the Regatta Director's opt-in "resume" shortcut.
+
+## Race titles
+
+Every window in the app titles a race the same way,
+`reader.RaceData.RaceTitle`: `#7 09:42 W-1-4+ Heat 2` - the race number, the
+scheduled time, the boat class and the flight, each left out when empty.
+That covers the FT's clock banner (`Timing for #7 09:42 W-1-4+ Heat 2`), the
+Referee Approval, Compare and View Results windows, and the Streamer's
+on-air windows.
+
+- **24-hour time,** as the standard Heat Sheet prints it (`reader.Time24`):
+  `09:42 AM` and `9:42` show as `09:42`, `1:15 PM` as `13:15`; text it cannot
+  read is shown as printed. The race tree's Time column uses the same form.
+- **The race tree** shows `RaceDetail` (`W-1-4+ Heat 2`) beside its own
+  number and Time columns.
+- **Published results keep their title,** `reader.RaceData.PublishedTitle`:
+  `Race 7 - W-1-4+ - Heat 2`, the form every published web file and the
+  converted archive carry, so the results page reads alike across them.
+  `publish.Revision` fingerprints that title, so the app's new title does not
+  move a published race's revision (turning Published to Re-publish).
 
 ## Startup (high level)
 

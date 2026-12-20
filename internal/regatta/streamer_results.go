@@ -1,11 +1,8 @@
 package regatta
 
 import (
-	"fmt"
-	"regexp"
 	"sort"
 	"strconv"
-	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -42,10 +39,12 @@ var onAirPlaceSamples = []string{"1", "2", "3", "4", "5", "6", "DQ", "DNF", "DNS
 // onAirTimeSample sizes the Split and Time columns.
 const onAirTimeSample = "00:00.0"
 
-// leadingSeed matches the seed number the Heat Sheet printed at the start of
-// an entry's info, dropped from the Info cell when the seed is shown on its
-// own (as the web results page does).
-var leadingSeed = regexp.MustCompile(`^\s*\d+\b\s*`)
+// onAirResultsTitle is the race's title as the app shows it, "#5 09:42 M-1x
+// Heat 1" (reader.RaceData.RaceTitle) - the published results keep pr.Title.
+func onAirResultsTitle(pr publish.PublishableRace) string {
+	rd := reader.RaceData{RaceNumber: pr.RaceNumber, ScheduledTime: pr.ScheduledTime, BoatClass: pr.BoatClass, FlightInfo: pr.FlightInfo}
+	return rd.RaceTitle()
+}
 
 // primaryPublishable is race n's approved primary-team result joined to the
 // schedule, exactly as BuildView prepares it for the web results; ok is false
@@ -84,7 +83,7 @@ func onAirResultRows(pr publish.PublishableRace) [][]string {
 			place = string(store.StatusExhibition)
 		}
 		placed[lane] = true
-		rows = append(rows, []string{place, row.Lane, row.School, onAirInfo(row.AdditionalInfo, e), row.Split, row.Time})
+		rows = append(rows, []string{place, row.Lane, row.School, e.Info(pr.BoatClass), row.Split, row.Time})
 	}
 
 	lanes := make([]int, 0, len(pr.Lanes))
@@ -101,27 +100,10 @@ func onAirResultRows(pr publish.PublishableRace) [][]string {
 		if e.Status == store.StatusScratched {
 			place = string(store.StatusScratched)
 		}
-		rows = append(rows, []string{place, strconv.Itoa(ln), e.SchoolName, onAirInfo(e.AdditionalInfo, e),
+		rows = append(rows, []string{place, strconv.Itoa(ln), e.SchoolName, e.Info(pr.BoatClass),
 			common.EmptyString, common.EmptyString})
 	}
 	return rows
-}
-
-// onAirInfo is a row's Info cell: the entry's seed and its printed info
-// without the seed number the Heat Sheet put there, as the web results page
-// writes them. The rowers' names the web page adds are left out on air: a
-// crew's list would set the width of the whole window.
-func onAirInfo(info string, e store.ScheduleEntry) string {
-	var parts []string
-	rest := info
-	if e.Seed != nil {
-		parts = append(parts, fmt.Sprintf(common.OnAirSeedFormat, *e.Seed))
-		rest = leadingSeed.ReplaceAllString(rest, common.EmptyString)
-	}
-	if rest = strings.TrimSpace(rest); rest != common.EmptyString {
-		parts = append(parts, rest)
-	}
-	return strings.Join(parts, common.OnAirInfoSeparator)
 }
 
 // resultsBody lays out the results window: the race title, then a table of
@@ -214,11 +196,11 @@ func (r *Regatta) resultsWindowSize() fyne.Size {
 			if len(sr.Lanes) == 0 {
 				continue
 			}
-			rd := reader.RaceData{RaceNumber: sr.RaceNumber, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
+			rd := reader.RaceData{RaceNumber: sr.RaceNumber, ScheduledTime: sr.ScheduledTime, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
 			title = wider(title, rd.RaceTitle(), text.OnAirHeading(common.EmptyString).TextSize)
 			for _, e := range sr.Lanes {
 				school = wider(school, e.SchoolName, line)
-				info = wider(info, onAirInfo(e.AdditionalInfo, e), line)
+				info = wider(info, e.Info(sr.BoatClass), line)
 			}
 		}
 	}
