@@ -61,8 +61,8 @@ captures the same way. The reasons:
   directory.
 - OBS reloads an image file when it changes and can catch one half
   written. A window has no such race.
-- One rule covers everything on air: a window that stays open and shows
-  what the STM selected.
+- One rule covers everything on air: a window, shown or hidden by the
+  STM, that shows what the STM selected.
 - Each window can sit in its own OBS scene, or two can show at once
   (the clock and the lanes at the start, for example).
 
@@ -74,15 +74,22 @@ successor.
 The rules below apply to all three windows: **Wall Clock**, **Lane
 Assignments** and **Results**.
 
-- **Always open for the whole STM session.** STM opens all three at
-  persona startup, blank, next to the main race-tree window. They stay
-  open until STM quits or logs out. A closed window drops out of the OBS
-  scene, and OBS may not find it again on its own.
-- **Not closable on their own.** Each window's close button is
-  intercepted (Fyne `Window.SetCloseIntercept`) and does nothing. There
-  is no confirm dialog, because a dialog would be drawn inside the
-  captured window (see below). Closing the main STM window, or quitting
-  the app, closes all three.
+- **Opened by the race tree's buttons.** *(Revised 2026-12-19, after
+  first use. This replaces "always open for the whole session", which
+  buried the race tree behind three windows at startup, and a short-lived
+  Show/Hide bar on the race tree.)* STM creates all three windows at
+  persona startup, blank and **hidden**, so the race tree stays in front.
+  Putting a race on air (Run Clock, Show Lanes, Show Results) opens that
+  window if it is not on screen, or refreshes it in place if it is, then
+  hands focus back to the race tree. Clearing blanks the window but
+  leaves it on screen. The author accepted that a hidden window may drop
+  out of an OBS scene and is trying it in operation.
+- **The close button hides.** Each window's close button is intercepted
+  (Fyne `Window.SetCloseIntercept`) and hides it, keeping the race it
+  shows, with no confirm dialog, because a dialog would be drawn inside
+  the captured window (see below). The next race-tree button for that
+  window brings it back. The windows are only really closed on Switch
+  Persona or when the app quits.
 - **A fixed, unique title for each.** For example
   `regattaClock — Wall Clock`, `regattaClock — Lane Assignments` and
   `regattaClock — Results`. Titles never change with the race. OBS
@@ -118,16 +125,17 @@ Assignments** and **Results**.
   window at once.
 - **Updates never raise or refocus a window.** Content changes go
   through `fyne.Do` on the existing window and never call `Show()` or
-  `RequestFocus()`, and never recreate the window. The operator arranges
-  the windows once, and OBS keeps the same windows all session.
+  `RequestFocus()`, and never recreate the window. Only a race-tree
+  button opens a window. The same windows last the whole session.
 - **Fixed size, fixed look.** Each window is fixed-size
   (`Window.SetFixedSize`), so the OBS crop and scale stay valid. Lanes
-  and Results are sized for the largest race the regatta runs (most
-  lanes or result rows), with fixed font sizes. The on-air windows use
-  one theme regardless of the OS light/dark setting, so switching the
-  computer to dark mode cannot change the stream. OBS can't capture
-  transparency, so an overlay needs a solid background that OBS can
-  key out.
+  and Results are measured from the schedule (six rows, the longest
+  title, school and info) with fixed font sizes. All three windows use
+  the same navy background and white text, whatever the OS light/dark
+  setting, so switching the computer to dark mode cannot change the
+  stream and one chroma key works for every on-air window. OBS can't
+  capture transparency, so an overlay needs a solid background that OBS
+  can key out.
 - **Operator note — do not minimize.** On Windows, OBS cannot capture a
   minimized window: the source goes black or freezes. Covering the
   windows with others is fine with OBS's default Windows 10+ capture
@@ -137,27 +145,41 @@ Assignments** and **Results**.
 
 - **Does:**
   - Show a **race tree** modelled on the RD's read-only progress tree
-    (title and status per race). Each row has three controls, one per
+    (title and status per race). The STM window opens wide enough for
+    its columns. Each row has three controls, one per
     on-air window: **run clock / clear clock**, **show lanes / clear
     lanes**, and **show results / clear results**. The row currently on
     air in each window is marked.
-  - Run a **wall clock** window. "Run clock" is enabled by
+  - Run a **wall clock** window, in the finish timer's race-clock type
+    (bold, proportional), drawn larger. "Run clock" is enabled by
     `store.CanTrackWallClock(start)` (`internal/persona/store/state.go`),
     which means a recorded `StartRecord.StartedAt`. While it runs, the
     window shows the race's metadata above a live `MM:SS.m` elapsed
     time. That time is computed from the start record's own captured
     offset and the live NTP offset of STM's machine (see the reuse
     analysis).
-  - Show a **lane assignments** window: the selected race's title, then
-    each lane and school in lane order. Empty lanes are left out, and a
-    scratched lane is marked scratched rather than shown as racing (the
-    same rules the removed lane-image export used). "Show lanes" is
-    enabled for any race with at least one boat.
-  - Show a **results** window: the selected race's approved result,
-    joined to the schedule through `internal/publish`, so places, times,
-    dead heats, SCR/EXH/DQ and the Info column match what REP and SOM
-    publish. "Show results" is enabled by `store.CanPublish(res)`
-    (`RaceResult.Approved`).
+  - Show a **lane assignments** window: the selected race's title
+    directly over each lane and school in lane order, listed from the
+    top. Empty lanes are left out, and a scratched lane is marked
+    scratched rather than shown as racing (the same rules the removed
+    lane-image export used). The rows always fill a six-lane box, so a
+    race with fewer lanes leaves empty rows at the bottom. The window is
+    sized at session start to fit the schedule's longest race title and
+    lane line, with a small margin plus spare width for long school
+    names, and only grows if a later schedule change needs more room. "Show lanes" is enabled for any race with at
+    least one boat.
+  - Show a **results** window laid out like the web results page, so a
+    regatta audience sees one format: the race title over **Place, Lane,
+    School, Info, Split, Time** columns, in the lanes window's type,
+    white on navy. Rows follow the web page: the finish order first
+    (an exhibition boat placed EXH, a lap with no lane left out), then
+    every other entered lane in lane order, a scratched one placed SCR.
+    Info is the seed and the printed info, as on the web, but without
+    the rowers' names the web page adds: a crew's list would set the
+    width of the whole window. The rows always fill a six-lane box, and
+    the window is sized to the schedule's widest race with a small
+    margin. "Show results" is enabled
+    by an approved result (`store.HasOfficialResult`).
 - **Does not:**
   - Write any file. STM is read-only over `start.json`, `finish.json`
     and `regattaSchedule.json`, like Awards, Developer and the RD, and
@@ -208,12 +230,14 @@ Assignments** and **Results**.
   (`internal/persona/store/schedule.go`) tells STM whether the on-air
   race's lanes actually changed on a schedule reload, so the window
   redraws only when they did.
-- **Results data.** `internal/publish`'s `BuildView` and
-  `PublishableRace` are reused as-is. That is the same join REP and SOM
-  use, so the window shows exactly what they publish. The window draws
-  the `PublishableRace` rows as a Fyne table or grid rather than as
-  `RenderText`'s plain text. `publish.Revision` tells STM whether the
-  on-air result changed, so it redraws only on a new revision.
+- **Results data.** *(As built, revised 2026-12-19.)* The window reads
+  `publish.BuildView`, the same joined view the web results file is
+  written from, and lays its rows out with the web page's own rules
+  (`internal/regatta/streamer_results.go`). A first pass reused the
+  Referee Approval grid (`clock.ApprovalGrid`); it suits the PFT and
+  Awards but not a stream, so it was replaced. `publish.Revision` tells
+  STM whether the on-air result changed, so it redraws only on a real
+  change.
 - **NTP-corrected wall clock.** `internal/timesync.Ref()` already
   measures STM's machine's offset from app startup
   (`internal/regatta/bootstrap.go`'s `timesync.Start`, with no
@@ -300,12 +324,13 @@ freeze this section used to cite was lifted on 2026-09-19.
 
 ## Still open
 
-- **Tracked race's start removed or reset.** What happens if the ST
-  clears the tracked race's `StartedAt` while the clock is running? An
-  STM-only lifecycle rules out auto-blanking. A likely default, matching
-  the results hold: the window keeps its last elapsed value and stops
-  ticking, the tree row shows a warning in the main window, and the STM
-  decides whether to clear. Decide this before building step 4.
+- **Tracked race's start removed or reset.** *(Built with the proposed
+  default; confirm in operation.)* If the ST clears the tracked race's
+  `StartedAt` while the clock runs, the window keeps its last elapsed
+  value and stops ticking, the race tree shows a warning, and the STM
+  decides whether to clear. If a start is recorded again, the clock
+  resumes from it. A race that leaves the schedule holds the lanes
+  window the same way.
 - **Window sizes and look.** The fixed sizes, font sizes and background
   colour of the three windows should suit the stream's overlays (for
   example a solid colour OBS can key out, or one that matches the

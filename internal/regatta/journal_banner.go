@@ -26,8 +26,8 @@ import (
 // already exists, so this call only ever returns the memoized one.
 func (r *Regatta) journalStatusBanner() fyne.CanvasObject {
 	if r.session.Role != persona.RoleStart && r.session.Role != persona.RoleFinish {
-		// Director and Awards never own a timing file (persona.Session.WritePath
-		// is empty for both), so there is no journal.Manager for this session.
+		// Director, Awards and Streamer never own a timing file
+		// (persona.Session.WritePath is empty for all three), so there is no journal.Manager for this session.
 		return container.NewWithoutLayout()
 	}
 

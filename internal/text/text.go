@@ -129,3 +129,41 @@ func newText(t string, mono, bold bool, align fyne.TextAlign, size float32) *can
 		TextSize:  size,
 	}
 }
+
+// OnAirClock - the Streamer wall clock's elapsed time: the finish timer's race
+// clock face (Header1's bold, proportional type), drawn much larger for the
+// stream. The caller sets .Color, since an on-air window keeps one look
+// whatever the app theme.
+func OnAirClock(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 160)
+}
+
+// OnAirHeading - the race title at the top of a Streamer on-air window (wall
+// clock, lane assignments). The caller sets .Color.
+func OnAirHeading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 48)
+}
+
+// OnAirLine - one body line of a Streamer on-air window, such as a lane
+// assignment, left-aligned so the lane numbers line up. The caller sets .Color.
+func OnAirLine(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 44)
+}
+
+// OnAirLineCenter - OnAirLine centred, for a short value in an on-air
+// table column (place, lane, split, time). The caller sets .Color.
+func OnAirLineCenter(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 44)
+}
+
+// OnAirColumnHeader - a column heading in an on-air table, a step below the
+// rows, centred over a short-value column. The caller sets .Color.
+func OnAirColumnHeader(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, 32)
+}
+
+// OnAirColumnHeaderLeading - OnAirColumnHeader left-aligned, over a text
+// column (school, info). The caller sets .Color.
+func OnAirColumnHeaderLeading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 32)
+}
