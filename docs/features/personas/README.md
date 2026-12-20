@@ -77,21 +77,29 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 ### Streamer (STM)
 
 - **Does:** Run on the machine that also runs OBS for the live stream,
-  and feed it three **on-air windows** that OBS captures with Window
-  Capture: **Wall Clock**, **Lane Assignments** and **Results**. The
+  and feed it **on-air windows** that OBS captures with Window
+  Capture: **Wall Clock**, **Lane Assignments** and **Results**, plus a
+  **Results Slideshow** for breaks. The
   race tree is the RD's read-only, primary-team progress tree, opened
-  wide enough for its columns, with three buttons per race:
-  **Run / Clear Clock** (enabled once the race has a recorded start,
-  `store.CanTrackWallClock`), **Show / Clear Lanes** (any race with
-  boats) and **Show / Clear Results** (an approved result,
-  `store.HasOfficialResult`). The button for the race a window shows is
-  highlighted.
-  - **Wall Clock:** the race title over a live `MM:SS.m` elapsed time in
-    the finish timer's race-clock type, drawn larger. Elapsed time is
-    NTP-corrected: this machine's `timesync.Ref()` against the start
-    record's own `ClockRef`.
-  - **Lane Assignments:** the race title directly over `Lane N - School`
-    in lane order, listed from the top in a six-lane box (a race with
+  wide enough for its columns, with two buttons per race:
+  **Show / Clear Race** puts the race on the Wall Clock *and* the Lane
+  Assignments window together (any race with boats that is still to
+  finish - Pending Start, Stopped or On the Water, `store.NotFinished`,
+  so a race that is Pending Approval, Official or Cancelled cannot be put
+  on the stream; the race already on air keeps **Clear Race** whatever
+  its state; the two windows never show different races), and **Show / Clear Results** puts it on the Results
+  window (an approved result, `store.HasOfficialResult`). The button for
+  the race a window shows is highlighted.
+  - **Wall Clock:** a live `MM:SS.m` elapsed time alone, in the finish
+    timer's race-clock type, drawn larger; the race title is on the Lane
+    Assignments window beside it. The STM puts the race up before it
+    starts, while the crews are on the line: the clock waits at
+    `00:00.0` until the ST's start arrives (`store.CanTrackWallClock`),
+    then runs by itself. Elapsed time is NTP-corrected: this machine's
+    `timesync.Ref()` against the start record's own `ClockRef`.
+  - **Lane Assignments:** laid out like the old lane-image PNGs: the
+    race title in the same type as the lanes, a blank line, then
+    `Lane N - School` in lane order, listed from the top in a six-lane box (a race with
     fewer lanes leaves empty rows at the bottom). Empty lanes are left
     out; a scratched lane is marked `(SCR)`.
   - **Results:** laid out like the web results page, so a regatta
@@ -99,16 +107,30 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     from `publish.BuildView` with the web page's row rules (finish order
     with EXH, then the other lanes with SCR). Info is the seed and the
     printed info, without the rowers' names the web page adds.
+  - **Results Slideshow:** for a lunch or weather break. **Start /
+    Stop Slideshow** in the race tree's header (enabled once any race
+    has an approved result) opens its own window, separate from Results
+    so OBS can give it a break scene. It cycles every race with an
+    approved, not cancelled, primary-team result in schedule order,
+    looping: each slide is laid out exactly like the Results window and
+    stays up 8 s, with a 0.5 s blank between slides. The list is re-read
+    at every slide, so a race approved during the break joins and an
+    un-approved one drops out; with none, the window stays blank and
+    keeps looking. Its close button stops it, like Stop. It builds one
+    results grid and only changes its text, so a long break adds no
+    objects, and its timer runs only while it is on.
   - **What a window shows is the STM's choice.** Only those buttons
-    change which race a window shows. Switching a window to another race
-    asks first (Cancel leaves it as it was). Approval never stops the
-    clock. The chosen race's data stays live: a corrected start moves
-    the clock, a schedule change redraws the lanes, a revised approved
-    result redraws the results.
-  - **Holds:** if the chosen race's data goes away (its start is
-    cleared, its result is un-approved, or it leaves the schedule) the
-    window keeps what it last showed and a banner on the race tree says
-    so, until the STM clears or switches that window.
+    change which race a window shows. Switching to another race asks
+    first, once for the clock and lanes together (Cancel leaves them as
+    they were). Approval never stops the clock. The chosen race's data
+    stays live: the start arriving starts the clock, a corrected start
+    moves it, a cleared start puts it back to `00:00.0` to wait again, a
+    schedule change redraws the lanes, a revised approved result redraws
+    the results.
+  - **Holds:** if the chosen race's lanes or result go away (it leaves
+    the schedule, or its result is un-approved) the window keeps what it
+    last showed and a banner on the race tree says so, until the STM
+    clears or switches that window.
 - **Does not:** Write any file — no timing data, schedule or images
   (`Session.WritePath()` is `""`). Show a result before it is approved.
   Draw a dialog in an on-air window: every dialog is parented to the race
@@ -118,8 +140,13 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   `rc-stm` challenge. It picks an existing `regattaData` folder the same
   way Awards and the timers do. The on-air windows are created hidden
   and blank, so the race tree is in front at startup; putting a race on
-  air opens its window (or refreshes it in place) and hands focus back
-  to the race tree. **Clear** blanks a window and leaves it open. A
+  air opens its window (or refreshes it in place) in front of the race
+  tree, which keeps the keyboard. The first time each window opens it
+  goes to its spot in a stack down the left edge of the race tree's
+  monitor, from the top: Wall Clock, Lane Assignments, then Results,
+  their frames touching (the last stays on screen, overlapping, if the
+  stack is taller than the screen); after that it reopens wherever the
+  STM last left it. On Linux the window manager places it. **Clear** blanks a window and leaves it open. A
   window's own close button hides it, keeping its race, and the next
   button for that window brings it back. The windows are only closed on
   Switch Persona or when the app quits.
@@ -129,13 +156,15 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   (`regattaClock — Wall Clock`, `— Lane Assignments`, `— Results`) and
   draws the race inside. Each window has a fixed size, measured at
   session start from the schedule (the Results and Lanes windows from
-  its longest title, school and info) and only grown if a later schedule
+  its longest title, school and info; the Wall Clock as wide as Lanes) and only grown if a later schedule
   change needs room, so an OBS crop stays valid. All three use the same
-  navy background and white text whatever the OS theme, so one chroma
-  key works for every window. On Windows, OBS cannot capture a minimized
+  broadcast chroma-green background (`#00B140`) and white text whatever
+  the OS theme, so one OBS Chroma Key filter (green preset) works for
+  every window. On Windows, OBS cannot capture a minimized
   window: hide one with its close button, never minimize it. Only the
-  clock's 100 ms tick and a redraw when a watched file changes run in the
-  background, so STM does not compete with OBS for the CPU.
+  clock's 100 ms tick, the slideshow's step every 8 s while it runs, and
+  a redraw when a watched file changes run in the background, so STM
+  does not compete with OBS for the CPU.
 
 ### Start Timer (ST)
 

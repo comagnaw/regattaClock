@@ -10,12 +10,14 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/clock"
 	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/nativewin"
 	"github.com/comagnaw/regattaClock/internal/persona"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/reader"
@@ -54,6 +56,7 @@ type onAirWindow struct {
 	print   string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
 	held    bool            // the race's data went away; the window holds its last content
 	visible bool            // on screen: opened by a race-tree button, hidden by its close button
+	placed  bool            // moved to its stacking spot; after that it stays wherever the STM puts it
 }
 
 // streamer is the STM session's on-air state. Everything but the clock fields
@@ -61,8 +64,8 @@ type onAirWindow struct {
 type streamer struct {
 	windows [onAirCount]*onAirWindow
 
-	clockTitle *canvas.Text
-	clockTime  *canvas.Text
+	clockTime *canvas.Text
+	slides    *slideshow // the Results Slideshow window, apart from windows[]
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -94,20 +97,21 @@ func (r *Regatta) openOnAirWindows() {
 		return
 	}
 	s := &streamer{
-		clockTitle: text.OnAirHeading(common.EmptyString),
 		clockTime:  text.OnAirClock(common.EmptyString),
 		stopTicker: make(chan struct{}),
 		tickerDone: make(chan struct{}),
 	}
-	s.clockTitle.Color = uitheme.White
 	s.clockTime.Color = uitheme.White
 
-	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle,
-		fyne.NewSize(onAirClockWidth, onAirClockHeight))
-	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, r.lanesWindowSize())
+	// On-air window sizes are fixed, so an OBS crop and scale stay valid, and
+	// measured from the schedule. The clock is as wide as the lanes window.
+	lanes := r.lanesWindowSize()
+	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle, r.clockWindowSize(lanes.Width))
+	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, lanes)
 	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
 
 	r.onAir = s
+	s.slides = r.newSlideshow()
 	go s.runTicker()
 	applog.Info("on-air windows opened", "component", "streamer")
 }
@@ -120,7 +124,7 @@ func (r *Regatta) openOnAirWindows() {
 func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *onAirWindow {
 	w := r.App.NewWindow(fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, name))
 	slot := container.NewStack()
-	w.SetContent(container.NewStack(canvas.NewRectangle(uitheme.BrandNavy), slot))
+	w.SetContent(container.NewStack(canvas.NewRectangle(uitheme.OnAirKey), slot))
 	w.SetPadded(false)
 	w.SetFixedSize(true)
 	w.Resize(size)
@@ -129,17 +133,60 @@ func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *o
 	return ow
 }
 
-// showOnAirWindow brings an on-air window up if it is not on screen, then
-// hands focus back to the race tree, where the STM keeps working. A window
-// already on screen is left where it is: its content is refreshed in place.
+// showOnAirWindow brings an on-air window up if it is not on screen, in front
+// of the race tree while the race tree keeps the keyboard, where the STM keeps
+// working. The first time, it goes to its stacking spot (placeOnAirWindow);
+// after that it reopens wherever it was last. A window already on screen is
+// left where it is: its content is refreshed in place.
 func (r *Regatta) showOnAirWindow(w *onAirWindow) {
 	if w.visible {
 		return
 	}
 	w.visible = true
 	w.win.Show()
+	if !w.placed {
+		w.placed = true
+		r.placeOnAirWindow(w)
+	}
 	r.window.RequestFocus()
+	nativewin.Raise(nativeHandle(w.win))
 	applog.Info("on-air window shown", "component", "streamer", "window", w.name)
+}
+
+// placeOnAirWindow moves an on-air window to its spot in a stack down the
+// left edge of the race tree's monitor, from the top of its work area: the
+// Wall Clock, then Lane Assignments, then Results, each frame touching the
+// one above. Every window has its spot whichever are open, so they never
+// shuffle. A stack taller than the screen keeps the last window on screen,
+// overlapping the one above. The Results Slideshow takes the Results
+// window's spot: the two are used at different times.
+func (r *Regatta) placeOnAirWindow(w *onAirWindow) {
+	spot := min(w.kind, onAirResults)
+	var above float32
+	for _, o := range r.onAir.windows[:spot] {
+		above += o.win.Canvas().Size().Height
+	}
+	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), above, w.win.Canvas().Size().Height, int(spot))
+}
+
+// nativeHandle is a window's native handle (an NSWindow on macOS, an HWND on
+// Windows), or 0 where there is none - another platform, a window not yet
+// shown, or Fyne's test driver.
+func nativeHandle(w fyne.Window) uintptr {
+	nw, ok := w.(driver.NativeWindow)
+	if !ok {
+		return 0
+	}
+	var h uintptr
+	nw.RunNative(func(ctx any) {
+		switch c := ctx.(type) {
+		case driver.MacWindowContext:
+			h = c.NSWindow
+		case driver.WindowsWindowContext:
+			h = c.HWND
+		}
+	})
+	return h
 }
 
 // hideOnAirWindow is the on-air window's own close button: it hides the
@@ -163,59 +210,70 @@ func (r *Regatta) closeOnAirWindows() {
 		return
 	}
 	s.haltTicker()
+	s.slides.on = false
+	s.slides.haltRunner()
+	s.slides.win.win.Close()
 	for _, w := range s.windows {
 		w.win.Close()
 	}
 	r.onAir = nil
+	r.slideshowBtn = nil
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
 }
 
-// toggleOnAir is a race-tree on-air button. Pressed on the race a window is
-// showing, it blanks the window. Pressed on another race while the window
-// shows one, it asks first (parented to the race tree, never to the on-air
-// window); Cancel leaves the window as it was.
-func (r *Regatta) toggleOnAir(kind onAirKind, n int) {
-	if r.onAir == nil {
+// toggleOnAir is a race-tree on-air button, for one window (Results) or for
+// windows that always show the same race (the Wall Clock and Lane
+// Assignments, by Show / Clear Race). Pressed on the race they are showing,
+// it blanks them. Pressed on another race while they show one, it asks once
+// (parented to the race tree, never to an on-air window); Cancel leaves them
+// as they were.
+func (r *Regatta) toggleOnAir(n int, kinds ...onAirKind) {
+	if r.onAir == nil || len(kinds) == 0 {
 		return
 	}
-	w := r.onAir.windows[kind]
+	w := r.onAir.windows[kinds[0]]
 	switch {
 	case w.race == n:
-		r.setOnAir(kind, 0)
+		r.setOnAir(0, kinds...)
 	case w.race != 0:
 		msg := fmt.Sprintf(common.OnAirSwitchFormat, w.name, w.race, n)
+		if len(kinds) > 1 {
+			msg = fmt.Sprintf(common.OnAirRaceSwitchFormat, w.race, n)
+		}
 		d := dialog.NewConfirm(common.OnAirSwitchTitle, msg, func(yes bool) {
 			if yes {
-				r.setOnAir(kind, n)
+				r.setOnAir(n, kinds...)
 			}
 		}, r.window)
 		d.SetConfirmText(common.OnAirSwitchConfirmText)
 		d.SetDismissText(common.CancelButtonText)
 		d.Show()
 	default:
-		r.setOnAir(kind, n)
+		r.setOnAir(n, kinds...)
 	}
 }
 
-// setOnAir points window kind at race n and draws it, opening the window if
-// it is not on screen; n of 0 blanks it and leaves it open.
-func (r *Regatta) setOnAir(kind onAirKind, n int) {
-	w := r.onAir.windows[kind]
-	applog.Info("on-air window changed", "component", "streamer", "window", w.name, "from", w.race, "to", n)
-	w.race = n
-	w.print = common.EmptyString
-	w.held = false
-	if n == 0 {
-		if kind == onAirClock {
-			r.onAir.stopClock()
+// setOnAir points each of the windows kinds at race n and draws it, opening
+// the window if it is not on screen; n of 0 blanks them and leaves them open.
+func (r *Regatta) setOnAir(n int, kinds ...onAirKind) {
+	for _, kind := range kinds {
+		w := r.onAir.windows[kind]
+		applog.Info("on-air window changed", "component", "streamer", "window", w.name, "from", w.race, "to", n)
+		w.race = n
+		w.print = common.EmptyString
+		w.held = false
+		if n == 0 {
+			if kind == onAirClock {
+				r.onAir.stopClock()
+			}
+			w.slot.RemoveAll()
+			w.slot.Refresh()
+		} else {
+			r.renderOnAir(w)
+			r.showOnAirWindow(w)
 		}
-		w.slot.RemoveAll()
-		w.slot.Refresh()
-	} else {
-		r.renderOnAir(w)
-		r.showOnAirWindow(w)
 	}
 	for _, row := range r.rows {
 		r.refreshStreamerRow(row)
@@ -236,6 +294,7 @@ func (r *Regatta) refreshOnAir() {
 		}
 	}
 	r.updateOnAirBanner()
+	r.refreshSlideshowButton()
 }
 
 func (r *Regatta) renderOnAir(w *onAirWindow) {
@@ -249,35 +308,50 @@ func (r *Regatta) renderOnAir(w *onAirWindow) {
 	}
 }
 
-// renderClock tracks the race's recorded start. A corrected start moves the
-// clock live. A start the ST cleared holds the clock on its last time; the
-// race tree says so.
+// renderClock tracks the race's recorded start. Until the ST records it - the
+// STM puts the race up while the crews are on the line - the clock waits at
+// zero, and it starts by itself when the start arrives. A corrected start
+// moves it live; a start the ST cleared puts it back to zero to wait again.
 func (r *Regatta) renderClock(w *onAirWindow) {
 	s := r.onAir
-	if race, ok := r.raceByNumber(w.race); ok {
-		s.clockTitle.Text = race.RaceTitle()
-		s.clockTitle.Refresh()
-	}
 	if len(w.slot.Objects) == 0 {
-		w.slot.Add(container.NewCenter(container.NewVBox(s.clockTitle, s.clockTime)))
+		w.slot.Add(clockFace(s.clockTime))
 		// Without this, a window already on screen never repaints the face
 		// it just gained: later ticks refresh only the time text.
 		w.slot.Refresh()
 	}
+	growOnAirWindow(w, w.slot.Objects[0])
 
 	rec := r.primaryStart(w.race)
 	if !store.CanTrackWallClock(rec) {
-		w.held = true
 		s.stopClock()
+		if zero := clock.FormatElapsed(0); s.clockTime.Text != zero {
+			s.clockTime.Text = zero
+			s.clockTime.Refresh()
+		}
 		return
 	}
-	w.held = false
 	base := rec.Clock.Corrected(*rec.StartedAt)
 	if s.setClock(base) {
 		// A new or moved start: paint now rather than up to a tick later.
 		s.clockTime.Text = clock.FormatElapsed(trueNow().Sub(base))
 		s.clockTime.Refresh()
 	}
+}
+
+// clockFace lays out the wall clock: the running time alone - the race title
+// is on the Lane Assignments window, which always shows the same race -
+// centred, with a small margin all round.
+func clockFace(elapsed *canvas.Text) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin),
+		container.NewCenter(elapsed))
+}
+
+// clockWindowSize is the wall clock window: as wide as the lanes window
+// (width), or wider if the clock face needs it, and as tall as the face.
+func (r *Regatta) clockWindowSize(width float32) fyne.Size {
+	size := clockFace(text.OnAirClock(onAirTimeSample)).MinSize()
+	return fyne.NewSize(max(width, size.Width), size.Height)
 }
 
 // renderLanes shows the race's lane assignments. A race that left the
@@ -308,13 +382,14 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 // leaves the rows below empty, so every race fills the same box.
 const onAirLaneRows = 6
 
-// lanesBody lays out the lanes window's content: the race title directly over
-// the lane rows, top-aligned, padded to onAirLaneRows rows, with a small
-// margin all round.
+// lanesBody lays out the lanes window's content as the old lane-image PNGs
+// did: the race title in the same type as the lane rows, a blank line, then
+// the rows, all left-aligned and top-aligned, padded to onAirLaneRows rows,
+// with a small margin all round. The blank line is what sets the title apart.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirHeading(title)
+	heading := text.OnAirLine(title)
 	heading.Color = uitheme.White
-	body := container.NewVBox(heading)
+	body := container.NewVBox(heading, text.OnAirLine(" ")) // " ": the blank line keeps its height
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
 		l := " " // an empty row keeps its height
 		if i < len(lines) {
@@ -343,7 +418,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.RaceTitle(), text.OnAirHeading("").TextSize)
+		title = wider(title, race.RaceTitle(), text.OnAirLine("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}
@@ -403,22 +478,25 @@ func growOnAirWindow(w *onAirWindow, body fyne.CanvasObject) {
 	}
 }
 
-// refreshStreamerRow sets a row's three on-air buttons: "Clear ..." on the
-// race its window shows, otherwise "Run/Show ...", enabled when the race has
+// refreshStreamerRow sets a row's two on-air buttons: "Clear ..." on the
+// race its windows show, otherwise "Show ...", enabled when the race has
 // what that window needs. Clear is always enabled, so the STM can take a held
 // window off air.
 func (r *Regatta) refreshStreamerRow(row *raceRow) {
-	if row.clockBtn == nil {
+	if row.raceBtn == nil {
 		return
 	}
 	n := row.raceNumber
 	shown := func(kind onAirKind) bool { return r.onAir != nil && r.onAir.windows[kind].race == n }
 
-	setOnAirButton(row.clockBtn, shown(onAirClock), common.ClearClockButtonText, common.RunClockButtonText,
-		store.CanTrackWallClock(r.primaryStart(n)))
+	// Show Race needs lanes and a race still to finish: before the start the
+	// clock waits at zero, and once the race is Pending Approval, Official or
+	// Cancelled it is over and stays off the stream. The race already on air
+	// keeps Clear Race whatever its state (setOnAirButton), so finishing never
+	// takes it off air or strands it there.
 	race, _ := r.raceByNumber(n)
-	setOnAirButton(row.lanesBtn, shown(onAirLanes), common.ClearLanesButtonText, common.ShowLanesButtonText,
-		race.HasBoats())
+	setOnAirButton(row.raceBtn, shown(onAirLanes), common.ClearRaceButtonText, common.ShowRaceButtonText,
+		race.HasBoats() && store.NotFinished(r.primaryStart(n), r.primaryResult(n)))
 	_, approved := r.primaryPublishable(n)
 	setOnAirButton(row.onAirResultsBtn, shown(onAirResults), common.ClearResultsButtonText, common.ShowResultsButtonText,
 		approved)
@@ -449,8 +527,6 @@ func (r *Regatta) updateOnAirBanner() {
 			continue
 		}
 		switch w.kind {
-		case onAirClock:
-			msgs = append(msgs, fmt.Sprintf(common.OnAirClockHeldFormat, w.race))
 		case onAirLanes:
 			msgs = append(msgs, fmt.Sprintf(common.OnAirLanesMissingFormat, w.race))
 		case onAirResults:
@@ -471,6 +547,14 @@ func (r *Regatta) primaryStart(n int) store.StartRecord {
 		return tt.start.Races[n]
 	}
 	return store.StartRecord{}
+}
+
+// primaryResult - race n's result in the primary team's mirrored finish.json.
+func (r *Regatta) primaryResult(n int) store.RaceResult {
+	if tt := r.teamLogs[persona.TeamPrimary]; tt != nil && tt.finish != nil {
+		return tt.finish.Races[n]
+	}
+	return store.RaceResult{}
 }
 
 // trueNow is this machine's NTP-corrected now, matching how a start record's

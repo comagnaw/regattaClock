@@ -113,6 +113,18 @@ func OnTheWater(start StartRecord, res RaceResult) bool {
 	return false
 }
 
+// NotFinished reports whether one team's race has yet to finish: Pending
+// Start, Stopped (a cleared start, to be re-rowed) or On the Water - not
+// Pending Approval, Saved, Official or Cancelled. It gates the Streamer's
+// Show Race, so a race that is over is not put on the stream.
+func NotFinished(start StartRecord, res RaceResult) bool {
+	switch DeriveTeamState(start, res) {
+	case StateNotStarted, StateStopped, StateStartRecorded, StateTimingInProgress:
+		return true
+	}
+	return false
+}
+
 // StatusText is the race tree's status for one team's race: the state's
 // DisplayText, except that a cancelled race says why ("Cancelled: Weather").
 func StatusText(start StartRecord, res RaceResult, team persona.Team) string {

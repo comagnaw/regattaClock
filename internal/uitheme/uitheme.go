@@ -34,6 +34,11 @@ var (
 	// White - plain white, the reverse-contrast card fill / ink on the dark and
 	// light themes respectively.
 	White = color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}
+
+	// OnAirKey - the Streamer's on-air window background: broadcast chroma
+	// green (#00B140), so OBS's Chroma Key filter keys every on-air window
+	// out with its standard green preset. Not a brand colour; used nowhere else.
+	OnAirKey = color.NRGBA{R: 0x00, G: 0xB1, B: 0x40, A: 0xFF}
 )
 
 // Theme is the app's brand theme: the primary accent is LogoWaterBlue on both

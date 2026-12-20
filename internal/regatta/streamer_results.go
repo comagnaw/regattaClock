@@ -23,7 +23,7 @@ import (
 
 // The Streamer's Results window lays a race out the way the web results page
 // does (examples/web-results: Place, Lane, School, Info, Split, Time), in the
-// lanes window's type and the on-air navy and white, so a regatta audience
+// lanes window's type and white on the on-air key green, so a regatta audience
 // sees one results format and every on-air window keys out the same way. Its
 // data is publish.BuildView, the same view the web results are written from.
 
@@ -125,13 +125,27 @@ func onAirInfo(info string, e store.ScheduleEntry) string {
 }
 
 // resultsBody lays out the results window: the race title, then a table of
-// column headings over the rows, padded to onAirLaneRows rows so every race
-// fills the same box. Each column is as wide as its widest cell.
+// column headings over the rows, both centred in the window, padded to
+// onAirLaneRows rows so every race fills the same box. Each column is as wide
+// as its widest cell.
 func resultsBody(title string, rows [][]string) fyne.CanvasObject {
-	heading := text.OnAirHeading(title)
-	heading.Color = uitheme.White
+	g := newResultsGrid(max(len(rows), onAirLaneRows))
+	g.set(title, rows)
+	return g.root
+}
 
-	n := max(len(rows), onAirLaneRows)
+// resultsGrid is the results layout built once with a fixed number of rows,
+// so its text can be changed in place: the slideshow reuses one grid for
+// every slide rather than building new canvas objects each time.
+type resultsGrid struct {
+	root    *fyne.Container
+	heading *canvas.Text
+	cells   [][]*canvas.Text // [column][row]
+}
+
+func newResultsGrid(rows int) *resultsGrid {
+	g := &resultsGrid{heading: text.OnAirHeading(common.EmptyString)}
+	g.heading.Color = uitheme.White
 	table := container.NewHBox()
 	for c, name := range onAirResultCols {
 		var head *canvas.Text
@@ -142,24 +156,40 @@ func resultsBody(title string, rows [][]string) fyne.CanvasObject {
 		}
 		head.Color = uitheme.White
 		col := container.NewVBox(head)
-		for i := 0; i < n; i++ {
-			v := " " // an empty row keeps its height
+		cells := make([]*canvas.Text, rows)
+		for i := range cells {
+			if onAirResultLeading[c] {
+				cells[i] = text.OnAirLine(" ")
+			} else {
+				cells[i] = text.OnAirLineCenter(" ")
+			}
+			cells[i].Color = uitheme.White
+			col.Add(cells[i])
+		}
+		g.cells = append(g.cells, cells)
+		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirColGap/2, onAirColGap/2), col))
+	}
+	body := container.NewVBox(g.heading, container.NewCenter(table))
+	g.root = container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
+	return g
+}
+
+// set writes a race into the grid: its title and rows, an empty cell or a
+// row past the race's last kept as a space so it keeps its height. Rows
+// beyond the grid's are not shown; the slideshow's grid is sized for the
+// schedule's largest race.
+func (g *resultsGrid) set(title string, rows [][]string) {
+	g.heading.Text = title
+	for c, cells := range g.cells {
+		for i, cell := range cells {
+			v := " "
 			if i < len(rows) && rows[i][c] != common.EmptyString {
 				v = rows[i][c]
 			}
-			var cell *canvas.Text
-			if onAirResultLeading[c] {
-				cell = text.OnAirLine(v)
-			} else {
-				cell = text.OnAirLineCenter(v)
-			}
-			cell.Color = uitheme.White
-			col.Add(cell)
+			cell.Text = v
 		}
-		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirColGap/2, onAirColGap/2), col))
 	}
-	body := container.NewVBox(heading, table)
-	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
+	g.root.Refresh()
 }
 
 // resultsWindowSize is the results window that fits every race on the

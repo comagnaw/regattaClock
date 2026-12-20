@@ -226,6 +226,9 @@ const (
 	OnAirClockTitle   = "Wall Clock"
 	OnAirLanesTitle   = "Lane Assignments"
 	OnAirResultsTitle = "Results"
+	// OnAirSlideshowTitle - the Results Slideshow window's title suffix, for
+	// a break scene in OBS.
+	OnAirSlideshowTitle = "Results Slideshow"
 
 	// OnAirInfoSeparator joins the parts of a results row's Info cell, and
 	// OnAirSeedFormat is its seed part (arg: seed), both as the web results
@@ -240,21 +243,26 @@ const (
 	OnAirLaneFormat      = "Lane %d - %s"
 	OnAirScratchedFormat = " (%s)"
 
-	// Streamer race-tree buttons: each toggles one on-air window between
-	// this race and blank.
-	RunClockButtonText     = "Run Clock"
-	ClearClockButtonText   = "Clear Clock"
-	ShowLanesButtonText    = "Show Lanes"
-	ClearLanesButtonText   = "Clear Lanes"
+	// Streamer race-tree buttons: Show / Clear Race toggles the Wall Clock and
+	// Lane Assignments windows together between this race and blank; Show /
+	// Clear Results toggles the Results window.
+	ShowRaceButtonText     = "Show Race"
+	ClearRaceButtonText    = "Clear Race"
 	ShowResultsButtonText  = "Show Results"
 	ClearResultsButtonText = "Clear Results"
+	// Start / Stop Slideshow - the Streamer header button that cycles every
+	// approved result in the Results Slideshow window.
+	StartSlideshowButtonText = "Start Slideshow"
+	StopSlideshowButtonText  = "Stop Slideshow"
 
 	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
-	// changes from one race to another. Args: window name, shown race, new race.
+	// changes from one race to another. Args: window name, shown race, new
+	// race. OnAirRaceSwitchFormat is the same for the Wall Clock and Lane
+	// Assignments, which change together. Args: shown race, new race.
 	OnAirSwitchTitle        = "Switch On-Air Race?"
 	OnAirSwitchFormat       = "%s is showing Race %d. Switch to Race %d?"
+	OnAirRaceSwitchFormat   = "The Wall Clock and Lane Assignments are showing Race %d. Switch both to Race %d?"
 	OnAirSwitchConfirmText  = "Switch"
-	OnAirClockHeldFormat    = "Wall Clock: Race %d's start time was cleared. The clock is holding its last time until you clear it or switch races."
 	OnAirResultsHeldFormat  = "Results: Race %d is no longer approved. The window is holding the last approved result until you clear it or switch races."
 	OnAirLanesMissingFormat = "Lane Assignments: Race %d is no longer on the schedule. The window is holding its last lanes until you clear it or switch races."
 
