@@ -382,14 +382,14 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 // leaves the rows below empty, so every race fills the same box.
 const onAirLaneRows = 6
 
-// lanesBody lays out the lanes window's content: the race title directly over
-// the lane rows (onAirLanesHeadingGap below it) and left-aligned with them,
-// top-aligned, padded to onAirLaneRows rows, with a small
-// margin all round.
+// lanesBody lays out the lanes window's content as the old lane-image PNGs
+// did: the race title in the same type as the lane rows, a blank line, then
+// the rows, all left-aligned and top-aligned, padded to onAirLaneRows rows,
+// with a small margin all round. The blank line is what sets the title apart.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirHeadingLeading(title)
+	heading := text.OnAirLine(title)
 	heading.Color = uitheme.White
-	body := container.NewVBox(container.New(layout.NewCustomPaddedLayout(0, onAirLanesHeadingGap, 0, 0), heading))
+	body := container.NewVBox(heading, text.OnAirLine(" ")) // " ": the blank line keeps its height
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
 		l := " " // an empty row keeps its height
 		if i < len(lines) {
@@ -418,7 +418,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.RaceTitle(), text.OnAirHeadingLeading("").TextSize)
+		title = wider(title, race.RaceTitle(), text.OnAirLine("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}
