@@ -97,8 +97,9 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     `00:00.0` until the ST's start arrives (`store.CanTrackWallClock`),
     then runs by itself. Elapsed time is NTP-corrected: this machine's
     `timesync.Ref()` against the start record's own `ClockRef`.
-  - **Lane Assignments:** the race title directly over `Lane N - School`
-    in lane order, listed from the top in a six-lane box (a race with
+  - **Lane Assignments:** laid out like the old lane-image PNGs: the
+    race title in the same type as the lanes, a blank line, then
+    `Lane N - School` in lane order, listed from the top in a six-lane box (a race with
     fewer lanes leaves empty rows at the bottom). Empty lanes are left
     out; a scratched lane is marked `(SCR)`.
   - **Results:** laid out like the web results page, so a regatta

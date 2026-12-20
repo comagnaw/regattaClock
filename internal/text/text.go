@@ -145,13 +145,6 @@ func OnAirHeading(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, 48)
 }
 
-// OnAirHeadingLeading - OnAirHeading a step smaller and left-aligned, over the
-// lane assignments so the title lines up with the lane rows. The caller sets
-// .Color.
-func OnAirHeadingLeading(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignLeading, 42)
-}
-
 // OnAirLine - one body line of a Streamer on-air window, such as a lane
 // assignment, left-aligned so the lane numbers line up. The caller sets .Color.
 func OnAirLine(t string) *canvas.Text {

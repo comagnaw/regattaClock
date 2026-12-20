@@ -422,7 +422,6 @@ func TestOnAirFactories(t *testing.T) {
 	}{
 		{"OnAirClock", OnAirClock("12:34.5"), fyne.TextAlignCenter, 120, false},
 		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 48, false},
-		{"OnAirHeadingLeading", OnAirHeadingLeading("Race 5"), fyne.TextAlignLeading, 42, false},
 		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 44, false},
 		{"OnAirLineCenter", OnAirLineCenter("1"), fyne.TextAlignCenter, 44, false},
 		{"OnAirColumnHeader", OnAirColumnHeader("Place"), fyne.TextAlignCenter, 32, false},

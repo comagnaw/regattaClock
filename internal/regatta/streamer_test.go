@@ -563,9 +563,9 @@ func laneRowTexts(t *testing.T, w *onAirWindow) (string, []string) {
 	t.Helper()
 	padded := w.slot.Objects[0].(*fyne.Container)
 	box := padded.Objects[0].(*fyne.Container)
-	heading := box.Objects[0].(*fyne.Container).Objects[0].(*canvas.Text).Text
+	heading := box.Objects[0].(*canvas.Text).Text
 	var rows []string
-	for _, o := range box.Objects[1:] {
+	for _, o := range box.Objects[2:] { // [1] is the blank line under the title
 		rows = append(rows, o.(*canvas.Text).Text)
 	}
 	return heading, rows
@@ -587,12 +587,15 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 		t.Errorf("heading = %q", heading)
 	}
 	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
-	headingBox := box.Objects[0].(*fyne.Container)
-	if a := headingBox.Objects[0].(*canvas.Text).Alignment; a != fyne.TextAlignLeading {
-		t.Errorf("lanes heading alignment = %v, want leading, in line with the lanes", a)
+	// As the old lane-image PNGs: the title in the lanes' own type, then a
+	// blank line a full row tall, then the lanes.
+	head, blank, first := box.Objects[0].(*canvas.Text), box.Objects[1].(*canvas.Text), box.Objects[2].(*canvas.Text)
+	if head.TextSize != first.TextSize || head.TextStyle != first.TextStyle || head.Alignment != fyne.TextAlignLeading {
+		t.Errorf("lanes heading size %v style %+v align %v, want the lane rows' %v %+v, leading",
+			head.TextSize, head.TextStyle, head.Alignment, first.TextSize, first.TextStyle)
 	}
-	if gap := box.Objects[1].Position().Y - (headingBox.Objects[0].Position().Y + headingBox.Objects[0].Size().Height); gap < onAirLanesHeadingGap {
-		t.Errorf("gap under the lanes heading = %v, want at least %v", gap, onAirLanesHeadingGap)
+	if blank.Text != " " || blank.Size().Height != first.Size().Height {
+		t.Errorf("no full blank line under the title: %q, height %v vs a lane row's %v", blank.Text, blank.Size().Height, first.Size().Height)
 	}
 	want := []string{"Lane 1 - A", "Lane 2 - B", "Lane 3 - C", "Lane 4 - D", "Lane 5 - A Very Long School Name Academy", " "}
 	if !reflect.DeepEqual(rows, want) {
