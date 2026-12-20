@@ -413,12 +413,18 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 // leaves the rows below empty, so every race fills the same box.
 const onAirLaneRows = 6
 
+// onAirLanesTitleIndent - the four spaces that indent the lanes window's
+// title past the lane numbers, so the title stands apart from the rows
+// without being centred far from them.
+const onAirLanesTitleIndent = "    "
+
 // lanesBody lays out the lanes window's content as the old lane-image PNGs
-// did: the race title in the same type as the lane rows, a blank line, then
-// the rows, all left-aligned and top-aligned, padded to onAirLaneRows rows,
-// with a small margin all round. The blank line is what sets the title apart.
+// did: the race title in the same type as the lane rows, indented four
+// spaces, a blank line, then the rows, left-aligned and top-aligned, padded
+// to onAirLaneRows rows, with a small margin all round. The indent and the
+// blank line are what set the title apart.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirLine(title)
+	heading := text.OnAirLine(onAirLanesTitleIndent + title)
 	heading.Color = uitheme.White
 	body := container.NewVBox(heading, text.OnAirLine(" ")) // " ": the blank line keeps its height
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {

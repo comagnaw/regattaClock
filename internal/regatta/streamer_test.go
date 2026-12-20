@@ -585,7 +585,7 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	test.Tap(r.rows[1].raceBtn)
 
 	heading, rows := laneRowTexts(t, w)
-	if heading != "#1 V8" {
+	if heading != onAirLanesTitleIndent+"#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
 	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)

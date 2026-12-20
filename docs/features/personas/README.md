@@ -116,7 +116,8 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     shown elsewhere or is the race's own (a scratch or exhibition word,
     the race's own class). Unrecognised text is kept as printed.
   - **Lane Assignments:** laid out like the old lane-image PNGs: the
-    race title in the same type as the lanes, a blank line, then
+    race title in the same type as the lanes, indented four spaces past
+    the lane numbers, a blank line, then
     `1  School (notes)` in lane order, listed from the top in a six-lane
     box (a race with fewer lanes leaves empty rows at the bottom). The
     brackets hold the lane's status (SCR, EXH) - this window has no
