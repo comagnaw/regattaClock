@@ -39,11 +39,11 @@ var onAirPlaceSamples = []string{"1", "2", "3", "4", "5", "6", "DQ", "DNF", "DNS
 // onAirTimeSample sizes the Split and Time columns.
 const onAirTimeSample = "00:00.0"
 
-// onAirResultsTitle is the race's on-air title, "#5 M-1x Heat 1"
-// (reader.RaceData.OnAirTitle) - the published results keep pr.Title.
+// onAirResultsTitle is the race's title as the app shows it, "#5 09:42 M-1x
+// Heat 1" (reader.RaceData.RaceTitle) - the published results keep pr.Title.
 func onAirResultsTitle(pr publish.PublishableRace) string {
-	rd := reader.RaceData{RaceNumber: pr.RaceNumber, BoatClass: pr.BoatClass, FlightInfo: pr.FlightInfo}
-	return rd.OnAirTitle()
+	rd := reader.RaceData{RaceNumber: pr.RaceNumber, ScheduledTime: pr.ScheduledTime, BoatClass: pr.BoatClass, FlightInfo: pr.FlightInfo}
+	return rd.RaceTitle()
 }
 
 // primaryPublishable is race n's approved primary-team result joined to the
@@ -196,8 +196,8 @@ func (r *Regatta) resultsWindowSize() fyne.Size {
 			if len(sr.Lanes) == 0 {
 				continue
 			}
-			rd := reader.RaceData{RaceNumber: sr.RaceNumber, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
-			title = wider(title, rd.OnAirTitle(), text.OnAirHeading(common.EmptyString).TextSize)
+			rd := reader.RaceData{RaceNumber: sr.RaceNumber, ScheduledTime: sr.ScheduledTime, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
+			title = wider(title, rd.RaceTitle(), text.OnAirHeading(common.EmptyString).TextSize)
 			for _, e := range sr.Lanes {
 				school = wider(school, e.SchoolName, line)
 				info = wider(info, e.Info(sr.BoatClass), line)

@@ -138,11 +138,12 @@ func scheduledRace(sr store.ScheduleRace, regattaKey string) PublishableRace {
 	}
 }
 
-// raceTitle reuses reader.RaceData.RaceTitle() rather than re-deriving the
-// same "Race N - class - flight" format independently.
+// raceTitle is the published title, reader.RaceData.PublishedTitle ("Race N -
+// class - flight"): the form every published file and the archive carry, and
+// what publish.Revision fingerprints. The app's own windows use RaceTitle.
 func raceTitle(sr store.ScheduleRace) string {
 	rd := reader.RaceData{RaceNumber: sr.RaceNumber, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
-	return rd.RaceTitle()
+	return rd.PublishedTitle()
 }
 
 // joinRows maps each LapRow to a Row, filling School/AdditionalInfo from the

@@ -395,13 +395,13 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 	}
 	w.held = false
 	lines := laneLines(race)
-	print := race.OnAirTitle() + "\n" + strings.Join(lines, "\n")
+	print := race.RaceTitle() + "\n" + strings.Join(lines, "\n")
 	if print == w.print {
 		return
 	}
 	w.print = print
 
-	body := lanesBody(race.OnAirTitle(), lines)
+	body := lanesBody(race.RaceTitle(), lines)
 	w.slot.RemoveAll()
 	w.slot.Add(body)
 	w.slot.Refresh()
@@ -449,7 +449,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.OnAirTitle(), text.OnAirLine("").TextSize)
+		title = wider(title, race.RaceTitle(), text.OnAirLine("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}

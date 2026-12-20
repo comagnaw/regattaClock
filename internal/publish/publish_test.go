@@ -406,3 +406,27 @@ func TestRevision_MovesWithDeadHeatPlaces(t *testing.T) {
 		t.Error("a dead heat should change the race's revision")
 	}
 }
+
+// TestBuildView_PublishedTitleKeepsItsForm - the app titles a race "#1 09:00
+// Varsity 8 Heat 1" (reader.RaceData.RaceTitle), but published results keep
+// "Race 1 - Varsity 8 - Heat 1" (PublishedTitle): the form every published
+// file and the archive carry. Revision fingerprints that title, so the new
+// app title - scheduled time included - does not move a published race's
+// revision and turn its Published button to Re-publish.
+func TestBuildView_PublishedTitleKeepsItsForm(t *testing.T) {
+	sch := sampleSchedule()
+	sch.Races[0].ScheduledTime = "09:00 AM"
+	fin := &store.FinishLog{Races: map[int]store.RaceResult{1: approvedResult()}}
+	got := BuildView(sch, fin)
+	if len(got) != 1 {
+		t.Fatalf("BuildView() = %+v, want one race", got)
+	}
+	if got[0].Title != "Race 1 - Varsity 8 - Heat 1" {
+		t.Errorf("published title = %q, want the unchanged %q", got[0].Title, "Race 1 - Varsity 8 - Heat 1")
+	}
+	before := Revision(got[0])
+	sch.Races[0].ScheduledTime = "13:00"
+	if after := Revision(BuildView(sch, fin)[0]); after != before {
+		t.Errorf("a scheduled-time change moved the revision %s -> %s; the published title has no time", before, after)
+	}
+}
