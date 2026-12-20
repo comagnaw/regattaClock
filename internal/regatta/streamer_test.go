@@ -2,6 +2,7 @@ package regatta
 
 import (
 	"fmt"
+	"image/color"
 	"reflect"
 	"strings"
 	"testing"
@@ -135,6 +136,9 @@ func TestStreamerStartupCreatesHiddenBlankOnAirWindows(t *testing.T) {
 		}
 		if w.visible {
 			t.Errorf("%s: shown at startup; the race tree must stay in front", w.name)
+		}
+		if bg := onAirBackground(w); bg != color.Color(uitheme.OnAirKey) {
+			t.Errorf("%s: background %v, want the chroma key green %v", w.name, bg, uitheme.OnAirKey)
 		}
 	}
 	if w := r.window.Canvas().Size().Width; w < r.window.Content().MinSize().Width {
@@ -681,4 +685,18 @@ func TestOnAirInfo(t *testing.T) {
 			t.Errorf("onAirInfo(%q, %+v) = %q, want %q", c.info, c.e, got, c.want)
 		}
 	}
+}
+
+// onAirBackground is the fill of the rectangle behind an on-air window's
+// content - the colour OBS keys out.
+func onAirBackground(w *onAirWindow) color.Color {
+	stack, ok := w.win.Content().(*fyne.Container)
+	if !ok || len(stack.Objects) == 0 {
+		return nil
+	}
+	rect, ok := stack.Objects[0].(*canvas.Rectangle)
+	if !ok {
+		return nil
+	}
+	return rect.FillColor
 }

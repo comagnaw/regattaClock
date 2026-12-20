@@ -131,8 +131,9 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   session start from the schedule (the Results and Lanes windows from
   its longest title, school and info) and only grown if a later schedule
   change needs room, so an OBS crop stays valid. All three use the same
-  navy background and white text whatever the OS theme, so one chroma
-  key works for every window. On Windows, OBS cannot capture a minimized
+  broadcast chroma-green background (`#00B140`) and white text whatever
+  the OS theme, so one OBS Chroma Key filter (green preset) works for
+  every window. On Windows, OBS cannot capture a minimized
   window: hide one with its close button, never minimize it. Only the
   clock's 100 ms tick and a redraw when a watched file changes run in the
   background, so STM does not compete with OBS for the CPU.

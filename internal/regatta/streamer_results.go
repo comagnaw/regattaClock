@@ -23,7 +23,7 @@ import (
 
 // The Streamer's Results window lays a race out the way the web results page
 // does (examples/web-results: Place, Lane, School, Info, Split, Time), in the
-// lanes window's type and the on-air navy and white, so a regatta audience
+// lanes window's type and white on the on-air key green, so a regatta audience
 // sees one results format and every on-air window keys out the same way. Its
 // data is publish.BuildView, the same view the web results are written from.
 

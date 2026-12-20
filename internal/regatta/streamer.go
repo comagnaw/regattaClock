@@ -120,7 +120,7 @@ func (r *Regatta) openOnAirWindows() {
 func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *onAirWindow {
 	w := r.App.NewWindow(fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, name))
 	slot := container.NewStack()
-	w.SetContent(container.NewStack(canvas.NewRectangle(uitheme.BrandNavy), slot))
+	w.SetContent(container.NewStack(canvas.NewRectangle(uitheme.OnAirKey), slot))
 	w.SetPadded(false)
 	w.SetFixedSize(true)
 	w.Resize(size)
