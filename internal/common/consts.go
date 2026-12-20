@@ -226,6 +226,9 @@ const (
 	OnAirClockTitle   = "Wall Clock"
 	OnAirLanesTitle   = "Lane Assignments"
 	OnAirResultsTitle = "Results"
+	// OnAirSlideshowTitle - the Results Slideshow window's title suffix, for
+	// a break scene in OBS.
+	OnAirSlideshowTitle = "Results Slideshow"
 
 	// OnAirInfoSeparator joins the parts of a results row's Info cell, and
 	// OnAirSeedFormat is its seed part (arg: seed), both as the web results
@@ -247,6 +250,10 @@ const (
 	ClearRaceButtonText    = "Clear Race"
 	ShowResultsButtonText  = "Show Results"
 	ClearResultsButtonText = "Clear Results"
+	// Start / Stop Slideshow - the Streamer header button that cycles every
+	// approved result in the Results Slideshow window.
+	StartSlideshowButtonText = "Start Slideshow"
+	StopSlideshowButtonText  = "Stop Slideshow"
 
 	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
 	// changes from one race to another. Args: window name, shown race, new

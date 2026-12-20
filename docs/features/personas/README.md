@@ -77,8 +77,9 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 ### Streamer (STM)
 
 - **Does:** Run on the machine that also runs OBS for the live stream,
-  and feed it three **on-air windows** that OBS captures with Window
-  Capture: **Wall Clock**, **Lane Assignments** and **Results**. The
+  and feed it **on-air windows** that OBS captures with Window
+  Capture: **Wall Clock**, **Lane Assignments** and **Results**, plus a
+  **Results Slideshow** for breaks. The
   race tree is the RD's read-only, primary-team progress tree, opened
   wide enough for its columns, with two buttons per race:
   **Show / Clear Race** puts the race on the Wall Clock *and* the Lane
@@ -102,6 +103,18 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     from `publish.BuildView` with the web page's row rules (finish order
     with EXH, then the other lanes with SCR). Info is the seed and the
     printed info, without the rowers' names the web page adds.
+  - **Results Slideshow:** for a lunch or weather break. **Start /
+    Stop Slideshow** in the race tree's header (enabled once any race
+    has an approved result) opens its own window, separate from Results
+    so OBS can give it a break scene. It cycles every race with an
+    approved, not cancelled, primary-team result in schedule order,
+    looping: each slide is laid out exactly like the Results window and
+    stays up 8 s, with a 0.5 s blank between slides. The list is re-read
+    at every slide, so a race approved during the break joins and an
+    un-approved one drops out; with none, the window stays blank and
+    keeps looking. Its close button stops it, like Stop. It builds one
+    results grid and only changes its text, so a long break adds no
+    objects, and its timer runs only while it is on.
   - **What a window shows is the STM's choice.** Only those buttons
     change which race a window shows. Switching to another race asks
     first, once for the clock and lanes together (Cancel leaves them as
@@ -145,8 +158,9 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   the OS theme, so one OBS Chroma Key filter (green preset) works for
   every window. On Windows, OBS cannot capture a minimized
   window: hide one with its close button, never minimize it. Only the
-  clock's 100 ms tick and a redraw when a watched file changes run in the
-  background, so STM does not compete with OBS for the CPU.
+  clock's 100 ms tick, the slideshow's step every 8 s while it runs, and
+  a redraw when a watched file changes run in the background, so STM
+  does not compete with OBS for the CPU.
 
 ### Start Timer (ST)
 
