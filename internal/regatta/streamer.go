@@ -395,13 +395,13 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 	}
 	w.held = false
 	lines := laneLines(race)
-	print := race.RaceTitle() + "\n" + strings.Join(lines, "\n")
+	print := race.OnAirTitle() + "\n" + strings.Join(lines, "\n")
 	if print == w.print {
 		return
 	}
 	w.print = print
 
-	body := lanesBody(race.RaceTitle(), lines)
+	body := lanesBody(race.OnAirTitle(), lines)
 	w.slot.RemoveAll()
 	w.slot.Add(body)
 	w.slot.Refresh()
@@ -449,7 +449,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.RaceTitle(), text.OnAirLine("").TextSize)
+		title = wider(title, race.OnAirTitle(), text.OnAirLine("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}
@@ -458,8 +458,10 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 	return fyne.NewSize(size.Width+onAirLanesWidthBuffer, size.Height)
 }
 
-// laneLines is the race's lanes in order, skipping a lane with no school and
-// marking a scratched lane rather than showing it as racing.
+// laneLines is the race's lanes in order, "1  Robinson", skipping a lane
+// with no school. In brackets after the school: the lane's status (SCR, EXH)
+// - this window has no place column, so a scratch must not look like a boat
+// racing - then its Info (reader.EntryInfo), as the web results show it.
 func laneLines(race reader.RaceData) []string {
 	var lines []string
 	for lane, e := range race.OrderedLanes() {
@@ -467,8 +469,15 @@ func laneLines(race reader.RaceData) []string {
 			continue
 		}
 		line := fmt.Sprintf(common.OnAirLaneFormat, lane, e.SchoolName)
-		if e.Status == reader.StatusScratched {
-			line += fmt.Sprintf(common.OnAirScratchedFormat, reader.StatusScratched)
+		var notes []string
+		if e.Status != reader.StatusOK {
+			notes = append(notes, string(e.Status))
+		}
+		if info := reader.EntryInfo(race.BoatClass, e); info != common.EmptyString {
+			notes = append(notes, info)
+		}
+		if len(notes) > 0 {
+			line += fmt.Sprintf(common.OnAirLaneNoteFormat, strings.Join(notes, reader.QualifierSeparator))
 		}
 		lines = append(lines, line)
 	}
@@ -491,7 +500,7 @@ func (r *Regatta) renderResults(w *onAirWindow) {
 		w.print = print
 	}
 
-	body := resultsBody(pr.Title, onAirResultRows(pr))
+	body := resultsBody(onAirResultsTitle(pr), onAirResultRows(pr))
 	w.slot.RemoveAll()
 	w.slot.Add(body)
 	w.slot.Refresh()

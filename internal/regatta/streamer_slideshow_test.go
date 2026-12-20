@@ -65,7 +65,7 @@ func TestStreamerSlideshowButtonGatedAndToggles(t *testing.T) {
 	if r.slideshowBtn.Text != common.StopSlideshowButtonText || !ss.win.visible || ss.race != 2 {
 		t.Errorf("started: button %q, visible %v, race %d", r.slideshowBtn.Text, ss.win.visible, ss.race)
 	}
-	if !containsText(onAirTexts(t, ss.win.slot), "Race 2") {
+	if !containsText(onAirTexts(t, ss.win.slot), "#2 V4") {
 		t.Error("first slide is not race 2's result")
 	}
 	if w := r.onAir.windows[onAirResults]; w.visible || w.race != 0 {

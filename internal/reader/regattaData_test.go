@@ -605,3 +605,53 @@ func TestRaceData_Qualifier(t *testing.T) {
 		}
 	}
 }
+
+// TestEntryInfo - the Info a regatta audience sees: the seed, then the
+// Qualifier (what tells the boat apart, without noise or the race's own
+// class), so A/B boats, another class and rowers' names show, and SCR / EXH
+// words, a repeated class and a printed seed number do not.
+func TestEntryInfo(t *testing.T) {
+	seed3 := 3
+	cases := []struct {
+		name string
+		e    RaceEntry
+		want string
+	}{
+		{"nothing", RaceEntry{}, ""},
+		{"race's own class", RaceEntry{AdditionalInfo: "M-1x"}, ""},
+		{"scratched", RaceEntry{AdditionalInfo: "SCRATCHED"}, ""},
+		{"exhibition word, own class", RaceEntry{AdditionalInfo: "M-1x   Exhibition"}, ""},
+		{"another class", RaceEntry{AdditionalInfo: "M-JR-1x"}, "M-JR-1x"},
+		{"A boat", RaceEntry{AdditionalInfo: "A"}, "A"},
+		{"rower", RaceEntry{AdditionalInfo: "M-1x", Athletes: "Smith"}, "Smith"},
+		{"class and rower", RaceEntry{AdditionalInfo: "M-JR-1x", Athletes: "Smith"}, "M-JR-1x · Smith"},
+		{"seed only", RaceEntry{AdditionalInfo: "3", Seed: &seed3}, "Seed 3"},
+		{"seed, B boat, rower", RaceEntry{AdditionalInfo: "3 B boat", Seed: &seed3, Athletes: "Smith"}, "Seed 3 · B boat · Smith"},
+		{"leftover note kept", RaceEntry{AdditionalInfo: "Ehibition"}, "Ehibition"},
+	}
+	for _, c := range cases {
+		if got := EntryInfo("M-1x", c.e); got != c.want {
+			t.Errorf("%s (%q): EntryInfo = %q, want %q", c.name, c.e.AdditionalInfo, got, c.want)
+		}
+	}
+}
+
+func TestRaceData_OnAirTitle(t *testing.T) {
+	cases := []struct {
+		rd   RaceData
+		want string
+	}{
+		{RaceData{RaceNumber: 5, BoatClass: "M-JR-4+", FlightInfo: "Heat 1"}, "#5 M-JR-4+ Heat 1"},
+		{RaceData{RaceNumber: 12, BoatClass: "W-1x"}, "#12 W-1x"},
+		{RaceData{RaceNumber: 3, FlightInfo: "Final"}, "#3 Final"},
+		{RaceData{RaceNumber: 7}, "#7"},
+	}
+	for _, c := range cases {
+		if got := c.rd.OnAirTitle(); got != c.want {
+			t.Errorf("OnAirTitle(%+v) = %q, want %q", c.rd, got, c.want)
+		}
+		if c.rd.RaceTitle() == c.rd.OnAirTitle() {
+			t.Errorf("RaceTitle changed too: %q", c.rd.RaceTitle())
+		}
+	}
+}

@@ -60,6 +60,16 @@ type ScheduleEntry struct {
 	EntryEvent string `json:",omitempty"`
 }
 
+// Info is the entry's Info for a regatta audience in a race of class
+// raceClass - reader.EntryInfo: the seed, then the printed info without the
+// noise and the race's own class, then the rowers' names. Used by the
+// Streamer's on-air windows and the published web results; display only.
+func (e ScheduleEntry) Info(raceClass string) string {
+	return reader.EntryInfo(raceClass, reader.RaceEntry{
+		SchoolName: e.SchoolName, AdditionalInfo: e.AdditionalInfo, Seed: e.Seed, Athletes: e.Athletes,
+	})
+}
+
 // ScheduleEntryStatus is a lane's status at schedule time - not a finish-time
 // result (DNF/DNS/DQ/NJ/REL live in finish.json's domain, per this package's
 // "one attribute, one writer" principle - schedule-data-model.md). A small,

@@ -85,8 +85,13 @@ only as bare numbers in `additionalInfo`.
 
 **Info column.** Referee Approval and View Results show a lane's
 `RaceData.Qualifier`: the printed info without the seed, the exhibition word,
-a scratch or the race's own event, then the rowers' names. It is computed for
-display only; nothing new is stored.
+a scratch or the race's own event, then the rowers' names. What a regatta
+audience sees - the Streamer's on-air windows and the published web results -
+is `reader.EntryInfo`: the seed ("Seed 3"), then the Qualifier, so an A/B
+boat, another class and the rowers' names show and the repeated class,
+SCRATCHED and Exhibition do not. Both are computed for display only; nothing
+new is stored in the schedule. The web results carry it ready to show as each
+lane's `info`.
 
 ## Schedule model (`regattaSchedule.json`, written by the RD)
 
@@ -174,6 +179,7 @@ which is the format's existing rule.
 | Lane | `seed` | the number from row 1; published and shown on the results page (decided 2026-11-26) |
 | Lane | `status` | `SCR`, or the new `EXH` |
 | Lane | `athletes` | the rowers' names from row 2, as printed (decided 2026-11-26: published) |
+| Lane | `info` | the Info column ready to show (`reader.EntryInfo`); written by 0.20 and later, absent from older files and the archive |
 | Lane and result | `school`, `formerName` | the school list's names, only when a list is configured |
 | Result | an exhibition boat's row | an empty `place`, with its time and split |
 

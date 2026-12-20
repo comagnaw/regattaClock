@@ -306,3 +306,27 @@ func TestWrite_DropsLanelessRows(t *testing.T) {
 	}
 	check("carry forward")
 }
+
+// TestLanesCarryInfo - a published lane carries the Info column ready to show
+// (store.ScheduleEntry.Info, the Streamer's text too): no repeat of the race's
+// own class or a scratch word, the seed first, then the rowers' names. It is
+// written even when empty, so the page can tell it from an older file.
+func TestLanesCarryInfo(t *testing.T) {
+	seed := 2
+	got := lanesOf(map[int]store.ScheduleEntry{
+		1: {SchoolName: "Robinson", AdditionalInfo: "M-1x", Athletes: "Smith"},
+		2: {SchoolName: "Oakton", AdditionalInfo: "2 B boat", Seed: &seed},
+		3: {SchoolName: "Madison", AdditionalInfo: "SCRATCHED", Status: store.StatusScratched},
+		4: {SchoolName: "Hylton", AdditionalInfo: "M-JR-1x"},
+	}, nil, "M-1x")
+	want := map[string]string{"1": "Smith", "2": "Seed 2 · B boat", "3": "", "4": "M-JR-1x"}
+	for ln, w := range want {
+		l := got[ln]
+		if l.Info == nil || *l.Info != w {
+			t.Errorf("lane %s info = %v, want %q", ln, l.Info, w)
+		}
+	}
+	if got["1"].AdditionalInfo != "M-1x" {
+		t.Errorf("additionalInfo must stay as printed, got %q", got["1"].AdditionalInfo)
+	}
+}
