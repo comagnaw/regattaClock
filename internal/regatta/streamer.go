@@ -334,12 +334,13 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 const onAirLaneRows = 6
 
 // lanesBody lays out the lanes window's content: the race title directly over
-// the lane rows and left-aligned with them, top-aligned, padded to onAirLaneRows rows, with a small
+// the lane rows (onAirLanesHeadingGap below it) and left-aligned with them,
+// top-aligned, padded to onAirLaneRows rows, with a small
 // margin all round.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
 	heading := text.OnAirHeadingLeading(title)
 	heading.Color = uitheme.White
-	body := container.NewVBox(heading)
+	body := container.NewVBox(container.New(layout.NewCustomPaddedLayout(0, onAirLanesHeadingGap, 0, 0), heading))
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
 		l := " " // an empty row keeps its height
 		if i < len(lines) {

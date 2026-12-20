@@ -111,6 +111,10 @@ const (
 	// more.
 	onAirResultsWidthBuffer = float32(40)
 
+	// onAirLanesHeadingGap - the space between the lanes window's title and
+	// its first lane row.
+	onAirLanesHeadingGap = float32(10)
+
 	// onAirColGap - the space between two columns of the results table.
 	onAirColGap = float32(16)
 

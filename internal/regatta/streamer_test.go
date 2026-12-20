@@ -545,7 +545,7 @@ func laneRowTexts(t *testing.T, w *onAirWindow) (string, []string) {
 	t.Helper()
 	padded := w.slot.Objects[0].(*fyne.Container)
 	box := padded.Objects[0].(*fyne.Container)
-	heading := box.Objects[0].(*canvas.Text).Text
+	heading := box.Objects[0].(*fyne.Container).Objects[0].(*canvas.Text).Text
 	var rows []string
 	for _, o := range box.Objects[1:] {
 		rows = append(rows, o.(*canvas.Text).Text)
@@ -569,8 +569,12 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 		t.Errorf("heading = %q", heading)
 	}
 	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
-	if a := box.Objects[0].(*canvas.Text).Alignment; a != fyne.TextAlignLeading {
+	headingBox := box.Objects[0].(*fyne.Container)
+	if a := headingBox.Objects[0].(*canvas.Text).Alignment; a != fyne.TextAlignLeading {
 		t.Errorf("lanes heading alignment = %v, want leading, in line with the lanes", a)
+	}
+	if gap := box.Objects[1].Position().Y - (headingBox.Objects[0].Position().Y + headingBox.Objects[0].Size().Height); gap < onAirLanesHeadingGap {
+		t.Errorf("gap under the lanes heading = %v, want at least %v", gap, onAirLanesHeadingGap)
 	}
 	want := []string{"Lane 1 - A", "Lane 2 - B", "Lane 3 - C", "Lane 4 - D", "Lane 5 - A Very Long School Name Academy", " "}
 	if !reflect.DeepEqual(rows, want) {
