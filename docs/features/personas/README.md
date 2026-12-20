@@ -83,8 +83,11 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   race tree is the RD's read-only, primary-team progress tree, opened
   wide enough for its columns, with two buttons per race:
   **Show / Clear Race** puts the race on the Wall Clock *and* the Lane
-  Assignments window together (any race with boats; the two never show
-  different races), and **Show / Clear Results** puts it on the Results
+  Assignments window together (any race with boats that is still to
+  finish - Pending Start, Stopped or On the Water, `store.NotFinished`,
+  so a race that is Pending Approval, Official or Cancelled cannot be put
+  on the stream; the race already on air keeps **Clear Race** whatever
+  its state; the two windows never show different races), and **Show / Clear Results** puts it on the Results
   window (an approved result, `store.HasOfficialResult`). The button for
   the race a window shows is highlighted.
   - **Wall Clock:** a live `MM:SS.m` elapsed time alone, in the finish

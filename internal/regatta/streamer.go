@@ -489,10 +489,14 @@ func (r *Regatta) refreshStreamerRow(row *raceRow) {
 	n := row.raceNumber
 	shown := func(kind onAirKind) bool { return r.onAir != nil && r.onAir.windows[kind].race == n }
 
-	// Show Race needs only lanes: before the start the clock waits at zero.
+	// Show Race needs lanes and a race still to finish: before the start the
+	// clock waits at zero, and once the race is Pending Approval, Official or
+	// Cancelled it is over and stays off the stream. The race already on air
+	// keeps Clear Race whatever its state (setOnAirButton), so finishing never
+	// takes it off air or strands it there.
 	race, _ := r.raceByNumber(n)
 	setOnAirButton(row.raceBtn, shown(onAirLanes), common.ClearRaceButtonText, common.ShowRaceButtonText,
-		race.HasBoats())
+		race.HasBoats() && store.NotFinished(r.primaryStart(n), r.primaryResult(n)))
 	_, approved := r.primaryPublishable(n)
 	setOnAirButton(row.onAirResultsBtn, shown(onAirResults), common.ClearResultsButtonText, common.ShowResultsButtonText,
 		approved)
@@ -543,6 +547,14 @@ func (r *Regatta) primaryStart(n int) store.StartRecord {
 		return tt.start.Races[n]
 	}
 	return store.StartRecord{}
+}
+
+// primaryResult - race n's result in the primary team's mirrored finish.json.
+func (r *Regatta) primaryResult(n int) store.RaceResult {
+	if tt := r.teamLogs[persona.TeamPrimary]; tt != nil && tt.finish != nil {
+		return tt.finish.Races[n]
+	}
+	return store.RaceResult{}
 }
 
 // trueNow is this machine's NTP-corrected now, matching how a start record's

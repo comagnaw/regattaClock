@@ -152,3 +152,28 @@ func TestOnTheWater(t *testing.T) {
 		}
 	}
 }
+
+func TestNotFinished(t *testing.T) {
+	now := time.Now().UTC()
+	started := StartRecord{RaceNumber: 1, StartedAt: &now}
+	cases := []struct {
+		name  string
+		start StartRecord
+		res   RaceResult
+		want  bool
+	}{
+		{"pending start", StartRecord{}, RaceResult{}, true},
+		{"stopped (start cleared)", StartRecord{Cleared: []ClearedStart{{StartedAt: now, ClearedAt: now}}}, RaceResult{}, true},
+		{"start recorded", started, RaceResult{}, true},
+		{"timing in progress", started, RaceResult{FirstFinishAt: &now}, true},
+		{"pending approval", started, RaceResult{FirstFinishAt: &now, StoppedAt: &now}, false},
+		{"saved", started, RaceResult{FirstFinishAt: &now, StoppedAt: &now, WinningTime: "06:00.0"}, false},
+		{"official", started, RaceResult{FirstFinishAt: &now, WinningTime: "06:00.0", Approved: true}, false},
+		{"cancelled", started, RaceResult{Cancelled: &Cancellation{Reason: "Weather"}}, false},
+	}
+	for _, tc := range cases {
+		if got := NotFinished(tc.start, tc.res); got != tc.want {
+			t.Errorf("%s: NotFinished = %v, want %v (state %v)", tc.name, got, tc.want, DeriveTeamState(tc.start, tc.res))
+		}
+	}
+}
