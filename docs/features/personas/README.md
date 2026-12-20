@@ -129,7 +129,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   (`regattaClock — Wall Clock`, `— Lane Assignments`, `— Results`) and
   draws the race inside. Each window has a fixed size, measured at
   session start from the schedule (the Results and Lanes windows from
-  its longest title, school and info) and only grown if a later schedule
+  its longest title, school and info; the Wall Clock as wide as Lanes) and only grown if a later schedule
   change needs room, so an OBS crop stays valid. All three use the same
   navy background and white text whatever the OS theme, so one chroma
   key works for every window. On Windows, OBS cannot capture a minimized

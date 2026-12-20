@@ -102,9 +102,11 @@ func (r *Regatta) openOnAirWindows() {
 	s.clockTitle.Color = uitheme.White
 	s.clockTime.Color = uitheme.White
 
-	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle,
-		fyne.NewSize(onAirClockWidth, onAirClockHeight))
-	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, r.lanesWindowSize())
+	// On-air window sizes are fixed, so an OBS crop and scale stay valid, and
+	// measured from the schedule. The clock is as wide as the lanes window.
+	lanes := r.lanesWindowSize()
+	s.windows[onAirClock] = r.newOnAirWindow(onAirClock, common.OnAirClockTitle, r.clockWindowSize(lanes.Width))
+	s.windows[onAirLanes] = r.newOnAirWindow(onAirLanes, common.OnAirLanesTitle, lanes)
 	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
 
 	r.onAir = s
@@ -259,11 +261,12 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 		s.clockTitle.Refresh()
 	}
 	if len(w.slot.Objects) == 0 {
-		w.slot.Add(container.NewCenter(container.NewVBox(s.clockTitle, s.clockTime)))
+		w.slot.Add(clockFace(s.clockTitle, s.clockTime))
 		// Without this, a window already on screen never repaints the face
 		// it just gained: later ticks refresh only the time text.
 		w.slot.Refresh()
 	}
+	growOnAirWindow(w, w.slot.Objects[0])
 
 	rec := r.primaryStart(w.race)
 	if !store.CanTrackWallClock(rec) {
@@ -278,6 +281,28 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 		s.clockTime.Text = clock.FormatElapsed(trueNow().Sub(base))
 		s.clockTime.Refresh()
 	}
+}
+
+// clockFace lays out the wall clock: the race title over the running time,
+// centred, with a small margin all round.
+func clockFace(title, elapsed *canvas.Text) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin),
+		container.NewCenter(container.NewVBox(title, elapsed)))
+}
+
+// clockWindowSize is the wall clock window: as wide as the lanes window
+// (width), or wider if the longest race title or the clock face needs it, and
+// as tall as the title over the clock face.
+func (r *Regatta) clockWindowSize(width float32) fyne.Size {
+	title := text.OnAirHeading(common.EmptyString)
+	for _, race := range r.RegattaData.Races {
+		if t := race.RaceTitle(); fyne.MeasureText(t, title.TextSize, title.TextStyle).Width >
+			fyne.MeasureText(title.Text, title.TextSize, title.TextStyle).Width {
+			title.Text = t
+		}
+	}
+	size := clockFace(title, text.OnAirClock(onAirTimeSample)).MinSize()
+	return fyne.NewSize(max(width, size.Width), size.Height)
 }
 
 // renderLanes shows the race's lane assignments. A race that left the
@@ -309,10 +334,10 @@ func (r *Regatta) renderLanes(w *onAirWindow) {
 const onAirLaneRows = 6
 
 // lanesBody lays out the lanes window's content: the race title directly over
-// the lane rows, top-aligned, padded to onAirLaneRows rows, with a small
+// the lane rows and left-aligned with them, top-aligned, padded to onAirLaneRows rows, with a small
 // margin all round.
 func lanesBody(title string, lines []string) fyne.CanvasObject {
-	heading := text.OnAirHeading(title)
+	heading := text.OnAirHeadingLeading(title)
 	heading.Color = uitheme.White
 	body := container.NewVBox(heading)
 	for i := 0; i < max(len(lines), onAirLaneRows); i++ {
@@ -343,7 +368,7 @@ func (r *Regatta) lanesWindowSize() fyne.Size {
 		if !race.HasBoats() {
 			continue
 		}
-		title = wider(title, race.RaceTitle(), text.OnAirHeading("").TextSize)
+		title = wider(title, race.RaceTitle(), text.OnAirHeadingLeading("").TextSize)
 		for _, l := range laneLines(race) {
 			line = wider(line, l, text.OnAirLine("").TextSize)
 		}

@@ -131,17 +131,25 @@ func newText(t string, mono, bold bool, align fyne.TextAlign, size float32) *can
 }
 
 // OnAirClock - the Streamer wall clock's elapsed time: the finish timer's race
-// clock face (Header1's bold, proportional type), drawn much larger for the
-// stream. The caller sets .Color, since an on-air window keeps one look
+// clock face (Header1's bold, proportional type), drawn larger for the stream
+// but small enough that the window is no wider than the lane assignments, as
+// OBS scales the clock down on the page anyway. The caller sets .Color, since an on-air window keeps one look
 // whatever the app theme.
 func OnAirClock(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 160)
+	return newText(t, false, true, fyne.TextAlignCenter, 120)
 }
 
 // OnAirHeading - the race title at the top of a Streamer on-air window (wall
 // clock, lane assignments). The caller sets .Color.
 func OnAirHeading(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, 48)
+}
+
+// OnAirHeadingLeading - OnAirHeading a step smaller and left-aligned, over the
+// lane assignments so the title lines up with the lane rows. The caller sets
+// .Color.
+func OnAirHeadingLeading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 42)
 }
 
 // OnAirLine - one body line of a Streamer on-air window, such as a lane

@@ -97,13 +97,6 @@ const (
 	// for the widest label, "Clear Results".
 	streamerActionColWidth = float32(390)
 
-	// Streamer on-air window sizes, fixed so an OBS crop and scale stay valid.
-	// The lanes window is measured from the schedule (lanesWindowSize);
-	// Results reuses the Referee Approval window's size, since it shows the
-	// same grid.
-	onAirClockWidth  = float32(900)
-	onAirClockHeight = float32(320)
-
 	// onAirMargin - the small margin around an on-air window's content.
 	onAirMargin = float32(12)
 
