@@ -6,20 +6,56 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
+	"github.com/comagnaw/regattaClock/internal/filesystem"
 )
 
+// lastWrite - the mtime write last gave each path, so a rewrite can be given
+// a later one.
+var (
+	lastWriteMu sync.Mutex
+	lastWrite   = map[string]time.Time{}
+)
+
+// write replaces path's content the way the app writes every watched file:
+// atomically, through a temp file and a rename (filesystem.SaveBytesFileAtomic),
+// so the watcher never reads it half-written. An in-place os.WriteFile
+// truncates first, and a watcher that read between the truncate and the write
+// saw an empty file - TestSMBNotifyDeliversChangeFasterThanPoll's "got \"\""
+// flake.
+//
+// A rewrite is also given an mtime later than the previous one. The watcher's
+// cheap check skips a file whose size and mtime are unchanged, and Windows
+// moves mtimes in coarse ticks, so two same-size writes in quick succession
+// ("v1" then "v2") could share both and the change went unseen -
+// TestEmitsOnContentChangeNotOnIdenticalRewrite's Windows timeout. The app's
+// writes are seconds apart; a test's are not.
 func write(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	if err := filesystem.SaveBytesFileAtomic([]byte(content), path); err != nil {
 		t.Fatal(err)
 	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastWriteMu.Lock()
+	defer lastWriteMu.Unlock()
+	mt := info.ModTime()
+	if prev, ok := lastWrite[path]; ok && !mt.After(prev) {
+		mt = prev.Add(time.Second)
+		if err := os.Chtimes(path, mt, mt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lastWrite[path] = mt
 }
 
 func startWatch(t *testing.T, mode Mode, interval time.Duration, paths ...string) (<-chan Event, *Watcher) {
