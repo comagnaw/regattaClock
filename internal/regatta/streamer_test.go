@@ -744,3 +744,47 @@ func onAirBackground(w *onAirWindow) color.Color {
 	}
 	return rect.FillColor
 }
+
+// TestStreamerShowRaceOffOnceRaceIsOver - Show Race is disabled for a race
+// that is Pending Approval, Official or Cancelled, and enabled again for one
+// to be re-rowed (start cleared). The race already on air is not touched:
+// it stays on air, its clock keeps running, and Clear Race stays available.
+func TestStreamerShowRaceOffOnceRaceIsOver(t *testing.T) {
+	sch := threeRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2), 2: startedRec(2, 9)}}, nil)
+	test.Tap(r.rows[1].raceBtn)
+
+	now := time.Now().UTC()
+	pending := store.RaceResult{RaceNumber: 1, FirstFinishAt: &now, StoppedAt: &now}
+	cancelled := store.RaceResult{RaceNumber: 3, Cancelled: &store.Cancellation{Reason: "Weather"}}
+	pushPrimary(r, nil, finishLog(pending, approvedResult(2, "07:01.0"), cancelled))
+
+	clockWin, lanesWin := r.onAir.windows[onAirClock], r.onAir.windows[onAirLanes]
+	if clockWin.race != 1 || lanesWin.race != 1 || !r.onAir.clockOn {
+		t.Errorf("the race on air was disturbed when it finished: clock %d (running %v), lanes %d",
+			clockWin.race, r.onAir.clockOn, lanesWin.race)
+	}
+	if b := r.rows[1].raceBtn; b.Text != common.ClearRaceButtonText || b.Disabled() {
+		t.Errorf("race on air, now Pending Approval: %q disabled %v; want Clear Race, enabled", b.Text, b.Disabled())
+	}
+	for _, n := range []int{2, 3} {
+		if b := r.rows[n].raceBtn; !b.Disabled() {
+			t.Errorf("race %d (%s) still offers %q", n, map[int]string{2: "Official", 3: "Cancelled"}[n], b.Text)
+		}
+	}
+
+	// Cleared off air, the finished race cannot be put back.
+	test.Tap(r.rows[1].raceBtn)
+	if b := r.rows[1].raceBtn; b.Text != common.ShowRaceButtonText || !b.Disabled() {
+		t.Errorf("after Clear, Pending Approval race: %q disabled %v; want Show Race, disabled", b.Text, b.Disabled())
+	}
+
+	// A race whose start the ST cleared, to be re-rowed, can go on air.
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{
+		1: {RaceNumber: 1, Cleared: []store.ClearedStart{{StartedAt: now, ClearedAt: now}}},
+	}}, finishLog())
+	if b := r.rows[1].raceBtn; b.Disabled() {
+		t.Error("Show Race disabled for a stopped race awaiting a re-row")
+	}
+}
