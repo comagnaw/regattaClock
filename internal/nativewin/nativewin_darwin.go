@@ -9,8 +9,8 @@ package nativewin
 #import <Cocoa/Cocoa.h>
 
 typedef struct {
-	double workX, workTop, workHeight;
-	double frameHeight, contentHeight;
+	double workX, workTop, workWidth, workHeight;
+	double frameWidth, frameHeight, contentWidth, contentHeight;
 	int ok;
 } rcGeometry;
 
@@ -26,11 +26,15 @@ static rcGeometry rcGetGeometry(uintptr_t ref, uintptr_t win) {
 	if (!screen) return g;
 	NSRect vis = [screen visibleFrame];
 	NSRect frame = [w frame];
+	NSRect content = [w contentRectForFrameRect:frame];
 	g.workX = NSMinX(vis);
 	g.workTop = NSMaxY(vis);
+	g.workWidth = vis.size.width;
 	g.workHeight = vis.size.height;
+	g.frameWidth = frame.size.width;
 	g.frameHeight = frame.size.height;
-	g.contentHeight = [w contentRectForFrameRect:frame].size.height;
+	g.contentWidth = content.size.width;
+	g.contentHeight = content.size.height;
 	g.ok = 1;
 	return g;
 }
@@ -71,4 +75,23 @@ func Raise(win uintptr) {
 		return
 	}
 	C.rcRaise(C.uintptr_t(win))
+}
+
+// WorkArea is the largest content size, in Fyne units, a window can have on
+// the screen ref is on: its visible frame (below the menu bar, beside the
+// Dock) less a frame like ref's. height is ref's content height in Fyne
+// units, for the points-per-unit scale. ok is false with no window. Call on
+// the main thread.
+func WorkArea(ref uintptr, height float32) (width, h float32, ok bool) {
+	if ref == 0 {
+		return 0, 0, false
+	}
+	g := C.rcGetGeometry(C.uintptr_t(ref), C.uintptr_t(ref))
+	if g.ok == 0 {
+		return 0, 0, false
+	}
+	width, h = fitArea(float64(g.workWidth), float64(g.workHeight),
+		float64(g.frameWidth-g.contentWidth), float64(g.frameHeight-g.contentHeight),
+		nativeScale(float64(g.contentHeight), float64(height)))
+	return width, h, true
 }

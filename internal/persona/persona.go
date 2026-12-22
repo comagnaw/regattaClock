@@ -83,8 +83,8 @@ var AwardsDefinition = Definition{
 
 // StreamerDefinition is Streamer (STM), a standalone, read-only Executive-team
 // persona for the machine running OBS. It mirrors the primary team's race tree
-// like Awards and drives three on-air windows (wall clock, lane assignments,
-// results) that OBS captures. Like Awards it never writes anything, so File is
+// like Awards and drives on-air windows (the Race Overlay, results)
+// that OBS captures. Like Awards it never writes anything, so File is
 // empty and Session.WritePath has no branch for it.
 var StreamerDefinition = Definition{
 	ID: "stm", Role: RoleStreamer, Team: TeamExecutive, Label: "Streamer", Challenge: "rc-stm", File: "",

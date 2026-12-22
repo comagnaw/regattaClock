@@ -223,7 +223,7 @@ type Regatta struct {
 	// replacing a corrupt history with an empty one.
 	writesBlocked bool
 
-	// onAir - the Streamer's three on-air windows and the wall clock
+	// onAir - the Streamer's on-air windows and the overlay clock
 	// (streamer.go); nil for every other persona. onAirBanner /
 	// onAirBannerLabel - the race-tree strip explaining a held window.
 	onAir            *streamer

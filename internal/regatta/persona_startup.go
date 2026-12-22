@@ -365,7 +365,8 @@ func (r *Regatta) startSession(session persona.Session, schedule *store.Schedule
 		r.hydrateDirectorLogs(session.Root, key)
 	case persona.RoleStreamer:
 		// Read-only primary-team mirror, as Awards; the on-air windows are
-		// created hidden before the tree, whose Show/Hide bar reads them.
+		// created before the tree, whose buttons read them, and the Race
+		// Overlay opens behind it.
 		r.hydrateDirectorLogs(session.Root, key)
 		r.openOnAirWindows()
 	}
