@@ -225,7 +225,7 @@ The shape above repeats once per consumer, all keyed off the same
 - **Results Publisher (REP)** — spreadsheet now, RegattaCentral later, per
   [results-publisher.md](results-publisher.md).
 - **Social Media (SOM)** — posted to X, per
-  [social-media.md](../new/social-media.md).
+  [social-media.md](social-media.md).
 - **Streamer (STM)** — *two* independent sub-states, not one: lane-image
   freshness (keyed off `ScheduleRace.LaneMapHash`, tracks Phase 0, not
   Phase 2) and results-image freshness (keyed off `Revision`, tracks Phase
