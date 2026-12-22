@@ -413,9 +413,7 @@ an answered question, not an open one.
 8. **Docs** (once v1 ships): add HSC's section to
    `docs/features/personas/README.md`; update `docs/features/TODO.md`
    to reflect v1 done / v2 still pending; keep this file until v2 also
-   ships (matching how a partially-resolved proposal like
-   `results-publisher.md` stays in `new/` until its own later slice
-   lands too), then delete per the standard workflow.
+   ships, then delete per the standard workflow.
 
 **v2** (once the investigation concludes): a push-back action reusing
 whatever `internal/regattacentral` write client that investigation lands
@@ -436,7 +434,7 @@ on, gated behind an explicit operator confirm.
   lifts.
 - **v2: hard-gated** on
   [heatsheet-rc-pivot-investigation.md](../heatsheet-rc-pivot-investigation.md)
-  concluding — the same gate [results-publisher.md](results-publisher.md)'s
+  concluding — the same gate [publish-destinations.md](../../publish-destinations.md)'s
   RegattaCentral destination and
   [operational-state.md](../operational-state.md)'s schedule-ingest axis
   already carry. All three converge on the same underlying
@@ -455,8 +453,8 @@ on, gated behind an explicit operator confirm.
   `regattaSchedule.json` regardless of whether an `excel` or future
   `heatsheet` origin produced it).
 - **Does shape scope, not sequencing**, for those docs' own later,
-  RC-dependent slices: Results Publisher's step 5 (RegattaCentral
-  destination) and `operational-state.md`'s ingest-source axis should
+  RC-dependent slices: the PFT's RegattaCentral publish destination
+  ([publish-destinations.md](../../publish-destinations.md)) and `operational-state.md`'s ingest-source axis should
   keep HSC's RC-id-on-schedule-model decision in view when their own
   turn comes, so nobody re-invents a second, different indexing scheme
   for the same RC ids.

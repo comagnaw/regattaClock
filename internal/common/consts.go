@@ -42,7 +42,7 @@ const (
 	// results workbook into (internal/regatta publish_results.go). A
 	// per-machine path, deliberately not in regattaSchedule.json: the
 	// published drive is separate from regattaData and mounts differently on
-	// every machine (results-publisher.md).
+	// every machine (publish-destinations.md).
 	PrefResultsDir = "ResultsDir"
 
 	// StorageModeCloud / StorageModeSMB are the PrefStorageMode values. They
@@ -72,7 +72,7 @@ const (
 	// ResultsSheetName, ResultsTitleSuffix, ResultsFileSuffix, and the
 	// Results*Label constants are the published results workbook's copy -
 	// the layout officials already recognize from the manual "Results"
-	// worksheet (internal/publish/spreadsheet, results-publisher.md).
+	// worksheet (internal/publish/spreadsheet, publish-destinations.md).
 	ResultsSheetName   = "Results"
 	ResultsTitleSuffix = " Regatta Results"
 	ResultsFileSuffix  = " Results.xlsx"
@@ -466,7 +466,7 @@ const (
 
 	// Results publishing - the Primary Finish Timer's per-race Publish button
 	// and its results folder (internal/regatta publish_results.go,
-	// results-publisher.md).
+	// publish-destinations.md).
 	PublishButtonText = "Publish"
 	// The optional school list (school_list.go).
 	SchoolListLabel           = "School list"

@@ -38,7 +38,7 @@ parallel rendering of the secondary team's committed `RaceResult`, letting
 the primary FT eyeball the two and re-key the secondary's numbers into the
 primary `finish.json` by hand. It makes no reconciliation decision itself
 and publishes nothing — the primary FT does both, manually.
-[results-publisher.md](../new/results-publisher.md) is the actual results-
+[results-publisher.md](results-publisher.md) is the actual results-
 publishing feature (a native Primary Finish Timer "Publish" button,
 resolved as its own doc) — it reads the primary's already-final `Approved`
 result directly and has no reconciliation logic of its own to spec, since
@@ -240,7 +240,7 @@ Nothing to publish; the RD tree already shows the state.
 - A provenance tag on published results.
 
 The actual results export/publish **did** land, as
-[results-publisher.md](../new/results-publisher.md)'s native Primary Finish
+[results-publisher.md](results-publisher.md)'s native Primary Finish
 Timer "Publish" feature — it has no reconciliation logic of its own,
 because it only ever reads the primary's already-final `Approved` result.
 

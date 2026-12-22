@@ -160,7 +160,10 @@ The app's contract ends at "write `results-*.json` into the PFT's chosen folder"
 
 Shipped as #143 (the engine: `Destination` interface and registry, `webjson`, `PublishSettings` in `finish.json`, fan-out publish, `store.PublishConfig` removed) and #144 (the PFT's **Publish Destinations…** dialog and the Configuration summary). With nothing configured, behavior is unchanged: workbook only.
 
-The RC destination stays gated on [heatsheet-rc-pivot-investigation.md](personas/heatsheet-rc-pivot-investigation.md) and the RC branch landing. When it lands it implements `publish.Destination` and flips `Available` in `internal/publish/destinations`.
+The RC destination stays gated on [heatsheet-rc-pivot-investigation.md](personas/heatsheet-rc-pivot-investigation.md) and the RC branch landing. When it lands it implements `publish.Destination` and flips `Available` in `internal/publish/destinations`. This is the only remaining piece of the original Results Publisher (REP) request ([closed/results-publisher.md](personas/closed/results-publisher.md), kept for its decision trail). For that slice:
+
+- **Re-publish tracking needs an RC-side ledger.** The workbook keeps its revisions in a hidden sheet and the web JSON in the file itself. RC needs an equivalent, either from what the RC API returns (a result's last-updated time or ID) or a ledger kept beside the PFT's settings, so `derivePublishState` can tell Published from Re-publish for RC as it does for the others.
+- **The same gates as every destination:** only the primary FT publishes (`isPublisher()`), only an approved result (`store.CanPublish`), and RC's credentials stay in `secretstore`, never in `finish.json`.
 
 ## Open
 

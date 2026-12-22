@@ -278,7 +278,7 @@ Two decisions made when this shipped:
 
 The old Results-tab layout (5-row blocks, rows 2-4 = Place/Split/Time)
 isn't preserved as unused reading code — its exact shape is recorded in
-[results-publisher.md](../new/results-publisher.md#existing-code-reuse-analysis)
+[results-publisher.md](results-publisher.md#existing-code-reuse-analysis)
 instead, as the reference for REP's future spreadsheet writer, since that
 doc's own decision already commits it to "the same format as the current
 manual results worksheet."

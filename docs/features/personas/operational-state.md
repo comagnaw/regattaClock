@@ -14,7 +14,7 @@ Director when `regattaData` is first created, and read by any feature or
 persona whose behavior depends on where the schedule comes from or where
 official output goes — today that's the Primary Finish Timer's results-
 publish feature (see
-[new/results-publisher.md](new/results-publisher.md)); later, a Social
+[closed/results-publisher.md](closed/results-publisher.md)); later, a Social
 Media persona (SOM, still deferred — see `docs/features/TODO.md`).
 
 ## Why this needs to exist
@@ -105,7 +105,7 @@ Finish Timer's host. The PFT confirms it and records it in its own
 `finish.json` (regatta-scoped, so a new regatta never inherits the last
 one's folder). `PublishConfig` holds regatta-wide choices
 only (which *kind* of destination), never machine-local locations. See
-[new/results-publisher.md](new/results-publisher.md).
+[closed/results-publisher.md](closed/results-publisher.md).
 
 `SourceInfo.Type` already carries the ingest-source axis; this doc does not
 propose changing it, only formalizing that once Phase C's `ScheduleOrigin`
@@ -141,7 +141,7 @@ choice are asked **at the same moment** (regatta creation) as one coherent
   concluding — unchanged from Phase C's existing gate, not a new blocker
   this doc introduces.
 - This doc is a **dependency of**
-  [new/results-publisher.md](new/results-publisher.md) (needs
+  [closed/results-publisher.md](closed/results-publisher.md) (needs
   `ResultsDestination` to know where to publish) and of the still-deferred
   SOM persona (needs `SocialPlatforms`) — not the other way around. The
   `ResultsDestination` skeleton landed with the PFT results-publish

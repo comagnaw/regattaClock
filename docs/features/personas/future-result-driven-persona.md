@@ -13,7 +13,7 @@ tree), §13 (open items), and [schedule-data-model.md](closed/schedule-data-mode
 **Update (2026-09-16):** the "results/publish persona" referenced above as
 the producer these content-consumer personas would depend on has been
 resolved — it is not a persona at all. See
-[new/results-publisher.md](new/results-publisher.md): official results
+[closed/results-publisher.md](closed/results-publisher.md): official results
 publishing (spreadsheet, later RegattaCentral) is a native Primary Finish
 Timer feature. Of the content-consumer personas assessed below: the
 **social-text** one (aka Social Post / SOM) has since been scoped too —
@@ -33,7 +33,7 @@ doc points to for image rendering, is removed in PR #202.)
 **Also retired by STM's resolution: the materialized `regattaData/results/`
 directory this doc reserves below ("What to reserve now").** That
 reservation was written for a results/publish persona that, per
-[new/results-publisher.md](new/results-publisher.md), turned out not to be
+[closed/results-publisher.md](closed/results-publisher.md), turned out not to be
 a persona at all — and none of the three content-consumer features that
 were ultimately built (Results Publisher, SOM, STM) ever needed it: each
 reads `finish.json` + `regattaSchedule.json` directly via `internal/publish`
