@@ -32,8 +32,8 @@ The windows stay open for the whole session. Their close buttons do nothing.
   The overlays are drawn for that size.
 - **Start a Streamer session** so the four windows exist. OBS lists only
   windows that are open.
-- **Safe areas:** turn on OBS's safe-area guides in the preview (the
-  **Safe Areas** option on the preview's right-click menu). Nothing the app
+- **Safe areas:** turn on OBS's safe-area guides in the preview:
+  **Settings → General → Preview → Draw safe areas (EBU R 95)**. Nothing the app
   draws goes outside the inner (graphics-safe) box. Keep what OBS adds there
   too.
 
