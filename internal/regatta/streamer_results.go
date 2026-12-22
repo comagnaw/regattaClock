@@ -18,11 +18,12 @@ import (
 	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
-// The Streamer's Results window lays a race out the way the web results page
-// does (examples/web-results: Place, Lane, School, Info, Split, Time), in the
-// lanes window's type and white on the on-air key green, so a regatta audience
-// sees one results format and every on-air window keys out the same way. Its
-// data is publish.BuildView, the same view the web results are written from.
+// The Streamer's Results Overlay (and every slide of the Intermission
+// Overlay's slideshow) lays a race out the way the web results page does
+// (examples/web-results: Place, Lane, School, Info, Split, Time), in the
+// on-air type and white on the on-air key green, so a regatta audience sees
+// one results format and every overlay keys out the same way. Its data is
+// publish.BuildView, the same view the web results are written from.
 
 // onAirResultCols - the results columns, as the web results page heads them.
 var onAirResultCols = []string{
@@ -106,60 +107,55 @@ func onAirResultRows(pr publish.PublishableRace) [][]string {
 	return rows
 }
 
-// resultsBody lays out the results window: the race title, then a table of
-// column headings over the rows, both centred in the window, padded to
-// onAirLaneRows rows so every race fills the same box. Each column is as wide
-// as its widest cell.
-func resultsBody(title string, rows [][]string) fyne.CanvasObject {
-	g := newResultsGrid(max(len(rows), onAirLaneRows))
-	g.set(title, rows)
-	return g.root
-}
+// Results table sizes, in canvas pixels: today's Results window at the
+// scale OBS drew it (about 1:1). The Results Overlay and the slideshow use
+// the same, so a slide is the Results Overlay's table.
+const (
+	resultsHeadingSize = float32(48)
+	resultsRowSize     = float32(44)
+	resultsColHeadSize = float32(32)
+	resultsColGap      = float32(16) // between two columns
+)
 
-// resultsGrid is the results layout built once with a fixed number of rows,
-// so its text can be changed in place: the slideshow reuses one grid for
-// every slide rather than building new canvas objects each time.
+// resultsGrid is the results table built once with a fixed number of rows,
+// so its text can be changed in place: an overlay reuses one grid for every
+// race rather than building new canvas objects each time. It draws the race
+// title, then the column headings over the rows, centred.
 type resultsGrid struct {
 	root    *fyne.Container
 	heading *canvas.Text
 	cells   [][]*canvas.Text // [column][row]
 }
 
-func newResultsGrid(rows int) *resultsGrid {
-	g := &resultsGrid{heading: text.OnAirHeading(common.EmptyString)}
-	g.heading.Color = uitheme.White
+// newResultsGrid builds a blank grid of rows rows at scale k window units per
+// canvas pixel.
+func newResultsGrid(rows int, k float32) *resultsGrid {
+	white := func(t *canvas.Text) *canvas.Text { t.Color = uitheme.White; return t }
+	g := &resultsGrid{heading: white(text.OverlayLineCenter(" ", resultsHeadingSize*k))}
 	table := container.NewHBox()
 	for c, name := range onAirResultCols {
-		var head *canvas.Text
+		cell, head := text.OverlayLineCenter, text.OverlayLineCenter
 		if onAirResultLeading[c] {
-			head = text.OnAirColumnHeaderLeading(name)
-		} else {
-			head = text.OnAirColumnHeader(name)
+			cell, head = text.OverlayLine, text.OverlayLine
 		}
-		head.Color = uitheme.White
-		col := container.NewVBox(head)
+		col := container.New(layout.NewCustomPaddedVBoxLayout(overlayRowGap*k), white(head(name, resultsColHeadSize*k)))
 		cells := make([]*canvas.Text, rows)
 		for i := range cells {
-			if onAirResultLeading[c] {
-				cells[i] = text.OnAirLine(" ")
-			} else {
-				cells[i] = text.OnAirLineCenter(" ")
-			}
-			cells[i].Color = uitheme.White
+			cells[i] = white(cell(" ", resultsRowSize*k))
 			col.Add(cells[i])
 		}
 		g.cells = append(g.cells, cells)
-		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, onAirColGap/2, onAirColGap/2), col))
+		gap := resultsColGap * k / 2
+		table.Add(container.New(layout.NewCustomPaddedLayout(0, 0, gap, gap), col))
 	}
-	body := container.NewVBox(g.heading, container.NewCenter(table))
-	g.root = container.New(layout.NewCustomPaddedLayout(onAirMargin, onAirMargin, onAirMargin, onAirMargin), body)
+	g.root = container.New(layout.NewCustomPaddedVBoxLayout(overlayRowGap*k), g.heading, container.NewCenter(table))
 	return g
 }
 
 // set writes a race into the grid: its title and rows, an empty cell or a
 // row past the race's last kept as a space so it keeps its height. Rows
-// beyond the grid's are not shown; the slideshow's grid is sized for the
-// schedule's largest race.
+// beyond the grid's are not shown; the grid is sized for the schedule's
+// largest race.
 func (g *resultsGrid) set(title string, rows [][]string) {
 	g.heading.Text = title
 	for c, cells := range g.cells {
@@ -174,11 +170,23 @@ func (g *resultsGrid) set(title string, rows [][]string) {
 	g.root.Refresh()
 }
 
-// resultsWindowSize is the results window that fits every race on the
-// schedule: the widest title, and each column's widest possible value, over
-// six rows, plus onAirResultsWidthBuffer of spare width.
-func (r *Regatta) resultsWindowSize() fyne.Size {
-	line := text.OnAirLine(common.EmptyString).TextSize
+// resultsGridRows is how many rows a results grid needs: a full six-lane
+// race, or the schedule's largest.
+func (r *Regatta) resultsGridRows() int {
+	rows := onAirLaneRows
+	if r.schedule != nil {
+		for _, sr := range r.schedule.Races {
+			rows = max(rows, len(sr.Lanes))
+		}
+	}
+	return rows
+}
+
+// resultsGridScale is the scale a results grid is built at on an overlay at
+// scale k: k, or smaller if the schedule's widest race - its longest title,
+// and each column's widest possible value - would not fit the
+// graphics-safe width.
+func (r *Regatta) resultsGridScale(k float32) float32 {
 	wider := func(a, b string, size float32) string {
 		style := fyne.TextStyle{Bold: true}
 		if fyne.MeasureText(b, size, style).Width > fyne.MeasureText(a, size, style).Width {
@@ -188,7 +196,7 @@ func (r *Regatta) resultsWindowSize() fyne.Size {
 	}
 	place := common.EmptyString
 	for _, p := range onAirPlaceSamples {
-		place = wider(place, p, line)
+		place = wider(place, p, resultsRowSize)
 	}
 	title, school, info := common.EmptyString, common.EmptyString, common.EmptyString
 	if r.schedule != nil {
@@ -197,14 +205,68 @@ func (r *Regatta) resultsWindowSize() fyne.Size {
 				continue
 			}
 			rd := reader.RaceData{RaceNumber: sr.RaceNumber, ScheduledTime: sr.ScheduledTime, BoatClass: sr.BoatClass, FlightInfo: sr.FlightInfo}
-			title = wider(title, rd.RaceTitle(), text.OnAirHeading(common.EmptyString).TextSize)
+			title = wider(title, rd.RaceTitle(), resultsHeadingSize)
 			for _, e := range sr.Lanes {
-				school = wider(school, e.SchoolName, line)
-				info = wider(info, e.Info(sr.BoatClass), line)
+				school = wider(school, e.SchoolName, resultsRowSize)
+				info = wider(info, e.Info(sr.BoatClass), resultsRowSize)
 			}
 		}
 	}
-	sample := [][]string{{place, "6", school, info, onAirTimeSample, onAirTimeSample}}
-	size := resultsBody(title, sample).MinSize()
-	return fyne.NewSize(size.Width+onAirResultsWidthBuffer, size.Height)
+	g := newResultsGrid(1, 1)
+	g.set(title, [][]string{{place, "6", school, info, onAirTimeSample, onAirTimeSample}})
+	if w, room := g.root.MinSize().Width, safeRight-safeLeft; w > room {
+		return k * room / w * 0.98 // a little spare: text is not quite linear in size
+	}
+	return k
+}
+
+// resultsTop - the top edge of the Results Overlay's table, in canvas
+// pixels: where OBS placed the Results window.
+const resultsTop = float32(300)
+
+// resultsOverlay is the Results Overlay: one race's approved result, centred
+// near the top, over the title bar. Its grid is built once and only changes
+// its text.
+type resultsOverlay struct {
+	*overlayStage
+	grid  *resultsGrid
+	table *overlayPart
+}
+
+// newResultsOverlay builds the Results Overlay at scale k, blank.
+func (r *Regatta) newResultsOverlay(k float32) *resultsOverlay {
+	o := &resultsOverlay{
+		overlayStage: newOverlayStage(k, true),
+		grid:         newResultsGrid(r.resultsGridRows(), r.resultsGridScale(k)),
+	}
+	o.grid.root.Hide()
+	o.table = o.add(&overlayPart{obj: o.grid.root, anchor: anchorTopCentre, x: canvasWidth / 2, y: resultsTop})
+	return o
+}
+
+// renderResults shows the race's approved result laid out like the web
+// results page. A result that is no longer approved (or a race that left
+// the schedule) holds the last approved version.
+func (r *Regatta) renderResults(w *onAirWindow) {
+	pr, ok := r.primaryPublishable(w.race)
+	if !ok {
+		w.held = true
+		return
+	}
+	w.held = false
+	if print := pr.Title + "\n" + pr.Revision; print == w.print {
+		return
+	} else {
+		w.print = print
+	}
+	o := r.onAir.results
+	o.grid.set(onAirResultsTitle(pr), onAirResultRows(pr))
+	o.grid.root.Show()
+	o.stage.Refresh() // re-centre: the table's width follows the race
+}
+
+// clearResults blanks the Results Overlay's table; the title bar stays.
+func (r *Regatta) clearResults() {
+	r.onAir.results.grid.root.Hide()
+	r.onAir.results.stage.Refresh()
 }

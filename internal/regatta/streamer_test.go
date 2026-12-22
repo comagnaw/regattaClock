@@ -21,11 +21,11 @@ import (
 )
 
 // startedStreamer starts a Streamer session on sch, the way the picker does
-// for Awards, with the watcher and on-air windows torn down on cleanup. The
-// wall clock's ticker is stopped at once: under Fyne's test driver its
-// fyne.Do repaint would run on the ticker goroutine, concurrently with the
-// test's own renders (docs/features/testing/known-issues.md). A test drives
-// ticks itself with streamer.tick.
+// for Awards, with the watcher and on-air windows torn down on cleanup. No
+// ticker goroutine runs (onAirBackgroundOn is off in TestMain): under Fyne's
+// test driver its fyne.Do repaint would run concurrently with the test's own
+// renders (docs/features/testing/known-issues.md). A test drives ticks itself
+// with streamer.tick and tickTimeOfDay.
 func startedStreamer(t *testing.T, sch *store.Schedule, root string) *Regatta {
 	t.Helper()
 	app := test.NewTempApp(t)
@@ -84,9 +84,15 @@ func pushPrimary(r *Regatta, start *store.StartLog, finish *store.FinishLog) {
 	r.onDirectorTeamChanged(persona.TeamPrimary, start, finish)
 }
 
+// onAirAll is every on-air window: the race-tree overlays, then the
+// Intermission and Title Overlays.
+func onAirAll(r *Regatta) []*onAirWindow {
+	return append(r.onAir.windows[:], r.onAir.slides.win, r.onAir.titlePage.win)
+}
+
 func onAirTitles(r *Regatta) []string {
 	var out []string
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		out = append(out, w.win.Title())
 	}
 	return out
@@ -110,7 +116,10 @@ func pressClose(t *testing.T, w fyne.Window) {
 	reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem().Interface().(func())()
 }
 
-func TestStreamerStartupCreatesHiddenBlankOnAirWindows(t *testing.T) {
+// TestStreamerStartupOpensOverlays - the overlays open with the session,
+// blank but for their title bars and the time of day, and stay open: fixed
+// size, the 1920x1080 canvas, on the on-air key green.
+func TestStreamerStartupOpensOverlays(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 
@@ -118,29 +127,47 @@ func TestStreamerStartupCreatesHiddenBlankOnAirWindows(t *testing.T) {
 		t.Fatal("on-air windows not opened")
 	}
 	want := []string{
-		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirClockTitle),
-		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirLanesTitle),
-		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirRaceOverlayTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsOverlayTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirIntermissionOverlayTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirTitleOverlayTitle),
 	}
 	if got := onAirTitles(r); !reflect.DeepEqual(got, want) {
 		t.Errorf("titles = %v, want %v", got, want)
 	}
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		if !w.win.FixedSize() {
 			t.Errorf("%s: not fixed size", w.name)
 		}
 		if !closeIntercepted(w.win) {
 			t.Errorf("%s: close button not intercepted", w.name)
 		}
-		if w.race != 0 || len(w.slot.Objects) != 0 {
-			t.Errorf("%s: not blank at startup (race %d)", w.name, w.race)
-		}
-		if w.visible {
-			t.Errorf("%s: shown at startup; the race tree must stay in front", w.name)
+		if w.race != 0 {
+			t.Errorf("%s: showing race %d at startup", w.name, w.race)
 		}
 		if bg := onAirBackground(w); bg != color.Color(uitheme.OnAirKey) {
 			t.Errorf("%s: background %v, want the chroma key green %v", w.name, bg, uitheme.OnAirKey)
 		}
+		if _, open := windowOpen(r, w.win); !open {
+			t.Errorf("%s: not open at startup, want open for OBS", w.name)
+		}
+		if got := w.win.Canvas().Size(); got != overlayWindowSize(1) {
+			t.Errorf("%s: %v, want the 1920x1080 canvas at the test driver's scale 1", w.name, got)
+		}
+	}
+	if r.onAir.clockTime.Text != common.EmptyString || r.onAir.clockWinning.Text != " " {
+		t.Errorf("clock %q / %q at startup, want blank", r.onAir.clockTime.Text, r.onAir.clockWinning.Text)
+	}
+	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
+		if got := o.title.Text; got != titleBarText(sch.Name, overlayDate(sch.Date)) || got == common.EmptyString {
+			t.Errorf("title bar = %q, want the Heat Sheet's name and date", got)
+		}
+	}
+	if r.onAir.results.grid.root.Visible() || r.onAir.slides.grid.root.Visible() {
+		t.Error("a results table shown at startup")
+	}
+	if got := r.onAir.timeOfDay.Text; len(got) != len("15:04:05") {
+		t.Errorf("time of day = %q at startup", got)
 	}
 	if w := r.window.Canvas().Size().Width; w < r.window.Content().MinSize().Width {
 		t.Errorf("window %v narrower than its race tree %v", w, r.window.Content().MinSize().Width)
@@ -175,16 +202,13 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
 	titles := onAirTitles(r)
-	w := r.onAir.windows[onAirClock]
-
-	lanes := r.onAir.windows[onAirLanes]
+	w := r.onAir.windows[onAirRace]
+	size := w.win.Canvas().Size()
+	titleBar := r.onAir.race.title.Text
 
 	test.Tap(r.rows[1].raceBtn)
-	if w.race != 1 || len(w.slot.Objects) == 0 {
-		t.Fatalf("clock not showing race 1 (race %d)", w.race)
-	}
-	if lanes.race != 1 || !lanes.visible {
-		t.Errorf("Show Race left the lanes on race %d (visible %v)", lanes.race, lanes.visible)
+	if w.race != 1 {
+		t.Fatalf("overlay not showing race 1 (race %d)", w.race)
 	}
 	if r.rows[1].raceBtn.Text != common.ClearRaceButtonText {
 		t.Errorf("button = %q, want %q", r.rows[1].raceBtn.Text, common.ClearRaceButtonText)
@@ -192,25 +216,20 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 	if got := r.onAir.clockTime.Text; !strings.HasPrefix(got, "02:0") {
 		t.Errorf("elapsed = %q, want about two minutes", got)
 	}
-	// The clock shows the time, over a winning-time line kept blank until the
-	// first finish - no title: that is on the lanes window.
-	if got := onAirTexts(t, w.slot); len(got) != 2 || got[0] != r.onAir.clockTime.Text || got[1] != " " {
-		t.Errorf("clock window texts = %q, want the time over a blank winning-time line", got)
+	if r.onAir.clockWinning.Text != " " {
+		t.Errorf("winning time %q before the first finish, want blank", r.onAir.clockWinning.Text)
 	}
-	clockSize, lanesSize := w.win.Canvas().Size(), r.onAir.windows[onAirLanes].win.Canvas().Size()
-	if clockSize.Width != lanesSize.Width {
-		t.Errorf("clock window width %v, want the lanes window's %v", clockSize.Width, lanesSize.Width)
-	}
-	if need := w.slot.Objects[0].MinSize(); clockSize.Width+1 < need.Width {
-		t.Errorf("clock window width %v cuts off its face %v", clockSize.Width, need.Width)
-	}
-	if need := w.slot.Objects[0].MinSize(); clockSize.Height > need.Height+1 || clockSize.Height+1 < need.Height {
-		t.Errorf("clock window height %v, want its face's %v", clockSize.Height, need.Height)
+	if heading, rows := laneRowTexts(r); heading != onAirLanesTitleIndent+"#1 V8" || rows[0] != "1  A Very Long School Name Academy" {
+		t.Errorf("lanes %q / %q", heading, rows)
 	}
 
 	test.Tap(r.rows[1].raceBtn)
-	if w.race != 0 || len(w.slot.Objects) != 0 || lanes.race != 0 || len(lanes.slot.Objects) != 0 {
-		t.Error("Clear Race did not blank both the clock and the lanes")
+	heading, rows := laneRowTexts(r)
+	if w.race != 0 || r.onAir.clockTime.Text != common.EmptyString || r.onAir.clockOn || heading != " " || rows[0] != " " {
+		t.Errorf("Clear Race left race %d, clock %q (running %v), lanes %q / %q", w.race, r.onAir.clockTime.Text, r.onAir.clockOn, heading, rows)
+	}
+	if r.onAir.race.title.Text != titleBar {
+		t.Errorf("Clear Race changed the title bar: %q -> %q", titleBar, r.onAir.race.title.Text)
 	}
 	if r.rows[1].raceBtn.Text != common.ShowRaceButtonText {
 		t.Errorf("button = %q after clear", r.rows[1].raceBtn.Text)
@@ -219,7 +238,10 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 		t.Errorf("titles changed: %v -> %v", titles, got)
 	}
 	if _, open := windowOpen(r, w.win); !open {
-		t.Error("clearing closed the window")
+		t.Error("clearing closed the overlay")
+	}
+	if got := w.win.Canvas().Size(); got != size {
+		t.Errorf("overlay resized from %v to %v", size, got)
 	}
 }
 
@@ -238,17 +260,16 @@ func TestStreamerSwitchNeedsConfirmation(t *testing.T) {
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{
 		1: startedRec(1, 2), 2: startedRec(2, 1),
 	}}, nil)
-	w := r.onAir.windows[onAirClock]
-	lanes := r.onAir.windows[onAirLanes]
+	w := r.onAir.windows[onAirRace]
 
 	test.Tap(r.rows[1].raceBtn)
 	test.Tap(r.rows[2].raceBtn)
-	if w.race != 1 || lanes.race != 1 {
-		t.Fatalf("clock/lanes switched to race %d/%d before the dialog was confirmed", w.race, lanes.race)
+	if w.race != 1 {
+		t.Fatalf("overlay switched to race %d before the dialog was confirmed", w.race)
 	}
 	overlays := r.window.Canvas().Overlays().List()
 	if len(overlays) != 1 {
-		t.Fatalf("%d dialogs on the race-tree window, want one for the clock and lanes together", len(overlays))
+		t.Fatalf("%d dialogs on the race-tree window, want one", len(overlays))
 	}
 	want := fmt.Sprintf(common.OnAirRaceSwitchFormat, 1, 2)
 	if got := onAirTexts(t, overlays[0]); !containsText(got, want) {
@@ -265,8 +286,8 @@ func TestStreamerSwitchNeedsConfirmation(t *testing.T) {
 		t.Fatal("no Cancel on the switch dialog")
 	}
 	test.Tap(cancel)
-	if w.race != 1 || lanes.race != 1 {
-		t.Errorf("Cancel changed the clock/lanes to race %d/%d", w.race, lanes.race)
+	if w.race != 1 {
+		t.Errorf("Cancel changed the overlay to race %d", w.race)
 	}
 
 	test.Tap(r.rows[2].raceBtn)
@@ -276,8 +297,8 @@ func TestStreamerSwitchNeedsConfirmation(t *testing.T) {
 		t.Fatal("no Switch on the dialog")
 	}
 	test.Tap(sw)
-	if w.race != 2 || lanes.race != 2 {
-		t.Errorf("Switch left the clock/lanes on race %d/%d", w.race, lanes.race)
+	if heading, _ := laneRowTexts(r); w.race != 2 || heading != onAirLanesTitleIndent+"#2 V4" {
+		t.Errorf("Switch left the overlay on race %d, lanes %q", w.race, heading)
 	}
 	if n := len(r.window.Canvas().Overlays().List()); n != 0 {
 		t.Errorf("%d dialogs left after one Switch, want none", n)
@@ -294,7 +315,7 @@ func TestStreamerClockIgnoresApprovalAndFollowsCorrections(t *testing.T) {
 	test.Tap(r.rows[1].raceBtn)
 
 	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: approvedResult(1, "07:01.0")}})
-	if w := r.onAir.windows[onAirClock]; w.race != 1 || !r.onAir.clockOn {
+	if w := r.onAir.windows[onAirRace]; w.race != 1 || !r.onAir.clockOn {
 		t.Error("an Approved result stopped or cleared the clock")
 	}
 
@@ -311,13 +332,13 @@ func TestStreamerClockIgnoresApprovalAndFollowsCorrections(t *testing.T) {
 func TestStreamerClockWaitsAtZeroForTheStart(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
-	w := r.onAir.windows[onAirClock]
+	w := r.onAir.windows[onAirRace]
 	zero := "00:00.0"
 
 	test.Tap(r.rows[1].raceBtn)
-	if w.race != 1 || !w.visible || r.onAir.clockTime.Text != zero || r.onAir.clockOn {
-		t.Fatalf("before the start: race %d, visible %v, clock %q running %v; want race 1 at %s, stopped",
-			w.race, w.visible, r.onAir.clockTime.Text, r.onAir.clockOn, zero)
+	if w.race != 1 || r.onAir.clockTime.Text != zero || r.onAir.clockOn {
+		t.Fatalf("before the start: race %d, clock %q running %v; want race 1 at %s, stopped",
+			w.race, r.onAir.clockTime.Text, r.onAir.clockOn, zero)
 	}
 
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
@@ -326,8 +347,8 @@ func TestStreamerClockWaitsAtZeroForTheStart(t *testing.T) {
 	}
 
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: {RaceNumber: 1}}}, nil)
-	if w.race != 1 || len(w.slot.Objects) == 0 {
-		t.Fatal("a cleared start blanked or retargeted the clock")
+	if w.race != 1 {
+		t.Fatal("a cleared start retargeted the clock")
 	}
 	if r.onAir.clockOn || r.onAir.clockTime.Text != zero {
 		t.Errorf("start cleared: clock %q running %v, want %s, stopped", r.onAir.clockTime.Text, r.onAir.clockOn, zero)
@@ -359,32 +380,35 @@ func TestStreamerTickerAdvancesClock(t *testing.T) {
 	}
 }
 
-func TestStreamerLanesWindowLiveAndScratch(t *testing.T) {
+func TestStreamerLanesLiveAndScratch(t *testing.T) {
 	sch := twoRaceSchedule()
 	sch.Races[0].Lanes[3] = store.ScheduleEntry{SchoolName: "Scratch U", Status: store.StatusScratched}
 	sch.Races[0].Lanes[4] = store.ScheduleEntry{}
 	sch.Races[0].BoatCount = 3
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
-	w := r.onAir.windows[onAirLanes]
+	w := r.onAir.windows[onAirRace]
 
 	test.Tap(r.rows[1].raceBtn)
-	got := onAirTexts(t, w.slot)
-	for _, want := range []string{"#1 V8", "1  A", "2  B", "3  Scratch U (SCR)"} {
-		if !containsText(got, want) {
-			t.Errorf("lanes %v missing %q", got, want)
+	heading, rows := laneRowTexts(r)
+	if heading != onAirLanesTitleIndent+"#1 V8" {
+		t.Errorf("heading = %q", heading)
+	}
+	for _, want := range []string{"1  A", "2  B", "3  Scratch U (SCR)"} {
+		if !containsText(rows, want) {
+			t.Errorf("lanes %v missing %q", rows, want)
 		}
 	}
-	if containsText(got, "4  ") {
-		t.Errorf("lanes %v show an empty lane", got)
+	if containsText(rows, "4  ") {
+		t.Errorf("lanes %v show an empty lane", rows)
 	}
 
 	// A change to another race does not redraw; a change to this one does.
-	drawn := w.slot.Objects[0]
+	print := w.print
 	sch2 := *sch
 	sch2.Races = append([]store.ScheduleRace(nil), sch.Races...)
 	sch2.Races[1].Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "C"}, 2: {SchoolName: "Z"}}
 	r.onScheduleChanged(&sch2)
-	if w.slot.Objects[0] != drawn {
+	if w.print != print {
 		t.Error("lanes redrawn for a change to a different race")
 	}
 	sch3 := sch2
@@ -392,11 +416,11 @@ func TestStreamerLanesWindowLiveAndScratch(t *testing.T) {
 	sch3.Races[0].Lanes = map[int]store.ScheduleEntry{1: {SchoolName: "A"}, 2: {SchoolName: "Q"}}
 	sch3.Races[0].BoatCount = 2
 	r.onScheduleChanged(&sch3)
-	if !containsText(onAirTexts(t, w.slot), "2  Q") {
-		t.Errorf("lanes %v did not follow the schedule change", onAirTexts(t, w.slot))
+	if _, rows := laneRowTexts(r); !containsText(rows, "2  Q") {
+		t.Errorf("lanes %v did not follow the schedule change", rows)
 	}
 	if w.race != 1 {
-		t.Error("a schedule change retargeted the lanes window")
+		t.Error("a schedule change retargeted the lanes")
 	}
 }
 
@@ -444,7 +468,7 @@ func TestStreamerSwitchPersonaClosesOnAirWindows(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	wins := []fyne.Window{}
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		wins = append(wins, w.win)
 	}
 
@@ -504,76 +528,46 @@ func TestStreamerTickerGoroutineHalts(t *testing.T) {
 	stopWithTimeout(t, s.haltTicker)
 }
 
-func TestStreamerRaceButtonsOpenAndRefreshWindows(t *testing.T) {
+// TestStreamerRaceOverlayStaysOpen - the Race Overlay is on screen from the
+// start; Show Race fills it without opening Results, and its close button
+// does nothing, so OBS never loses it.
+func TestStreamerRaceOverlayStaysOpen(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
-	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{
-		1: startedRec(1, 2), 2: startedRec(2, 1),
-	}}, nil)
-	clockWin := r.onAir.windows[onAirClock]
-	title := clockWin.win.Title()
+	w := r.onAir.windows[onAirRace]
+	title := w.win.Title()
 
-	// Show Race opens the hidden windows with the race in them, each moved to
-	// its stacking spot once (the test driver has no native window to move).
-	if clockWin.placed {
-		t.Error("clock window placed before it was first shown")
-	}
 	test.Tap(r.rows[1].raceBtn)
-	if !clockWin.visible || clockWin.race != 1 || len(clockWin.slot.Objects) == 0 {
-		t.Fatalf("Show Race: visible %v, race %d", clockWin.visible, clockWin.race)
+	if w.race != 1 {
+		t.Fatalf("Show Race: race %d", w.race)
 	}
-	if lanesWin := r.onAir.windows[onAirLanes]; !lanesWin.visible || lanesWin.race != 1 || !lanesWin.placed {
-		t.Errorf("Show Race: lanes visible %v, race %d, placed %v", lanesWin.visible, lanesWin.race, lanesWin.placed)
-	}
-	if !clockWin.placed {
-		t.Error("clock window not placed on first show")
-	}
-	if r.onAir.windows[onAirResults].visible {
-		t.Error("Results opened by Show Race")
+	if r.onAir.windows[onAirResults].race != 0 {
+		t.Error("Results changed by Show Race")
 	}
 
-	// Clear blanks it but keeps it on screen, for OBS.
-	test.Tap(r.rows[1].raceBtn)
-	if !clockWin.visible || clockWin.race != 0 || len(clockWin.slot.Objects) != 0 {
-		t.Errorf("Clear: visible %v, race %d", clockWin.visible, clockWin.race)
+	pressClose(t, w.win)
+	if w.race != 1 {
+		t.Errorf("close button: race %d; want it ignored", w.race)
 	}
-
-	// The window's close button hides it, keeping what it shows; the next
-	// race button brings it back.
-	test.Tap(r.rows[1].raceBtn)
-	pressClose(t, clockWin.win)
-	if clockWin.visible || clockWin.race != 1 || len(clockWin.slot.Objects) == 0 {
-		t.Errorf("close button: visible %v, race %d", clockWin.visible, clockWin.race)
+	if _, open := windowOpen(r, w.win); !open {
+		t.Error("the close button closed the overlay")
 	}
-	if _, open := windowOpen(r, clockWin.win); !open {
-		t.Error("the close button closed the window instead of hiding it")
+	if w.win.Title() != title {
+		t.Errorf("title changed: %q -> %q", title, w.win.Title())
 	}
-	test.Tap(r.rows[2].raceBtn)
-	overlays := r.window.Canvas().Overlays().List()
-	test.Tap(findButtonDeep(t, overlays[len(overlays)-1], common.OnAirSwitchConfirmText))
-	if !clockWin.visible || clockWin.race != 2 {
-		t.Errorf("switch after close: visible %v, race %d", clockWin.visible, clockWin.race)
-	}
-	if clockWin.win.Title() != title {
-		t.Errorf("title changed: %q -> %q", title, clockWin.win.Title())
-	}
-
 }
 
-// laneRowTexts returns the lanes window's heading and row texts, in order.
-func laneRowTexts(t *testing.T, w *onAirWindow) (string, []string) {
-	t.Helper()
-	padded := w.slot.Objects[0].(*fyne.Container)
-	box := padded.Objects[0].(*fyne.Container)
-	heading := box.Objects[0].(*canvas.Text).Text
+// laneRowTexts returns the Race Overlay's lanes heading and row texts, in
+// order.
+func laneRowTexts(r *Regatta) (string, []string) {
 	var rows []string
-	for _, o := range box.Objects[2:] { // [1] is the blank line under the title
-		rows = append(rows, o.(*canvas.Text).Text)
+	for _, row := range r.onAir.race.rows {
+		rows = append(rows, row.Text)
 	}
-	return heading, rows
+	return r.onAir.race.heading.Text, rows
 }
 
-func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
+func TestStreamerLanesTopAlignedSixRows(t *testing.T) {
 	sch := twoRaceSchedule()
 	sch.Races[0].Lanes = map[int]store.ScheduleEntry{
 		1: {SchoolName: "A"}, 2: {SchoolName: "B"}, 3: {SchoolName: "C"},
@@ -581,60 +575,47 @@ func TestStreamerLanesTopAlignedSixRowsTightWindow(t *testing.T) {
 	}
 	sch.Races[0].BoatCount = 5
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
-	w := r.onAir.windows[onAirLanes]
 	test.Tap(r.rows[1].raceBtn)
 
-	heading, rows := laneRowTexts(t, w)
+	heading, rows := laneRowTexts(r)
 	if heading != onAirLanesTitleIndent+"#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
-	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
 	// As the old lane-image PNGs: the title in the lanes' own type, then a
 	// blank line a full row tall, then the lanes.
+	box := r.onAir.race.lanes.obj.(*fyne.Container)
 	head, blank, first := box.Objects[0].(*canvas.Text), box.Objects[1].(*canvas.Text), box.Objects[2].(*canvas.Text)
 	if head.TextSize != first.TextSize || head.TextStyle != first.TextStyle || head.Alignment != fyne.TextAlignLeading {
 		t.Errorf("lanes heading size %v style %+v align %v, want the lane rows' %v %+v, leading",
 			head.TextSize, head.TextStyle, head.Alignment, first.TextSize, first.TextStyle)
 	}
-	if blank.Text != " " || blank.Size().Height != first.Size().Height {
-		t.Errorf("no full blank line under the title: %q, height %v vs a lane row's %v", blank.Text, blank.Size().Height, first.Size().Height)
+	if blank.Text != " " || blank.MinSize().Height != first.MinSize().Height {
+		t.Errorf("no full blank line under the title: %q", blank.Text)
 	}
 	want := []string{"1  A", "2  B", "3  C", "4  D", "5  A Very Long School Name Academy", " "}
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("rows = %q, want %q (lane 6 empty at the bottom)", rows, want)
 	}
+	_, top, _, _ := r.onAir.race.lanes.canvasBox(r.onAir.race.layout.k)
 
-	// The window is the content's own height, and its width plus the
-	// long-name buffer: no other spare room beyond the margin.
-	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
-	if have.Width > need.Width+onAirLanesWidthBuffer+1 || have.Height > need.Height+1 {
-		t.Errorf("lanes window %v is larger than its content %v plus the width buffer", have, need)
-	}
-	if have.Width+1 < need.Width+onAirLanesWidthBuffer {
-		t.Errorf("lanes window %v lacks the %v width buffer over %v", have, onAirLanesWidthBuffer, need)
-	}
-	if have.Width+1 < need.Width || have.Height+1 < need.Height {
-		t.Errorf("lanes window %v cuts off its content %v", have, need)
-	}
-
-	// A two-lane race fills the same six-row box.
+	// A two-lane race fills the same six-row box: its top does not move.
 	test.Tap(r.rows[2].raceBtn)
 	overlays := r.window.Canvas().Overlays().List()
 	test.Tap(findButtonDeep(t, overlays[len(overlays)-1], common.OnAirSwitchConfirmText))
-	_, rows = laneRowTexts(t, w)
+	_, rows = laneRowTexts(r)
 	if len(rows) != onAirLaneRows || rows[2] != " " {
 		t.Errorf("race 2 rows = %q, want two lanes then empty rows", rows)
 	}
-	if got := w.win.Canvas().Size(); got != have {
-		t.Errorf("lanes window resized from %v to %v for a smaller race", have, got)
+	if _, got, _, _ := r.onAir.race.lanes.canvasBox(r.onAir.race.layout.k); got != top {
+		t.Errorf("lanes top moved from %v to %v for a smaller race", top, got)
 	}
 }
 
-// resultTable returns the results window's heading and its table as columns
-// of text (column heading first), in order.
-func resultTable(t *testing.T, w *onAirWindow) (string, [][]string) {
+// resultTable returns a results grid's heading and its table as columns of
+// text (column heading first), in order.
+func resultTable(t *testing.T, g *resultsGrid) (string, [][]string) {
 	t.Helper()
-	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
+	box := g.root
 	heading := box.Objects[0].(*canvas.Text)
 	if heading.Color != uitheme.White {
 		t.Errorf("heading colour = %v, want white", heading.Color)
@@ -673,9 +654,12 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	}}
 	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: res}})
 	test.Tap(r.rows[1].onAirResultsBtn)
-	w := r.onAir.windows[onAirResults]
+	o := r.onAir.results
+	if !o.grid.root.Visible() {
+		t.Fatal("Show Results did not show the table")
+	}
 
-	heading, cols := resultTable(t, w)
+	heading, cols := resultTable(t, o.grid)
 	if heading != "#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
@@ -693,28 +677,21 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 		t.Errorf("table =\n%q\nwant\n%q", cols, want)
 	}
 
-	// The table is centred under the title: the window is sized for the
-	// schedule's widest school, so this race's narrower table has room on
-	// both sides.
-	centre := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container).Objects[1].(*fyne.Container)
-	table := centre.Objects[0]
-	left := table.Position().X
-	right := centre.Size().Width - table.Position().X - table.Size().Width
-	if left <= 1 || left-right > 1 || right-left > 1 {
-		t.Errorf("results table margins left %v / right %v, want equal and non-zero (centred)", left, right)
+	// The table is centred on the canvas, below the top of the safe area,
+	// clear of the title bar.
+	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
+	left, top, right, bottom := o.table.canvasBox(o.layout.k)
+	if d := (left+right)/2 - canvasWidth/2; d > 1 || d < -1 || top != resultsTop {
+		t.Errorf("results table (%v, %v)-(%v, %v), want centred at the top %v", left, top, right, bottom, resultsTop)
+	}
+	if _, barTop, _, _ := o.titleBar.canvasBox(o.layout.k); bottom > barTop || left < safeLeft || right > safeRight {
+		t.Errorf("results table (%v, %v)-(%v, %v) outside graphics safe or into the title bar at %v", left, top, right, bottom, barTop)
 	}
 
-	// Sized at session start for the schedule, plus the long-name buffer.
-	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
-	if have.Width+1 < need.Width || have.Height+1 < need.Height {
-		t.Errorf("results window %v cuts off its content %v", have, need)
-	}
-	if have.Height > need.Height+1 {
-		t.Errorf("results window %v taller than its six-row content %v", have, need)
-	}
-	// Sized for the schedule's widest race, not the race on screen.
-	if want := r.resultsWindowSize(); have != want {
-		t.Errorf("results window %v, want the schedule-sized %v", have, want)
+	// Clear Results takes the table down; the title bar stays.
+	test.Tap(r.rows[1].onAirResultsBtn)
+	if o.grid.root.Visible() || o.title.Text == common.EmptyString {
+		t.Errorf("after Clear: table visible %v, title %q", o.grid.root.Visible(), o.title.Text)
 	}
 }
 
@@ -747,10 +724,8 @@ func TestStreamerShowRaceOffOnceRaceIsOver(t *testing.T) {
 	cancelled := store.RaceResult{RaceNumber: 3, Cancelled: &store.Cancellation{Reason: "Weather"}}
 	pushPrimary(r, nil, finishLog(pending, approvedResult(2, "07:01.0"), cancelled))
 
-	clockWin, lanesWin := r.onAir.windows[onAirClock], r.onAir.windows[onAirLanes]
-	if clockWin.race != 1 || lanesWin.race != 1 || !r.onAir.clockOn {
-		t.Errorf("the race on air was disturbed when it finished: clock %d (running %v), lanes %d",
-			clockWin.race, r.onAir.clockOn, lanesWin.race)
+	if w := r.onAir.windows[onAirRace]; w.race != 1 || !r.onAir.clockOn {
+		t.Errorf("the race on air was disturbed when it finished: race %d (running %v)", w.race, r.onAir.clockOn)
 	}
 	if b := r.rows[1].raceBtn; b.Text != common.ClearRaceButtonText || b.Disabled() {
 		t.Errorf("race on air, now Pending Approval: %q disabled %v; want Clear Race, enabled", b.Text, b.Disabled())
@@ -787,7 +762,7 @@ func TestStreamerClockShowsWinningTime(t *testing.T) {
 	rec := startedRec(1, 8)
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: rec}}, nil)
 	test.Tap(r.rows[1].raceBtn)
-	w := r.onAir.windows[onAirClock]
+	w := r.onAir.windows[onAirRace]
 	size := w.win.Canvas().Size()
 	line := func() string { return r.onAir.clockWinning.Text }
 
@@ -825,7 +800,7 @@ func TestStreamerClockShowsWinningTime(t *testing.T) {
 	}
 
 	if got := w.win.Canvas().Size(); got != size {
-		t.Errorf("clock window resized from %v to %v by the winning-time line", size, got)
+		t.Errorf("overlay resized from %v to %v by the winning-time line", size, got)
 	}
 }
 

@@ -130,41 +130,18 @@ func newText(t string, mono, bold bool, align fyne.TextAlign, size float32) *can
 	}
 }
 
-// OnAirClock - the Streamer wall clock's elapsed time: the finish timer's race
-// clock face (Header1's bold, proportional type), drawn larger for the stream
-// but small enough that the window is no wider than the lane assignments, as
-// OBS scales the clock down on the page anyway. The caller sets .Color, since an on-air window keeps one look
-// whatever the app theme.
-func OnAirClock(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 120)
+// OverlayLine - a line of a Streamer overlay window (the lane assignments,
+// the title bar): the on-air type, bold and proportional - the race clock's
+// face too - left-aligned, at size. An overlay draws a 1920x1080 broadcast
+// canvas scaled to its window, so each part passes its own size, already
+// scaled. The caller sets .Color, since an overlay keeps one look whatever
+// the app theme.
+func OverlayLine(t string, size float32) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, size)
 }
 
-// OnAirHeading - the race title at the top of a Streamer on-air window (wall
-// clock, lane assignments). The caller sets .Color.
-func OnAirHeading(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 48)
-}
-
-// OnAirLine - one body line of a Streamer on-air window, such as a lane
-// assignment, left-aligned so the lane numbers line up. The caller sets .Color.
-func OnAirLine(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignLeading, 44)
-}
-
-// OnAirLineCenter - OnAirLine centred, for a short value in an on-air
-// table column (place, lane, split, time). The caller sets .Color.
-func OnAirLineCenter(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 44)
-}
-
-// OnAirColumnHeader - a column heading in an on-air table, a step below the
-// rows, centred over a short-value column. The caller sets .Color.
-func OnAirColumnHeader(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignCenter, 32)
-}
-
-// OnAirColumnHeaderLeading - OnAirColumnHeader left-aligned, over a text
-// column (school, info). The caller sets .Color.
-func OnAirColumnHeaderLeading(t string) *canvas.Text {
-	return newText(t, false, true, fyne.TextAlignLeading, 32)
+// OverlayLineCenter - OverlayLine centred in its box: the running clock, the
+// winning-time line, the title bar.
+func OverlayLineCenter(t string, size float32) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignCenter, size)
 }

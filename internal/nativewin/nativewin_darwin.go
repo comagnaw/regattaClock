@@ -9,8 +9,8 @@ package nativewin
 #import <Cocoa/Cocoa.h>
 
 typedef struct {
-	double workX, workTop, workHeight;
-	double frameHeight, contentHeight;
+	double workX, workTop, workWidth, workHeight;
+	double frameWidth, frameHeight, contentWidth, contentHeight;
 	int ok;
 } rcGeometry;
 
@@ -26,11 +26,15 @@ static rcGeometry rcGetGeometry(uintptr_t ref, uintptr_t win) {
 	if (!screen) return g;
 	NSRect vis = [screen visibleFrame];
 	NSRect frame = [w frame];
+	NSRect content = [w contentRectForFrameRect:frame];
 	g.workX = NSMinX(vis);
 	g.workTop = NSMaxY(vis);
+	g.workWidth = vis.size.width;
 	g.workHeight = vis.size.height;
+	g.frameWidth = frame.size.width;
 	g.frameHeight = frame.size.height;
-	g.contentHeight = [w contentRectForFrameRect:frame].size.height;
+	g.contentWidth = content.size.width;
+	g.contentHeight = content.size.height;
 	g.ok = 1;
 	return g;
 }
@@ -45,12 +49,10 @@ static void rcRaise(uintptr_t win) {
 */
 import "C"
 
-// Stack moves win so its frame's top-left corner sits at the left edge of the
-// work area (below the menu bar, beside the Dock) of the screen ref is on,
-// slot frames down: see stackOffset. above is the content height, in Fyne
-// units, of the windows stacked above it; height is win's own content height
-// in Fyne units, for the points-per-unit scale. Call on the main thread.
-func Stack(ref, win uintptr, above, height float32, slot int) {
+// Place moves win so its frame's top-left corner sits at the top left of
+// the work area (below the menu bar, beside the Dock) of the screen ref is
+// on. Call on the main thread.
+func Place(ref, win uintptr) {
 	if win == 0 {
 		return
 	}
@@ -58,10 +60,7 @@ func Stack(ref, win uintptr, above, height float32, slot int) {
 	if g.ok == 0 {
 		return
 	}
-	scale := nativeScale(float64(g.contentHeight), float64(height))
-	chrome := float64(g.frameHeight - g.contentHeight)
-	off := stackOffset(float64(above), scale, chrome, slot, float64(g.frameHeight), float64(g.workHeight))
-	C.rcSetTopLeft(C.uintptr_t(win), g.workX, C.double(float64(g.workTop)-off))
+	C.rcSetTopLeft(C.uintptr_t(win), g.workX, g.workTop)
 }
 
 // Raise orders win to the front without making it the key window, so the
@@ -71,4 +70,23 @@ func Raise(win uintptr) {
 		return
 	}
 	C.rcRaise(C.uintptr_t(win))
+}
+
+// WorkArea is the largest content size, in Fyne units, a window can have on
+// the screen ref is on: its visible frame (below the menu bar, beside the
+// Dock) less a frame like ref's. height is ref's content height in Fyne
+// units, for the points-per-unit scale. ok is false with no window. Call on
+// the main thread.
+func WorkArea(ref uintptr, height float32) (width, h float32, ok bool) {
+	if ref == 0 {
+		return 0, 0, false
+	}
+	g := C.rcGetGeometry(C.uintptr_t(ref), C.uintptr_t(ref))
+	if g.ok == 0 {
+		return 0, 0, false
+	}
+	width, h = fitArea(float64(g.workWidth), float64(g.workHeight),
+		float64(g.frameWidth-g.contentWidth), float64(g.frameHeight-g.contentHeight),
+		nativeScale(float64(g.contentHeight), float64(height)))
+	return width, h, true
 }

@@ -39,7 +39,7 @@ func (r *Regatta) showRaceTree() {
 		header.Add(r.scheduleBannerWidget())
 		header.Add(r.journalStatusBanner())
 		if r.session.Role == persona.RoleStreamer {
-			header.Add(r.slideshowBar())
+			header.Add(r.broadcastPanel())
 			header.Add(r.onAirBannerWidget())
 		}
 	} else {

@@ -223,13 +223,16 @@ type Regatta struct {
 	// replacing a corrupt history with an empty one.
 	writesBlocked bool
 
-	// onAir - the Streamer's three on-air windows and the wall clock
+	// onAir - the Streamer's on-air windows and the overlay clock
 	// (streamer.go); nil for every other persona. onAirBanner /
 	// onAirBannerLabel - the race-tree strip explaining a held window.
 	onAir            *streamer
 	onAirBanner      *fyne.Container
 	onAirBannerLabel *widget.Label
-	slideshowBtn     *widget.Button // Streamer header: Start / Stop Slideshow
+	// broadcastItem / broadcastAccordion - the Streamer's Broadcast panel
+	// (streamer_broadcast.go), whose heading follows the title bar.
+	broadcastItem      *widget.AccordionItem
+	broadcastAccordion *widget.Accordion
 
 	// stopWatcher - tears the shared-file watcher (and the RD's stale / origin
 	// tickers) down and blocks until they have exited, so it is safe to start a
