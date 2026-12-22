@@ -64,6 +64,8 @@ jobs:
     # SDK does not set the app's minimum macOS (Go / fyne package do: 11.0
     # arm64, 10.13 x86_64), so an older image changes no requirement. Move it
     # on purpose, with a test run (gh workflow run release.yml --ref <branch>).
+    # GitHub expects Mac capacity back over Jan-Feb 2027:
+    # https://github.com/orgs/community/discussions/211885
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
