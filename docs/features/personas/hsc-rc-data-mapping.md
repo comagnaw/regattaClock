@@ -11,9 +11,9 @@ Method: one real regatta, the 2026 Polar Bear. Its RC data (`bulk.json` and
 every event's `entries-<id>.json`, captured with `cmd/rcprobe`) was compared
 lane by lane with the heat sheet the RD actually ran, read through the app's
 own `internal/reader` and matched through the school list
-(`internal/schools`). The captures hold athlete personal data and stay in the
-git-ignored `internal/regattacentral/testdata/`; this doc records structure
-and counts only, with no rower names.
+(`internal/schools`). The captures stay in the git-ignored
+`internal/regattacentral/testdata/` because they hold birthdates and contact
+details; this doc records structure and counts only.
 
 ## Summary
 
@@ -30,6 +30,20 @@ and counts only, with no rower names.
 - **RC's `seed` is not the heat sheet's seed.** It is the boat letter
   (`A`/`B`). The heat sheet's seed is the coaches' ranking, collected through
   the season from outside RC; the HSC operator enters it.
+- **Every entry can be named by its stroke.** RC's `entryLabel` is the
+  stroke - the highest-numbered seat - for all 107 entries. Naming each
+  entry `I. Surname` from it, as larger regattas do, replaces the A/B
+  letter and tells two boats from one school apart.
+
+## Privacy
+
+Entrants sign waivers covering their names, so rower names may appear on a
+heat sheet and anything published from it. What must **never** leave RC's
+data is personal contact and identity detail: **birthdates, email
+addresses, phone numbers** and postal addresses (participants' `birthdate`;
+contacts' and organizations' email, phone and address fields). A draft
+reads only the fields in the tables below; the raw captures, which hold all
+of it, stay git-ignored and are never committed.
 
 ## What RC provides
 
@@ -42,8 +56,9 @@ From `GET /regattas/{id}/bulk` and `GET /regattas/{id}/events/{id}/entries`:
 | Organizations (27) | `organizationId`, `name`, `abbreviation`, `officialName` | Matched to the school list by `name`. |
 | Entries (107) | `entryId`, `eventId`, `organizationId`, `seed`, `status`, `composite`, `entryParticipants` | `seed`: `A` 105, `B` 1, empty 1. `status`: OK 104, Scratched 3. No composite entries at this regatta. |
 | Crew | `entryParticipants[]`: `type` (rower, coxswain, coach), `sequence`, `name` | Full crews by seat. |
-| Entry label | `entryLabel` | A rower's `Surname, I.`, for every boat size. **Personal data.** |
-| Participants (721) | names, birthdate, gender, club | Personal data; not needed for a heat sheet. |
+| Entry label | `entryLabel` | The stroke's `Surname, I.` for every entry: always the highest-numbered rower seat (1x seat 1, 2x seat 2, fours seat 4, eights seat 8). |
+| Participants (721) | names, **birthdate**, gender, club | Not needed: crews come from the entries. Birthdates must never be used or written. |
+| Contacts | **email, phone, address** | Never used or written. |
 
 ## Heat-sheet field by field
 
@@ -53,8 +68,8 @@ From `GET /regattas/{id}/bulk` and `GET /regattas/{id}/events/{id}/entries`:
 | Which boats race | yes: the event's entries, less Scratched | — |
 | School name | yes, through the school list | the list's aliases (once per school) |
 | Event / class code (`M-2-4+`) | yes, from the event title, normalized | — |
-| A/B boat | yes (`seed` letter) | — |
-| Rowers' names (small boats) | yes: the heat sheet prints one surname per double, as in `entryLabel` | which boat sizes get names (here: doubles) |
+| Entry name: stroke `I. Surname` | yes (`entryLabel`, the stroke) | — (proposed for every entry, replacing A/B) |
+| A/B boat | yes (`seed` letter) | not needed once entries carry the stroke's name |
 | Scratched (SCR) | yes (`status` Scratched) | entries scratched after the draw are the HSC operator's edit |
 | Exhibition (EXH) | **no** | RD (3 boats here) |
 | Seed (coaches' ranking) | **no** — RC's `seed` is the boat letter | HSC operator, from the coaches' rankings |
@@ -112,8 +127,13 @@ RC's `abbreviation` is not usable instead: several are codes no one prints
 ## What this means for the next steps
 
 - **A draft heat sheet from RC is realistic** for the parts RC holds:
-  regatta details, every event's boats, schools, A/B letters, crews, and
-  scratches. That is the copying an RD does by hand today.
+  regatta details, every event's boats, schools, each entry's stroke name,
+  crews, and scratches. That is the copying an RD does by hand today.
+- **Naming every entry by its stroke** (`I. Surname`, from `entryLabel`)
+  goes further than today's heat sheets, which name only the rowers of
+  singles and doubles, and replaces the A/B letter. Where it lives in the
+  heat sheet (the Info row, which feeds the app's Info and the web
+  results) is for the prototype to settle.
 - **The race plan is the RD's**, and a draft can only propose it: combining
   small events, flights, order, times and lanes. The rules observed above
   (merge events of fewer than two boats into a compatible race, flights of
