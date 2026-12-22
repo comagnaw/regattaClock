@@ -80,7 +80,8 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   and feed it **overlays** that OBS captures with Window Capture, one
   per kind of broadcast scene: the **Race Overlay**, the **Results
   Overlay**, the **Intermission Overlay** and the **Title Overlay**
-  ([streamer-overlays.md](streamer-overlays.md)). The
+  ([streamer-overlays.md](streamer-overlays.md); OBS set-up in
+  [streamer-obs-setup.md](streamer-obs-setup.md)). The
   race tree is the RD's read-only, primary-team progress tree, opened
   wide enough for its columns, with two buttons per race:
   **Show / Clear Race** puts the race's clock and lanes on the Race
