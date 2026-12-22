@@ -22,7 +22,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/publish/destinations"
 )
 
-// Results publishing (results-publisher.md, publish-destinations.md): the
+// Results publishing (publish-destinations.md): the
 // Primary Finish Timer's per-race Publish button regenerates this regatta's
 // public results in every enabled destination - the results workbook, the
 // web-results JSON file, later RegattaCentral. Nothing new is written to

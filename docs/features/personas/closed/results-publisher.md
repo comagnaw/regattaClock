@@ -1,14 +1,18 @@
 # Results Publisher (REP)
 
-**Status (2026-09-26): spreadsheet destination shipped; RegattaCentral
-destination deferred.** The PFT's Publish button and the results workbook
-writer landed in #126 and #127. The shipped behavior is now documented in
-PFT's section of [README.md](../README.md#finish-timer-ft), which is the
-authoritative description. **This doc stays open only for implementation
-plan step 5, the RegattaCentral destination.** That step is gated on
-[heatsheet-rc-pivot-investigation.md](../heatsheet-rc-pivot-investigation.md)
-concluding. Delete this doc when RC lands and fold that destination into
-README.md. The decision trail below is kept for that slice.
+**Status (2026-12-22): closed — not a persona.** REP resolved to a native
+Primary Finish Timer feature and has shipped as one: the PFT's Publish
+button, the results workbook (#126, #127) and, since, configurable
+destinations including web JSON (#143, #144). The shipped behavior is
+documented in PFT's section of [README.md](../README.md#finish-timer-ft)
+and in [publish-destinations.md](../../publish-destinations.md), which are
+authoritative. The one piece left, the **RegattaCentral destination**, is
+planned and tracked in
+[publish-destinations.md](../../publish-destinations.md) (an RC
+`Destination`, gated on
+[heatsheet-rc-pivot-investigation.md](../heatsheet-rc-pivot-investigation.md)),
+not here. This doc is kept in `closed/` for its decision trail only; parts
+of it describe designs since replaced (the RD-owned `ResultsDestination`).
 
 **Update (2026-11-21):** destinations become configurable on the PFT
 (several at once: the workbook, web JSON for the Google Sites page, and RC

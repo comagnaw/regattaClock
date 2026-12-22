@@ -1,6 +1,6 @@
 // Package spreadsheet writes and reads the published results workbook - the
 // RegattaClock-owned .xlsx the Primary Finish Timer's Publish button
-// regenerates (results-publisher.md). Its layout reproduces the manual
+// regenerates (publish-destinations.md). Its layout reproduces the manual
 // "Results" worksheet regatta officials already recognize: a title, date, and
 // header row, then one fixed-size block of rows per race. A leaf package: it
 // renders publish.PublishableRace values and never reads finish.json, imports

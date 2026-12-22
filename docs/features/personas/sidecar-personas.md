@@ -17,7 +17,7 @@ timer-priority rule a sidecar inherits) and §13.
 (Increment 1, "push official results to RegattaCentral") is **superseded**
 for that specific use case — publishing official results resolved instead
 to a native Primary Finish Timer feature, not a sidecar capability. See
-[new/results-publisher.md](new/results-publisher.md) for the decision and
+[closed/results-publisher.md](closed/results-publisher.md) for the decision and
 why. The `social-post` capability and the general Lead / Standalone /
 Sidecar framework below remain the live design for future social-media
 publishing (SOM) and are unaffected by this.
@@ -214,7 +214,7 @@ Increment 1 uses that package.
 | **0** | Framework + **render-only**: capability seam, a menu toggle on a **Lead** session, per-race render to clipboard/file (text) and PNG (`internal/exporter`, extended to draw places + times), `{raceNumber: revision}` tracking. **No network, no secrets.** | `internal/publish`, `internal/regatta/sidecar.go`, `internal/exporter` addition, `menu.go` |
 | **1** | **Register Results** (automated) — push to RegattaCentral. Forces the config + secrets decision, an outbox/retry design, and a field-mapping spec. Detailed in [regattacentral-integration.md](regattacentral-integration.md#write-integration--register-results-phase-d) (Phase D). | `internal/publish` `Target`, `internal/regattacentral`, `internal/secretstore`, an outbox, `net/http` |
 | **2** | **Social Post** (automated) — X API: OAuth, media upload, rate limits. Own doc. | `golang.org/x/oauth2`, media upload |
-| later | **Standalone "Publisher" persona** (Media tab) for a publish-only machine — one capability, chosen at launch, attaches nothing. | a new `persona.Role`, a `Definition`, a picker entry, `startPublisherFlow` |
+| dropped | ~~**Standalone "Publisher" persona** (Media tab) for a publish-only machine~~ *(dropped 2026-12-22: publishing is a PFT feature, [publish-destinations.md](../publish-destinations.md))* — one capability, chosen at launch, attaches nothing. | a new `persona.Role`, a `Definition`, a picker entry, `startPublisherFlow` |
 | deferred | reconciliation verdict, `disputed` handling — unchanged. **Developer** — Standalone; scoped in its own later doc. **Streamer (STM)** — Standalone; built, see [README.md](README.md#streamer-stm). `regattaData/results/` materialization — retired, not deferred; see [future-result-driven-persona.md](future-result-driven-persona.md). | — |
 
 ## Implementation steps
@@ -335,7 +335,7 @@ no new persona.
 
 > **Superseded** for the "publish official results" use case — see the
 > update note near the top of this file and
-> [new/results-publisher.md](new/results-publisher.md). Kept below for the
+> [closed/results-publisher.md](closed/results-publisher.md). Kept below for the
 > RegattaCentral-specific plumbing ideas (`internal/publish` `Target`
 > interface, the outbox/retry shape), which may still be reusable once
 > Results Publisher adds a RegattaCentral destination.
@@ -366,7 +366,11 @@ In brief:
 `golang.org/x/oauth2`, media upload for the PNG, rate-limit backoff on the same outbox.
 Own doc.
 
-### Standalone "Publisher" persona sketch (optional)
+### Standalone "Publisher" persona sketch (dropped)
+
+> **Dropped (2026-12-22).** Publishing official results lives in the
+> Primary Finish Timer ([publish-destinations.md](../publish-destinations.md)),
+> so a publish-only machine has no remaining use. Kept below for the record.
 
 Add a new `persona.Role` (name TBD) and a `Definition`; `Session.WritePath()` returns
 `""` / an error for it; wire a Media-tab picker button; `startPublisherFlow` shows an
@@ -417,7 +421,8 @@ all of `internal/publish`.
 - Non-secret config location — extend `personacfg`, a new local JSON, or preferences.
 - Keyring library choice and the headless-Linux fallback.
 - Automated push: a synchronous outbox with retry, or fire-and-forget.
-- Whether the Standalone "Publisher" persona is ever built.
+- ~~Whether the Standalone "Publisher" persona is ever built.~~ Dropped
+  (2026-12-22): publishing is a PFT feature.
 - Per-machine vs per-regatta config.
 - Render-for-a-human as the standing v1 line (recommended) vs going straight to automated
   push.
