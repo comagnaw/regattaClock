@@ -129,15 +129,32 @@ and a text size in canvas pixels. The window draws the canvas scaled by
 `s = window width / 1920`, text sizes included, so the layout looks the
 same at any window size.
 
+**Safe areas.** A broadcast can lose the edges of the picture: a TV's
+overscan, a player that crops or fills a different aspect, a mobile
+player's controls drawn over the bottom. OBS shows the standard guides in
+its preview (right-click the preview → **Safe Areas**), after EBU R 95:
+
+- **Action safe** — 3.5 % in from each edge: 67 px left and right, 38 px
+  top and bottom on the 1920×1080 canvas.
+- **Graphics safe** — 5 % in from each edge: 96 px left and right, 54 px
+  top and bottom, so the box from (96, 54) to (1824, 1026).
+
+**Every overlay part stays inside graphics safe.** Today's layout does not:
+the clock reaches x 1897 and y 23, the lanes start at x 12, and the title
+bar runs to about y 1060. The boxes below are moved in to fit. A test
+checks that every part's box, at its widest content, lies inside graphics
+safe. The crest is OBS's, so the OBS guide (step 4) moves it inside too
+(today it sits at 1753, 906 and runs to the canvas corner).
+
 Text sizes are the current window sizes times the OBS scale, assuming the
 capture PC runs at 100 % display scaling. They are constants, tuned in the
 field:
 
 | Part | Box (x, y, anchor) | Text |
 |---|---|---|
-| Clock | right edge 1897, top 23 | elapsed 69, winning time 25 |
-| Lanes | left 12, bottom above the title bar | 32 (title, blank line, 6 rows) |
-| Title bar | centred, band 1000–1066 | 48 |
+| Clock | right edge 1824, top 54 | elapsed 69, winning time 25 |
+| Lanes | left 96, bottom above the title bar | 32 (title, blank line, 6 rows) |
+| Title bar | centred, band 960–1026 | 48 |
 | Results | centred, top 300 | rows 45, heading 49, column heads 33 |
 | Slideshow | centred, top 203 | rows 44, heading 48, column heads 32 |
 | Break message | centred, top 744 | 70 |
@@ -146,6 +163,8 @@ field:
 
 The lanes box is anchored to the title bar, not to y = 703. With today's
 scale, a six-lane race reaches y ≈ 1020 and would run into the title bar.
+The results and slideshow tables are centred, and at today's size
+(≈ 1500 px wide) already sit inside graphics safe.
 
 **Window size.** Overlays open at a fixed 16:9 size: 1920×1080 physical
 pixels when the monitor's work area fits that plus the window frame,
@@ -204,8 +223,9 @@ updated in the same PR as the behaviour it describes.
    and text scaled by `s`), the fixed 16:9 window, the title bar from the
    Heat Sheet's name and date (no panel yet). Show / Clear Race drives it.
    The Wall Clock and Lane Assignments windows are removed. Tests: element
-   boxes at 1920×1080 and at a smaller size, lanes never overlapping the
-   title bar for a six-lane race with the longest school.
+   boxes at 1920×1080 and at a smaller size, every box inside graphics
+   safe, lanes never overlapping the title bar for a six-lane race with the
+   longest school.
 2. **Results and Intermission overlays.** Show / Clear Results and the
    slideshow move in; the time of day is added; the Results and Results
    Slideshow windows and `nativewin.Stack` are removed.
@@ -213,7 +233,8 @@ updated in the same PR as the behaviour it describes.
    fields, their preferences, the break message, the title page.
 4. **OBS guide.** A short guide in `docs/features/personas/` for rebuilding
    the scene collection: one capture per scene, Fit to screen, the chroma
-   key, the WGC capture method, the new Results scene.
+   key, the WGC capture method, the new Results scene, turning on Safe
+   Areas in the preview and moving the crest inside graphics safe.
 
 No blockers: none of this depends on another TODO item. Step 1 can start
 now; field testing is wanted after step 2 (window size and capture method
@@ -221,7 +242,8 @@ on the capture PC) before the sizes are tuned.
 
 ## Open for field testing
 
-- Text sizes and positions, from the capture PC at its real display scale.
+- Text sizes and positions, from the capture PC at its real display scale,
+  checked against OBS's Safe Areas guides.
 - Whether a 1920×1080 overlay plus the race tree is workable on the capture
   PC's screen, or the overlays belong on a second monitor.
 - That the WGC capture method keys cleanly at 1:1.
