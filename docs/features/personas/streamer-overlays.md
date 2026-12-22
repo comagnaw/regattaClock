@@ -137,7 +137,7 @@ same at any window size.
 **Safe areas.** A broadcast can lose the edges of the picture: a TV's
 overscan, a player that crops or fills a different aspect, a mobile
 player's controls drawn over the bottom. OBS shows the standard guides in
-its preview (right-click the preview → **Safe Areas**), after EBU R 95:
+its preview (**Settings → General → Preview → Draw safe areas (EBU R 95)**):
 
 - **Action safe** — 3.5 % in from each edge: 67 px left and right, 38 px
   top and bottom on the 1920×1080 canvas.
