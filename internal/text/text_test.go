@@ -420,7 +420,8 @@ func TestOnAirFactories(t *testing.T) {
 		size  float32
 		mono  bool
 	}{
-		{"OnAirClock", OnAirClock("12:34.5"), fyne.TextAlignCenter, 120, false},
+		{"OverlayLine", OverlayLine("1  Robinson", 32), fyne.TextAlignLeading, 32, false},
+		{"OverlayLineCenter", OverlayLineCenter("12:34.5", 69), fyne.TextAlignCenter, 69, false},
 		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 48, false},
 		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 44, false},
 		{"OnAirLineCenter", OnAirLineCenter("1"), fyne.TextAlignCenter, 44, false},
@@ -448,13 +449,10 @@ func TestOnAirFactories(t *testing.T) {
 	}
 }
 
-// TestOnAirClockMatchesRaceClockFace - the stream's wall clock uses the
-// finish timer's race-clock type (Header1), only larger.
-func TestOnAirClockMatchesRaceClockFace(t *testing.T) {
-	if got, want := OnAirClock("x").TextStyle, Header1("x").TextStyle; got != want {
-		t.Errorf("OnAirClock style = %+v, want the race clock's %+v", got, want)
-	}
-	if OnAirClock("x").TextSize <= Header1("x").TextSize {
-		t.Error("OnAirClock should be drawn larger than the race clock")
+// TestOverlayClockMatchesRaceClockFace - the stream's running clock uses the
+// finish timer's race-clock type (Header1), at the overlay's own size.
+func TestOverlayClockMatchesRaceClockFace(t *testing.T) {
+	if got, want := OverlayLineCenter("x", 69).TextStyle, Header1("x").TextStyle; got != want {
+		t.Errorf("overlay clock style = %+v, want the race clock's %+v", got, want)
 	}
 }

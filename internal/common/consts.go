@@ -222,10 +222,10 @@ const (
 	// Streamer (STM) on-air windows. Each title is fixed for the whole session
 	// and unique, because OBS Window Capture finds a window by its title first
 	// and every window in the app shares one class and executable. Shown via
-	// WindowTitleFormat after AppTitle.
-	OnAirClockTitle   = "Wall Clock"
-	OnAirLanesTitle   = "Lane Assignments"
-	OnAirResultsTitle = "Results"
+	// WindowTitleFormat after AppTitle. The Race Overlay draws the race
+	// scenes' whole layout (docs/features/personas/streamer-overlays.md).
+	OnAirRaceOverlayTitle = "Race Overlay"
+	OnAirResultsTitle     = "Results"
 	// OnAirSlideshowTitle - the Results Slideshow window's title suffix, for
 	// a break scene in OBS.
 	OnAirSlideshowTitle = "Results Slideshow"
@@ -244,9 +244,15 @@ const (
 	// OnAirWinningTimeFormat - the line under the Streamer's running wall
 	// clock once the first boat is in. Arg: winning time ("07:01.2").
 	OnAirWinningTimeFormat = "Winning Time %s"
+	// OverlayTitleSeparator joins the overlay title bar's parts: "VSRC Day 2
+	// Regatta - May 9th, 2026".
+	OverlayTitleSeparator = " - "
+	// OverlayDateFormat - the title bar's date, "May 9th, 2026". Args: month
+	// name, day, the day's ordinal suffix, year.
+	OverlayDateFormat = "%s %d%s, %d"
 
-	// Streamer race-tree buttons: Show / Clear Race toggles the Wall Clock and
-	// Lane Assignments windows together between this race and blank; Show /
+	// Streamer race-tree buttons: Show / Clear Race toggles the Race
+	// Overlay's clock and lanes between this race and blank; Show /
 	// Clear Results toggles the Results window.
 	ShowRaceButtonText     = "Show Race"
 	ClearRaceButtonText    = "Clear Race"
@@ -259,14 +265,14 @@ const (
 
 	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
 	// changes from one race to another. Args: window name, shown race, new
-	// race. OnAirRaceSwitchFormat is the same for the Wall Clock and Lane
-	// Assignments, which change together. Args: shown race, new race.
+	// race. OnAirRaceSwitchFormat is the same for the Race Overlay, whose
+	// clock and lanes change together. Args: shown race, new race.
 	OnAirSwitchTitle        = "Switch On-Air Race?"
 	OnAirSwitchFormat       = "%s is showing Race %d. Switch to Race %d?"
-	OnAirRaceSwitchFormat   = "The Wall Clock and Lane Assignments are showing Race %d. Switch both to Race %d?"
+	OnAirRaceSwitchFormat   = "The Race Overlay is showing Race %d. Switch the clock and lanes to Race %d?"
 	OnAirSwitchConfirmText  = "Switch"
 	OnAirResultsHeldFormat  = "Results: Race %d is no longer approved. The window is holding the last approved result until you clear it or switch races."
-	OnAirLanesMissingFormat = "Lane Assignments: Race %d is no longer on the schedule. The window is holding its last lanes until you clear it or switch races."
+	OnAirLanesMissingFormat = "Race Overlay: Race %d is no longer on the schedule. The overlay is holding its last lanes until you clear it or switch races."
 
 	ConfigTitle   = "Configuration"
 	LoadDataTitle = "Load Regatta Data"

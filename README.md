@@ -46,9 +46,10 @@ cloud-synced folder — and each runs regattaClock as a single **persona**:
   race (once approved) opening the exact result grid the referee saw, for
   transcribing places without touching a timing clock or the schedule.
 - **Streamer** — for the machine running OBS for a live stream: the same
-  read-only progress tree, with buttons on each race that put it on three
-  on-air windows OBS captures — a **wall clock** and the race's **lane
-  assignments**, shown together by one button (the clock waits at zero and
+  read-only progress tree, with buttons on each race that put it on air
+  in windows OBS captures — a full-screen **race overlay** with the race
+  clock and the race's **lane assignments** under the regatta's title,
+  laid out inside the broadcast safe area (the clock waits at zero and
   starts itself with the race), and its approved **results** in the web
   results layout, plus a **results slideshow** that cycles every approved
   result for a lunch or weather break. All are white on broadcast chroma

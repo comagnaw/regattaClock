@@ -1,6 +1,7 @@
 # Streamer overlays — composite on-air windows
 
-Status: **design, approved direction, not built.** Replaces the Streamer's
+Status: **in progress.** Step 1 (the overlay stage and the Race overlay) is
+built; steps 2–4 are not. Replaces the Streamer's
 separate on-air windows (Wall Clock, Lane Assignments, Results, Results
 Slideshow) with full-canvas **overlay windows**, one per kind of broadcast
 scene. Today's windows are described in
@@ -173,8 +174,10 @@ otherwise the largest 16:9 that fits. In OBS, the capture is placed with
 
 **Window state.** The overlays open with the Streamer session and stay open
 until it ends: a window that hides or minimises can drop out of an OBS
-capture. Their close buttons do nothing. They open behind the race tree; on
-a second monitor if there is one. OBS's **Windows 10 (1903 and up)**
+capture. Their close buttons do nothing. They open behind the race tree, at
+the top left of its monitor; the STM can drag them to a second monitor.
+(Opening them on a second monitor by themselves waits on the field test.)
+OBS's **Windows 10 (1903 and up)**
 capture method captures a covered window, which BitBlt does not for an
 OpenGL window.
 

@@ -100,13 +100,8 @@ const (
 	// onAirMargin - the small margin around an on-air window's content.
 	onAirMargin = float32(12)
 
-	// onAirLanesWidthBuffer - spare width on the lanes window beyond the
-	// schedule's longest line, so a longer school name added later (or a
-	// wider one in another font) still fits without the window growing.
-	onAirLanesWidthBuffer = float32(160)
-
 	// onAirResultsWidthBuffer - the results window's spare width. Smaller
-	// than the lanes window's: the School column is already as wide as the
+	// than the old lanes window's was: the School column is already as wide as the
 	// schedule's longest name, and the window grows if a later one needs
 	// more.
 	onAirResultsWidthBuffer = float32(40)

@@ -770,7 +770,7 @@ func parseTime(timeStr string) (time.Duration, error) {
 
 // FormatElapsed is formatDisplay for other packages: an elapsed race time as
 // the race clock shows it ("MM:SS.m", a negative duration reading 00:00.0).
-// The Streamer wall clock uses it so the stream and the finish line read alike.
+// The Streamer overlay clock uses it so the stream and the finish line read alike.
 func FormatElapsed(d time.Duration) string { return formatDisplay(d) }
 
 // formatDisplay formats the display's elapsed time. A race clock can sit a

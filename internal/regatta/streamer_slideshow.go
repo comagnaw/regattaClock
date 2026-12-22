@@ -36,7 +36,7 @@ const (
 
 // onAirSlideshow is the slideshow window's kind. It is not one of the
 // race-tree windows (windows[]), so the race buttons, refreshOnAir and the
-// held banner never touch it; it takes the Results window's stacking spot,
+// held banner never touch it; it takes the Results window's spot,
 // since the two are used at different times.
 const onAirSlideshow = onAirCount
 
