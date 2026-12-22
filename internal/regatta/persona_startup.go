@@ -29,9 +29,10 @@ import (
 // showPersonaPicker is the one startup screen: the personas are grouped into
 // Timers / Media / Admins tabs. Pressing a persona's button asks for its
 // challenge code in a small dialog (promptPersonaChallenge) - so choosing a
-// persona is never itself a "wrong challenge" error. Streamer is live on the
-// Media tab; its other entries and Developer are disabled placeholders for
-// personas that do not exist yet. The Regatta Director also gets a "resume"
+// persona is never itself a "wrong challenge" error. Streamer is the Media
+// tab's one persona - publishing results and social posts are Primary Finish
+// Timer destinations, not personas (publish-destinations.md) - and Developer
+// is a disabled placeholder for a persona that does not exist yet. The Regatta Director also gets a "resume"
 // shortcut below the tabs when the last run was as the director and its
 // schedule is still readable.
 func (r *Regatta) showPersonaPicker() {
@@ -52,9 +53,7 @@ func (r *Regatta) showPersonaPicker() {
 		personaButton("sst"), personaButton("sft"),
 	)
 	media := container.NewVBox(
-		placeholderButton(common.PersonaSocialMediaLabel),
 		personaButton(persona.StreamerDefinition.ID),
-		placeholderButton(common.PersonaRegisterResultsLabel),
 	)
 	admins := container.NewVBox(
 		widget.NewButton(persona.DirectorDefinition.Label, func() {

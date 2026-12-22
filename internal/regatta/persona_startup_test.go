@@ -199,11 +199,17 @@ func TestTimerShowsPersonaPicker(t *testing.T) {
 	for _, want := range []string{
 		"Primary Start Timer", "Primary Finish Timer", "Secondary Start Timer", "Secondary Finish Timer",
 		persona.DirectorDefinition.Label, persona.StreamerDefinition.Label,
-		common.PersonaSocialMediaLabel,
-		common.PersonaRegisterResultsLabel, common.PersonaDeveloperLabel,
+		common.PersonaDeveloperLabel,
 	} {
 		if !slices.Contains(labels, want) {
 			t.Errorf("picker %v is missing %q", labels, want)
+		}
+	}
+	// Publishing is a Primary Finish Timer destination, not a persona: no
+	// Social Media or Register Results placeholders (publish-destinations.md).
+	for _, gone := range []string{"Social Media", "Register Results"} {
+		if slices.Contains(labels, gone) {
+			t.Errorf("picker %v still offers %q", labels, gone)
 		}
 	}
 
@@ -218,8 +224,7 @@ func TestPersonaPicker_PlaceholdersDisabled(t *testing.T) {
 	content := r.window.Content()
 
 	for _, label := range []string{
-		common.PersonaSocialMediaLabel,
-		common.PersonaRegisterResultsLabel, common.PersonaDeveloperLabel,
+		common.PersonaDeveloperLabel,
 	} {
 		b := findButtonByLabel(content, label)
 		if b == nil {
