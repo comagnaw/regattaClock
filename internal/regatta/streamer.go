@@ -44,12 +44,13 @@ const (
 // onAirTick - how often the overlay clock repaints, as the race clock does.
 const onAirTick = 100 * time.Millisecond
 
-// onAirTickerOn - whether a Streamer session starts its ticker goroutine.
-// This package's tests turn it off (TestMain): the ticker repaints the time
-// of day from its first tick, and under Fyne's test driver that repaint can
-// run while the test renders (docs/features/testing/known-issues.md). Tests
-// tick by hand with streamer.tick and tickTimeOfDay.
-var onAirTickerOn = true
+// onAirBackgroundOn - whether a Streamer session starts its background
+// goroutines: the ticker and the slideshow's cycle. This package's tests
+// turn it off (TestMain): the ticker repaints the time of day from its first
+// tick, and under Fyne's test driver that repaint can run while the test
+// renders (docs/features/testing/known-issues.md). Tests tick and step by
+// hand with streamer.tick, tickTimeOfDay and advanceSlide.
+var onAirBackgroundOn = true
 
 // onAirWindow is one on-air window and what it is showing.
 type onAirWindow struct {
@@ -114,10 +115,11 @@ func (r *Regatta) openOnAirWindows() {
 	s.windows[onAirResults] = r.openOverlay(onAirResults, common.OnAirResultsOverlayTitle, s.results.overlayStage)
 	r.onAir = s
 	s.slides = r.newSlideshow(s, k)
+	r.startSlideshow()
 
 	nativewin.Raise(nativeHandle(r.window))
 	r.window.RequestFocus()
-	if onAirTickerOn {
+	if onAirBackgroundOn {
 		go s.runTicker()
 	} else {
 		close(s.tickerDone) // nothing to wait for at haltTicker
@@ -178,14 +180,13 @@ func (r *Regatta) closeOnAirWindows() {
 		return
 	}
 	s.haltTicker()
-	s.slides.on = false
+	s.slides.gen++
 	s.slides.haltRunner()
 	s.slides.win.win.Close()
 	for _, w := range s.windows {
 		w.win.Close()
 	}
 	r.onAir = nil
-	r.slideshowBtn = nil
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
@@ -259,7 +260,9 @@ func (r *Regatta) refreshOnAir() {
 		}
 	}
 	r.updateOnAirBanner()
-	r.refreshSlideshowButton()
+	if r.onAir.slides.race == 0 {
+		r.advanceSlide() // the first approved result goes up at once, not at the next step
+	}
 }
 
 func (r *Regatta) renderOnAir(w *onAirWindow) {

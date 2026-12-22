@@ -5,9 +5,6 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -21,13 +18,13 @@ import (
 // results slideshow, the time of day and the title bar. The slideshow cycles
 // through every race with an approved result, in schedule order, each slide
 // laid out exactly like the Results Overlay, with a short blank between
-// slides. It is started and stopped from the race tree's header; stopped,
-// the overlay shows no slide.
+// slides. It runs for the whole session, so the overlay is always ready for
+// a break scene; with no approved result yet it shows no slide.
 //
 // Cost: it builds one results grid when the session starts and only changes
 // that grid's text and visibility from then on - two repaints per slide, no
 // new canvas objects, so nothing accumulates in Fyne's texture cache however
-// long the break. Its goroutine lives only while the slideshow runs.
+// long the session.
 
 const (
 	// slideDwell - how long each race's result stays up.
@@ -83,17 +80,16 @@ type slideshow struct {
 	win     *onAirWindow
 	overlay *intermissionOverlay
 	grid    *resultsGrid
-	on      bool
 	race    int // the race on the current slide; 0 while there is none
-	gen     int // bumped on every start and stop, so a step from a stopped run is dropped
+	gen     int // bumped on every start and on close, so a step from a stopped run is dropped
 
 	stop chan struct{}
 	done chan struct{}
 	once *sync.Once
 }
 
-// newSlideshow opens the Intermission Overlay at scale k, with no slide,
-// and the slideshow stopped.
+// newSlideshow opens the Intermission Overlay at scale k, with no slide
+// yet.
 func (r *Regatta) newSlideshow(s *streamer, k float32) *slideshow {
 	o := r.newIntermissionOverlay(s, k)
 	return &slideshow{
@@ -103,78 +99,22 @@ func (r *Regatta) newSlideshow(s *streamer, k float32) *slideshow {
 	}
 }
 
-// slideshowBar is the Streamer's header row with the Start / Stop Slideshow
-// button, right-aligned like Publish Schedule.
-func (r *Regatta) slideshowBar() fyne.CanvasObject {
-	r.slideshowBtn = widget.NewButton(common.StartSlideshowButtonText, r.toggleSlideshow)
-	r.refreshSlideshowButton()
-	return container.New(
-		layout.NewCustomPaddedLayout(viewMargin/2, 0, viewMargin, viewMargin),
-		container.NewHBox(layout.NewSpacer(), r.slideshowBtn),
-	)
-}
-
-// refreshSlideshowButton shows Stop (highlighted) while the slideshow runs;
-// otherwise Start, enabled once any race has an approved result.
-func (r *Regatta) refreshSlideshowButton() {
-	b := r.slideshowBtn
-	if b == nil || r.onAir == nil {
-		return
-	}
-	if r.onAir.slides.on {
-		b.SetText(common.StopSlideshowButtonText)
-		b.Importance = widget.HighImportance
-		b.Enable()
-		b.Refresh()
-		return
-	}
-	b.SetText(common.StartSlideshowButtonText)
-	b.Importance = widget.MediumImportance
-	setEnabled(b, r.nextSlideRace(0) != 0)
-	b.Refresh()
-}
-
-func (r *Regatta) toggleSlideshow() {
-	if r.onAir == nil {
-		return
-	}
-	if r.onAir.slides.on {
-		r.stopSlideshow()
-		return
-	}
-	r.startSlideshow()
-}
-
-// startSlideshow puts the first approved race up and starts the cycle.
+// startSlideshow puts the first approved race up, if there is one, and
+// starts the cycle, which runs for the whole session.
 func (r *Regatta) startSlideshow() {
-	ss := r.onAir.slides
-	if ss.on {
-		return
-	}
-	ss.on = true
-	ss.gen++
-	ss.race = 0
 	r.advanceSlide()
-	ss.stop, ss.done, ss.once = make(chan struct{}), make(chan struct{}), &sync.Once{}
-	go r.runSlideshow(ss.gen, ss.stop, ss.done)
-	r.refreshSlideshowButton()
+	if onAirBackgroundOn {
+		r.startSlideshowRunner()
+	}
 	applog.Info("slideshow started", "component", "streamer")
 }
 
-// stopSlideshow stops the cycle and takes the slide down; the rest of the
-// Intermission Overlay stays.
-func (r *Regatta) stopSlideshow() {
-	if r.onAir == nil || !r.onAir.slides.on {
-		return
-	}
+// startSlideshowRunner starts the cycle's goroutine.
+func (r *Regatta) startSlideshowRunner() {
 	ss := r.onAir.slides
-	ss.on = false
 	ss.gen++
-	ss.haltRunner()
-	ss.race = 0
-	r.blankSlide()
-	r.refreshSlideshowButton()
-	applog.Info("slideshow stopped", "component", "streamer")
+	ss.stop, ss.done, ss.once = make(chan struct{}), make(chan struct{}), &sync.Once{}
+	go r.runSlideshow(ss.gen, ss.stop, ss.done)
 }
 
 // haltRunner stops the cycle's goroutine and waits for it. Safe to call when
@@ -222,7 +162,7 @@ func (r *Regatta) runSlideshow(gen int, stop <-chan struct{}, done chan<- struct
 	}
 }
 
-// blankSlide takes the slide down, between slides and on Stop.
+// blankSlide takes the slide down between slides.
 func (r *Regatta) blankSlide() {
 	r.onAir.slides.grid.root.Hide()
 	r.onAir.slides.overlay.stage.Refresh()

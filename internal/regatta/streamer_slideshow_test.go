@@ -19,20 +19,6 @@ func threeRaceSchedule() *store.Schedule {
 	return sch
 }
 
-// startedSlideshow starts the slideshow and stops its timer goroutine at
-// once, so a test steps it itself (advanceSlide / blankSlide) - the same
-// reason startedStreamer halts the clock's ticker (known-issues.md).
-func startedSlideshow(t *testing.T, r *Regatta) *slideshow {
-	t.Helper()
-	test.Tap(r.slideshowBtn)
-	ss := r.onAir.slides
-	if !ss.on {
-		t.Fatal("Start Slideshow did not start it")
-	}
-	stopWithTimeout(t, ss.haltRunner)
-	return ss
-}
-
 func finishLog(results ...store.RaceResult) *store.FinishLog {
 	f := &store.FinishLog{Races: map[int]store.RaceResult{}}
 	for _, res := range results {
@@ -41,43 +27,40 @@ func finishLog(results ...store.RaceResult) *store.FinishLog {
 	return f
 }
 
-func TestStreamerSlideshowButtonGatedAndToggles(t *testing.T) {
+// TestStreamerSlideshowRunsAllSession - there is no control: the slideshow
+// runs from the start of the session, with no slide until a race is
+// approved, and the first approved result goes up at once. It never touches
+// the Results Overlay.
+func TestStreamerSlideshowRunsAllSession(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	ss := r.onAir.slides
 
-	if r.slideshowBtn.Text != common.StartSlideshowButtonText || !r.slideshowBtn.Disabled() {
-		t.Errorf("with no approved result: %q, disabled %v; want Start, disabled", r.slideshowBtn.Text, r.slideshowBtn.Disabled())
-	}
-	if ss.grid.root.Visible() {
-		t.Error("a slide shown at startup")
+	if ss.grid.root.Visible() || ss.race != 0 {
+		t.Errorf("with no approved result: slide visible %v, race %d", ss.grid.root.Visible(), ss.race)
 	}
 	if want := fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirIntermissionOverlayTitle); ss.win.win.Title() != want {
 		t.Errorf("title = %q, want %q", ss.win.win.Title(), want)
 	}
 
 	pushPrimary(r, nil, finishLog(approvedResult(2, "07:01.0")))
-	if r.slideshowBtn.Disabled() {
-		t.Error("Start Slideshow disabled with an approved result")
-	}
-
-	startedSlideshow(t, r)
-	if r.slideshowBtn.Text != common.StopSlideshowButtonText || !ss.grid.root.Visible() || ss.race != 2 {
-		t.Errorf("started: button %q, slide visible %v, race %d", r.slideshowBtn.Text, ss.grid.root.Visible(), ss.race)
-	}
-	if ss.grid.heading.Text != "#2 V4" {
-		t.Errorf("first slide %q is not race 2's result", ss.grid.heading.Text)
+	if !ss.grid.root.Visible() || ss.race != 2 || ss.grid.heading.Text != "#2 V4" {
+		t.Errorf("after an approval: slide visible %v, race %d, heading %q; want race 2 at once",
+			ss.grid.root.Visible(), ss.race, ss.grid.heading.Text)
 	}
 	if w := r.onAir.windows[onAirResults]; w.race != 0 || r.onAir.results.grid.root.Visible() {
 		t.Error("the slideshow touched the Results Overlay")
 	}
 
-	test.Tap(r.slideshowBtn)
-	if ss.on || ss.grid.root.Visible() || r.slideshowBtn.Text != common.StartSlideshowButtonText {
-		t.Errorf("stopped: on %v, slide visible %v, button %q", ss.on, ss.grid.root.Visible(), r.slideshowBtn.Text)
+	// A later approval does not jump the queue: the current slide stays
+	// until the next step.
+	pushPrimary(r, nil, finishLog(approvedResult(1, "07:00.0"), approvedResult(2, "07:01.0")))
+	if ss.race != 2 {
+		t.Errorf("a new approval moved the slide to race %d mid-dwell", ss.race)
 	}
-	if _, open := windowOpen(r, ss.win.win); !open || ss.overlay.title.Text == common.EmptyString {
-		t.Error("Stop closed the Intermission Overlay or took its title bar down")
+	r.advanceSlide()
+	if ss.race != 1 {
+		t.Errorf("next slide = race %d, want the newly approved race 1 (wrapping round in schedule order)", ss.race)
 	}
 }
 
@@ -90,7 +73,7 @@ func TestStreamerSlideshowCyclesApprovedInScheduleOrder(t *testing.T) {
 	cancelled := approvedResult(2, "07:02.0")
 	cancelled.Cancelled = &store.Cancellation{}
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0"), cancelled, approvedResult(3, "07:03.0")))
-	ss := startedSlideshow(t, r)
+	ss := r.onAir.slides
 
 	var seen []int
 	for range 4 {
@@ -118,8 +101,8 @@ func TestStreamerSlideshowCyclesApprovedInScheduleOrder(t *testing.T) {
 	// Nothing approved: blank, still running, and it picks up again.
 	pushPrimary(r, nil, finishLog())
 	r.advanceSlide()
-	if ss.race != 0 || ss.grid.root.Visible() || !ss.on {
-		t.Errorf("none approved: race %d, slide visible %v, on %v", ss.race, ss.grid.root.Visible(), ss.on)
+	if ss.race != 0 || ss.grid.root.Visible() {
+		t.Errorf("none approved: race %d, slide visible %v", ss.race, ss.grid.root.Visible())
 	}
 	pushPrimary(r, nil, finishLog(approvedResult(3, "07:03.0")))
 	r.advanceSlide()
@@ -135,7 +118,7 @@ func TestStreamerSlideshowBlankAndReusesGrid(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0"), approvedResult(2, "07:02.0")))
-	ss := startedSlideshow(t, r)
+	ss := r.onAir.slides
 	root, cell := ss.grid.root, ss.grid.cells[0][0]
 
 	r.blankSlide()
@@ -157,7 +140,7 @@ func TestStreamerSlideshowSlideMatchesResultsOverlay(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
-	ss := startedSlideshow(t, r)
+	ss := r.onAir.slides
 	test.Tap(r.rows[1].onAirResultsBtn)
 
 	slide := onAirTexts(t, ss.grid.root)
@@ -181,7 +164,7 @@ func TestStreamerIntermissionLayout(t *testing.T) {
 	sch.Races[0].BoatCount = 6
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
-	ss := startedSlideshow(t, r)
+	ss := r.onAir.slides
 	o := ss.overlay
 	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
 
@@ -222,11 +205,11 @@ func TestStreamerIntermissionCloseIgnored(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
-	ss := startedSlideshow(t, r)
+	ss := r.onAir.slides
 
 	pressClose(t, ss.win.win)
-	if !ss.on || !ss.grid.root.Visible() {
-		t.Errorf("close button: on %v, slide visible %v; want it ignored", ss.on, ss.grid.root.Visible())
+	if !ss.grid.root.Visible() || ss.race != 1 {
+		t.Errorf("close button: slide visible %v, race %d; want it ignored", ss.grid.root.Visible(), ss.race)
 	}
 	if _, open := windowOpen(r, ss.win.win); !open {
 		t.Error("the close button closed the Intermission Overlay")
@@ -238,20 +221,20 @@ func TestStreamerIntermissionCloseIgnored(t *testing.T) {
 	}
 }
 
-// TestStreamerSlideshowRunnerHalts - the timer goroutine exits promptly on
-// Stop, and a second halt is a no-op.
+// TestStreamerSlideshowRunnerHalts - the cycle's goroutine exits promptly
+// when the session's overlays close, and a second halt is a no-op. It is
+// halted long before its first step, so it never renders (known-issues.md).
 func TestStreamerSlideshowRunnerHalts(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
-	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
-	test.Tap(r.slideshowBtn)
 	ss := r.onAir.slides
+	r.startSlideshowRunner()
 	if ss.stop == nil {
 		t.Fatal("no slideshow goroutine running")
 	}
-	stopWithTimeout(t, r.stopSlideshow)
+	stopWithTimeout(t, r.closeOnAirWindows)
 	stopWithTimeout(t, ss.haltRunner)
 	if ss.stop != nil {
-		t.Error("runner still recorded after Stop")
+		t.Error("runner still recorded after the overlays closed")
 	}
 }

@@ -75,8 +75,9 @@ edge to edge, with white type.
   - The time of day, from this machine's NTP-corrected clock
     (`timesync.Ref()`), `15:04:05`. Replaces the `time.is` source.
   - The title bar.
-  - The slideshow is driven by **Start / Stop Slideshow**, as today; the
-    message and time of day are always drawn.
+  - The slideshow runs for the whole session (no Start / Stop control),
+    picking up each result as it is approved; the message and time of day
+    are always drawn.
 - **Title** — for the Regatta Title scene: the title page, three centred
   lines.
 
@@ -110,8 +111,7 @@ It is a single static centred line; it does not scroll. Times on air are
 
 ### Broadcast panel
 
-A new strip in the Streamer's race-tree header, beside Start / Stop
-Slideshow:
+A new strip in the Streamer's race-tree header:
 
 - **Title:** Organiser, Regatta and Date entries, prefilled as above, with a
   preview of the title bar.
@@ -230,7 +230,8 @@ updated in the same PR as the behaviour it describes.
    safe, lanes never overlapping the title bar for a six-lane race with the
    longest school.
 2. **Results and Intermission overlays.** Show / Clear Results and the
-   slideshow move in; the time of day is added; the Results and Results
+   slideshow move in, and the slideshow runs all session (its Start /
+   Stop button goes); the time of day is added; the Results and Results
    Slideshow windows and `nativewin.Stack` are removed.
 3. **Broadcast panel and the Title overlay.** The title and intermission
    fields, their preferences, the break message, the title page.

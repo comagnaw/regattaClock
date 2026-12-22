@@ -22,7 +22,7 @@ import (
 
 // startedStreamer starts a Streamer session on sch, the way the picker does
 // for Awards, with the watcher and on-air windows torn down on cleanup. No
-// ticker goroutine runs (onAirTickerOn is off in TestMain): under Fyne's
+// ticker goroutine runs (onAirBackgroundOn is off in TestMain): under Fyne's
 // test driver its fyne.Do repaint would run concurrently with the test's own
 // renders (docs/features/testing/known-issues.md). A test drives ticks itself
 // with streamer.tick and tickTimeOfDay.

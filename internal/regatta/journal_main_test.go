@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 	}
 	journalTestRoot = dir
 	journal.Configure(dir)
-	onAirTickerOn = false // no background repaints under the test driver (known-issues.md)
+	onAirBackgroundOn = false // no background repaints under the test driver (known-issues.md)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

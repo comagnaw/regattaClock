@@ -60,11 +60,12 @@ Quiesce the background source before the test measures text itself:
   text. (No `internal/clock` test currently hits the overlap — the ticker only
   re-renders the short digit string, which does not exercise the crashing GSUB
   ligature path — but the helper is there if one is added.)
-- `onAirTickerOn` (in `internal/regatta`) — `TestMain` turns it off, so no
-  Streamer session in the package's tests starts its ticker goroutine at all:
-  the time of day would repaint within the first 100 ms, while the session is
-  still building its race tree. A test drives a tick itself with
-  `streamer.tick` / `tickTimeOfDay` on the test goroutine.
+- `onAirBackgroundOn` (in `internal/regatta`) — `TestMain` turns it off, so
+  no Streamer session in the package's tests starts its ticker or slideshow
+  goroutine at all: the time of day would repaint within the first 100 ms,
+  while the session is still building its race tree. A test drives a tick
+  or a slide itself with `streamer.tick` / `tickTimeOfDay` / `advanceSlide`
+  on the test goroutine.
 - `quiescePublisher(t, r)` (in `internal/regatta`) — waits for the ledger load.
   `startedPublisherWith` already does this; call it in any other test that
   starts a `pft` session whose `finish.json` records a reachable `ResultsDir`.

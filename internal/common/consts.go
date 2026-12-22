@@ -259,10 +259,6 @@ const (
 	ClearRaceButtonText    = "Clear Race"
 	ShowResultsButtonText  = "Show Results"
 	ClearResultsButtonText = "Clear Results"
-	// Start / Stop Slideshow - the Streamer header button that cycles every
-	// approved result on the Intermission Overlay.
-	StartSlideshowButtonText = "Start Slideshow"
-	StopSlideshowButtonText  = "Stop Slideshow"
 
 	// OnAirSwitchTitle / OnAirSwitchFormat - confirm before an on-air window
 	// changes from one race to another. Args: window name, shown race, new

@@ -154,17 +154,17 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     table's type is drawn smaller, for the whole session, if the
     schedule's widest race would not fit the safe width.
   - **Results Slideshow:** for a lunch or weather break, on the
-    Intermission Overlay. **Start / Stop Slideshow** in the race tree's
-    header (enabled once any race has an approved result) starts and
-    stops it; stopped, the overlay shows no slide. It cycles every race
-    with an approved, not cancelled, primary-team result in schedule
-    order, looping: each slide is laid out exactly like the Results
-    Overlay's table and stays up 8 s, with a 0.5 s blank between slides.
-    The list is re-read at every slide, so a race approved during the
-    break joins and an un-approved one drops out; with none, there is no
-    slide and it keeps looking. It builds one results grid and only
-    changes its text, so a long break adds no objects, and its timer
-    runs only while it is on.
+    Intermission Overlay. It has no control: it runs for the whole
+    session, so the overlay is ready whenever OBS switches to a break
+    scene. It cycles every race with an approved, not cancelled,
+    primary-team result in schedule order, looping: each slide is laid
+    out exactly like the Results Overlay's table and stays up 8 s, with a
+    0.5 s blank between slides. The list is re-read at every slide, so a
+    result approved during the day joins the cycle in schedule order and
+    an un-approved one drops out; the first approved result goes up as
+    soon as it is approved, and until then there is no slide. It builds
+    one results grid and only changes its text, so a long day adds no
+    objects.
   - **What a window shows is the STM's choice.** Only those buttons
     change which race a window shows. Switching to another race asks
     first, once for the clock and lanes together (Cancel leaves them as
@@ -205,7 +205,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   another overlay) needs OBS's **Windows 10 (1903 and up)** capture
   method, which captures a covered window. Only the clock's 100 ms tick
   (which repaints the time of day once a second), the slideshow's step
-  every 8 s while it runs, and a redraw when a watched file changes run
+  every 8 s, and a redraw when a watched file changes run
   in the background, so STM does not compete with OBS for the CPU.
 
 ### Start Timer (ST)
