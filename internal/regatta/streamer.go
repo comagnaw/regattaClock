@@ -25,11 +25,12 @@ import (
 )
 
 // The Streamer (STM) persona's on-air windows, which OBS captures as Window
-// Capture sources: the Race Overlay (streamer_race.go), the race scenes'
-// whole layout on one window (docs/features/personas/streamer-overlays.md),
-// and the Results window. Each shows either nothing or the race the STM
-// picked from the race tree; only an STM action changes which. The picked
-// race's data stays live.
+// Capture sources: overlays, each a broadcast scene's whole layout on one
+// window (overlay.go, docs/features/personas/streamer-overlays.md). The Race
+// Overlay (streamer_race.go) and the Results Overlay (streamer_results.go)
+// each show either nothing or the race the STM picked from the race tree;
+// only an STM action changes which, and the picked race's data stays live.
+// The Intermission Overlay (streamer_slideshow.go) runs the slideshow.
 
 // onAirKind names one of the on-air windows.
 type onAirKind int
@@ -43,17 +44,23 @@ const (
 // onAirTick - how often the overlay clock repaints, as the race clock does.
 const onAirTick = 100 * time.Millisecond
 
+// onAirBackgroundOn - whether a Streamer session starts its background
+// goroutines: the ticker and the slideshow's cycle. This package's tests
+// turn it off (TestMain): the ticker repaints the time of day from its first
+// tick, and under Fyne's test driver that repaint can run while the test
+// renders (docs/features/testing/known-issues.md). Tests tick and step by
+// hand with streamer.tick, tickTimeOfDay and advanceSlide.
+var onAirBackgroundOn = true
+
 // onAirWindow is one on-air window and what it is showing.
 type onAirWindow struct {
-	kind    onAirKind
-	name    string // "Race Overlay", "Results" - the title suffix and the switch-dialog name
-	win     fyne.Window
-	slot    *fyne.Container // the content: empty when blank
-	race    int             // 0 when blank
-	print   string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
-	held    bool            // the race's data went away; the window holds its last content
-	visible bool            // on screen: the Race Overlay always; Results once a race-tree button opens it, until its close button
-	placed  bool            // moved to its spot; after that it stays wherever the STM puts it
+	kind  onAirKind
+	name  string // "Race Overlay", ... - the title suffix and the switch-dialog name
+	win   fyne.Window
+	slot  *fyne.Container // the overlay's content
+	race  int             // 0 when blank
+	print string          // fingerprint of what is drawn, so an unchanged reload is not redrawn
+	held  bool            // the race's data went away; the window holds its last content
 }
 
 // streamer is the STM session's on-air state. Everything but the clock fields
@@ -62,9 +69,11 @@ type streamer struct {
 	windows [onAirCount]*onAirWindow
 
 	race         *raceOverlay
+	results      *resultsOverlay
 	clockTime    *canvas.Text // the Race Overlay's running clock
 	clockWinning *canvas.Text // "Winning Time ..." under the clock; " " until the first finish
-	slides       *slideshow   // the Results Slideshow window, apart from windows[]
+	timeOfDay    *canvas.Text // the Intermission Overlay's time of day
+	slides       *slideshow   // the Intermission Overlay and its slideshow, apart from windows[]
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -87,10 +96,10 @@ func (r *Regatta) onAirBannerWidget() fyne.CanvasObject {
 	return r.onAirBanner
 }
 
-// openOnAirWindows creates the on-air windows and starts the clock's ticker.
-// Called once per Streamer session, before the race tree. The Race Overlay
-// opens blank, behind the race tree, and stays open for the session; the
-// Results window opens hidden, until the STM puts a result on air.
+// openOnAirWindows opens the overlays, blank but for their title bars and
+// the time of day, and starts the clock's ticker. Called once per Streamer
+// session, before the race tree, which stays in front with the keyboard.
+// All overlays share one scale, set by the race tree's monitor.
 func (r *Regatta) openOnAirWindows() {
 	if r.onAir != nil {
 		return
@@ -99,59 +108,47 @@ func (r *Regatta) openOnAirWindows() {
 		stopTicker: make(chan struct{}),
 		tickerDone: make(chan struct{}),
 	}
-	s.windows[onAirRace] = r.openRaceOverlay(s)
-	// The Results window's size is fixed, so an OBS crop and scale stay
-	// valid, and measured from the schedule.
-	s.windows[onAirResults] = r.newOnAirWindow(onAirResults, common.OnAirResultsTitle, r.resultsWindowSize())
-
+	k := r.overlayScale()
+	s.race = r.newRaceOverlay(s, k)
+	s.windows[onAirRace] = r.openOverlay(onAirRace, common.OnAirRaceOverlayTitle, s.race.overlayStage)
+	s.results = r.newResultsOverlay(k)
+	s.windows[onAirResults] = r.openOverlay(onAirResults, common.OnAirResultsOverlayTitle, s.results.overlayStage)
 	r.onAir = s
-	s.slides = r.newSlideshow()
-	go s.runTicker()
-	applog.Info("on-air windows opened", "component", "streamer")
+	s.slides = r.newSlideshow(s, k)
+	r.startSlideshow()
+
+	nativewin.Raise(nativeHandle(r.window))
+	r.window.RequestFocus()
+	if onAirBackgroundOn {
+		go s.runTicker()
+	} else {
+		close(s.tickerDone) // nothing to wait for at haltTicker
+	}
+	applog.Info("overlays opened", "component", "streamer", "scale", k)
 }
 
-// newOnAirWindow builds one on-air window, not yet shown: a fixed, unique
-// title; a fixed size; no padding, so the background reaches every edge. Its
-// close button hides it, keeping what it shows. The window is only closed with
-// the session (closeOnAirWindows) or when the app quits. Updates only swap its
-// content.
-func (r *Regatta) newOnAirWindow(kind onAirKind, name string, size fyne.Size) *onAirWindow {
+// openOverlay creates an overlay window around o and puts it on screen for
+// the whole session, at the top left of the race tree's monitor: a fixed,
+// unique title; the canvas's size at o's scale; no padding, so the
+// background reaches every edge. It never hides - a window that hides or
+// minimises can drop out of an OBS capture - so its close button does
+// nothing; it is only closed with the session (closeOnAirWindows) or when
+// the app quits. Updates only change its text.
+func (r *Regatta) openOverlay(kind onAirKind, name string, o *overlayStage) *onAirWindow {
 	w := r.App.NewWindow(fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, name))
-	slot := container.NewStack()
+	slot := container.NewStack(o.stage)
 	w.SetContent(container.NewStack(canvas.NewRectangle(uitheme.OnAirKey), slot))
 	w.SetPadded(false)
 	w.SetFixedSize(true)
-	w.Resize(size)
+	w.Resize(overlayWindowSize(o.layout.k))
 	ow := &onAirWindow{kind: kind, name: name, win: w, slot: slot}
-	w.SetCloseIntercept(func() { r.hideOnAirWindow(ow) })
+	w.SetCloseIntercept(func() {
+		applog.Info("overlay close ignored: it stays open for OBS", "component", "streamer", "window", name)
+	})
+	r.renderTitleBar(o)
+	w.Show()
+	nativewin.Place(nativeHandle(r.window), nativeHandle(w))
 	return ow
-}
-
-// showOnAirWindow brings an on-air window up if it is not on screen, in front
-// of the race tree while the race tree keeps the keyboard, where the STM keeps
-// working. The first time, it goes to its spot (placeOnAirWindow);
-// after that it reopens wherever it was last. A window already on screen is
-// left where it is: its content is refreshed in place.
-func (r *Regatta) showOnAirWindow(w *onAirWindow) {
-	if w.visible {
-		return
-	}
-	w.visible = true
-	w.win.Show()
-	if !w.placed {
-		w.placed = true
-		r.placeOnAirWindow(w)
-	}
-	r.window.RequestFocus()
-	nativewin.Raise(nativeHandle(w.win))
-	applog.Info("on-air window shown", "component", "streamer", "window", w.name)
-}
-
-// placeOnAirWindow moves the Results window (or the Results Slideshow, used
-// at another time) to the top left of the race tree's monitor's work area,
-// in front of the Race Overlay there.
-func (r *Regatta) placeOnAirWindow(w *onAirWindow) {
-	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), 0, w.win.Canvas().Size().Height, 0)
 }
 
 // nativeHandle is a window's native handle (an NSWindow on macOS, an HWND on
@@ -174,19 +171,6 @@ func nativeHandle(w fyne.Window) uintptr {
 	return h
 }
 
-// hideOnAirWindow is the Results window's own close button: it hides the
-// window, keeping it and the race it shows. The next race-tree button for
-// that window brings it back. (The Race Overlay's close button does
-// nothing.)
-func (r *Regatta) hideOnAirWindow(w *onAirWindow) {
-	if !w.visible {
-		return
-	}
-	w.visible = false
-	w.win.Hide()
-	applog.Info("on-air window hidden", "component", "streamer", "window", w.name)
-}
-
 // closeOnAirWindows stops the ticker and closes the on-air windows. Called
 // when the STM switches persona. A programmatic Close bypasses the close
 // intercept.
@@ -196,21 +180,20 @@ func (r *Regatta) closeOnAirWindows() {
 		return
 	}
 	s.haltTicker()
-	s.slides.on = false
+	s.slides.gen++
 	s.slides.haltRunner()
 	s.slides.win.win.Close()
 	for _, w := range s.windows {
 		w.win.Close()
 	}
 	r.onAir = nil
-	r.slideshowBtn = nil
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
 	applog.Info("on-air windows closed", "component", "streamer")
 }
 
 // toggleOnAir is a race-tree on-air button: Show / Clear Race for the Race
-// Overlay's clock and lanes, Show / Clear Results for the Results window.
+// Overlay's clock and lanes, Show / Clear Results for the Results Overlay.
 // Pressed on the race it is showing, it blanks it. Pressed on another race
 // while it shows one, it asks first (parented to the race tree, never to an
 // on-air window); Cancel leaves it as it was.
@@ -240,8 +223,7 @@ func (r *Regatta) toggleOnAir(n int, kind onAirKind) {
 	}
 }
 
-// setOnAir points the window kind at race n and draws it, opening the
-// Results window if it is not on screen; n of 0 blanks it and leaves it open.
+// setOnAir points the overlay kind at race n and draws it; n of 0 blanks it.
 func (r *Regatta) setOnAir(n int, kind onAirKind) {
 	w := r.onAir.windows[kind]
 	applog.Info("on-air window changed", "component", "streamer", "window", w.name, "from", w.race, "to", n)
@@ -252,11 +234,9 @@ func (r *Regatta) setOnAir(n int, kind onAirKind) {
 	case n == 0 && kind == onAirRace:
 		r.clearRace()
 	case n == 0:
-		w.slot.RemoveAll()
-		w.slot.Refresh()
+		r.clearResults()
 	default:
 		r.renderOnAir(w)
-		r.showOnAirWindow(w)
 	}
 	for _, row := range r.rows {
 		r.refreshStreamerRow(row)
@@ -271,14 +251,18 @@ func (r *Regatta) refreshOnAir() {
 	if r.onAir == nil {
 		return
 	}
-	r.renderTitleBar(r.onAir.race)
+	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
+		r.renderTitleBar(o)
+	}
 	for _, w := range r.onAir.windows {
 		if w.race != 0 {
 			r.renderOnAir(w)
 		}
 	}
 	r.updateOnAirBanner()
-	r.refreshSlideshowButton()
+	if r.onAir.slides.race == 0 {
+		r.advanceSlide() // the first approved result goes up at once, not at the next step
+	}
 }
 
 func (r *Regatta) renderOnAir(w *onAirWindow) {
@@ -287,40 +271,6 @@ func (r *Regatta) renderOnAir(w *onAirWindow) {
 		r.renderRace(w)
 	case onAirResults:
 		r.renderResults(w)
-	}
-}
-
-// renderResults shows the race's approved result laid out like the web
-// results page (streamer_results.go). A result that is no longer approved (or
-// a race that left the schedule) holds the last approved version.
-func (r *Regatta) renderResults(w *onAirWindow) {
-	pr, ok := r.primaryPublishable(w.race)
-	if !ok {
-		w.held = true
-		return
-	}
-	w.held = false
-	if print := pr.Title + "\n" + pr.Revision; print == w.print {
-		return
-	} else {
-		w.print = print
-	}
-
-	body := resultsBody(onAirResultsTitle(pr), onAirResultRows(pr))
-	w.slot.RemoveAll()
-	w.slot.Add(body)
-	w.slot.Refresh()
-	growOnAirWindow(w, body)
-}
-
-// growOnAirWindow widens or heightens the Results window whose new content no
-// longer fits. Windows are sized for the schedule when the session starts, so
-// this only happens after a schedule change brings longer text; it never
-// shrinks a window, which would move the OBS crop.
-func growOnAirWindow(w *onAirWindow, body fyne.CanvasObject) {
-	need, have := body.MinSize(), w.win.Canvas().Size()
-	if need.Width > have.Width || need.Height > have.Height {
-		w.win.Resize(fyne.NewSize(max(need.Width, have.Width), max(need.Height, have.Height)))
 	}
 }
 
@@ -442,20 +392,22 @@ func (s *streamer) clockNow() (shown string, gen int, ok bool) {
 	return clock.FormatElapsed(trueNow().Sub(s.clockBase)), s.clockGen, true
 }
 
-// runTicker repaints the overlay clock every onAirTick while it runs. It lives
-// for the whole session and does nothing while the clock is stopped, so
-// starting and stopping the clock never races a goroutine's start or exit.
+// runTicker repaints the overlay clock every onAirTick while it runs, and the
+// Intermission Overlay's time of day as it changes. It lives for the whole
+// session and does nothing while the clock is stopped, so starting and
+// stopping the clock never races a goroutine's start or exit.
 func (s *streamer) runTicker() {
 	defer close(s.tickerDone)
 	t := time.NewTicker(onAirTick)
 	defer t.Stop()
-	last := common.EmptyString
+	last, lastTime := common.EmptyString, common.EmptyString
 	for {
 		select {
 		case <-s.stopTicker:
 			return
 		case <-t.C:
 			last = s.tick(last)
+			lastTime = s.tickTimeOfDay(lastTime)
 		}
 	}
 }
@@ -476,6 +428,20 @@ func (s *streamer) tick(last string) string {
 			s.clockTime.Text = shown
 			s.clockTime.Refresh()
 		}
+	})
+	return shown
+}
+
+// tickTimeOfDay repaints the time of day if it has changed since last, and
+// returns the text now shown.
+func (s *streamer) tickTimeOfDay(last string) string {
+	shown := timeOfDayNow()
+	if shown == last || s.timeOfDay == nil {
+		return last
+	}
+	fyne.Do(func() {
+		s.timeOfDay.Text = shown
+		s.timeOfDay.Refresh()
 	})
 	return shown
 }

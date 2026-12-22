@@ -43,8 +43,10 @@ goroutine also renders.** The four background render sources in this codebase:
   usable results folder reads the workbook in `loadPublishedLedger` →
   `fyne.Do(applyLedger)` → `refreshAllRows`. Unwaited, its repaint can land in
   the *next* test's window build;
-- the `internal/regatta` Streamer wall clock — `streamer.runTicker` →
-  `fyne.Do` repaint of the on-air clock every 100 ms while a race is tracked.
+- the `internal/regatta` Streamer ticker — `streamer.runTicker` →
+  `fyne.Do` repaint of the overlay clock every 100 ms while a race is
+  tracked, and of the Intermission Overlay's time of day every second from
+  its first tick.
 
 Quiesce the background source before the test measures text itself:
 
@@ -58,9 +60,12 @@ Quiesce the background source before the test measures text itself:
   text. (No `internal/clock` test currently hits the overlap — the ticker only
   re-renders the short digit string, which does not exercise the crashing GSUB
   ligature path — but the helper is there if one is added.)
-- `r.onAir.haltTicker` (in `internal/regatta`) — stops the Streamer's wall-clock
-  ticker. `startedStreamer` already does this; a test drives a tick itself with
-  `streamer.tick` on the test goroutine.
+- `onAirBackgroundOn` (in `internal/regatta`) — `TestMain` turns it off, so
+  no Streamer session in the package's tests starts its ticker or slideshow
+  goroutine at all: the time of day would repaint within the first 100 ms,
+  while the session is still building its race tree. A test drives a tick
+  or a slide itself with `streamer.tick` / `tickTimeOfDay` / `advanceSlide`
+  on the test goroutine.
 - `quiescePublisher(t, r)` (in `internal/regatta`) — waits for the ledger load.
   `startedPublisherWith` already does this; call it in any other test that
   starts a `pft` session whose `finish.json` records a reachable `ResultsDir`.

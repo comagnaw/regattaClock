@@ -2,9 +2,9 @@
 
 package nativewin
 
-// Stack does nothing on this platform: the window opens where the window
+// Place does nothing on this platform: the window opens where the window
 // manager puts it.
-func Stack(ref, win uintptr, above, height float32, slot int) {}
+func Place(ref, win uintptr) {}
 
 // Raise does nothing on this platform.
 func Raise(win uintptr) {}

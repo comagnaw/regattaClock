@@ -229,7 +229,6 @@ type Regatta struct {
 	onAir            *streamer
 	onAirBanner      *fyne.Container
 	onAirBannerLabel *widget.Label
-	slideshowBtn     *widget.Button // Streamer header: Start / Stop Slideshow
 
 	// stopWatcher - tears the shared-file watcher (and the RD's stale / origin
 	// tickers) down and blocks until they have exited, so it is safe to start a

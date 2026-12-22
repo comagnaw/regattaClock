@@ -5,10 +5,14 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/nativewin"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
+	"github.com/comagnaw/regattaClock/internal/text"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // The Streamer's overlay windows (docs/features/personas/streamer-overlays.md)
@@ -42,6 +46,7 @@ const (
 	anchorTopRight     overlayAnchor = iota // the part's top-right corner
 	anchorBottomLeft                        // its bottom-left corner
 	anchorBottomCentre                      // the middle of its bottom edge
+	anchorTopCentre                         // the middle of its top edge
 )
 
 // overlayPart is one part of an overlay and its spot on the design canvas.
@@ -69,6 +74,8 @@ func (p *overlayPart) place(k float32) (fyne.Position, fyne.Size) {
 		return fyne.NewPos(x-s.Width, y), s
 	case anchorBottomLeft:
 		return fyne.NewPos(x, y-s.Height), s
+	case anchorTopCentre:
+		return fyne.NewPos(x-s.Width/2, y), s
 	default:
 		return fyne.NewPos(x-s.Width/2, y-s.Height), s
 	}
@@ -98,6 +105,43 @@ func (l *overlayLayout) Layout(_ []fyne.CanvasObject, _ fyne.Size) {
 
 func (l *overlayLayout) MinSize(_ []fyne.CanvasObject) fyne.Size {
 	return overlayWindowSize(l.k)
+}
+
+// overlayStage is an overlay's content: its parts, laid out by an
+// overlayLayout, and the title bar every overlay carries along the bottom of
+// the safe area.
+type overlayStage struct {
+	layout   *overlayLayout
+	stage    *fyne.Container
+	title    *canvas.Text
+	titleBar *overlayPart
+}
+
+// titleBarSize - the title bar's text size, in canvas pixels.
+const titleBarSize = float32(48)
+
+// newOverlayStage is an empty overlay at scale k but for its title bar.
+func newOverlayStage(k float32) *overlayStage {
+	o := &overlayStage{layout: &overlayLayout{k: k}, stage: container.NewWithoutLayout()}
+	o.stage.Layout = o.layout
+	o.title = text.OverlayLineCenter(common.EmptyString, titleBarSize*k)
+	o.title.Color = uitheme.White
+	o.titleBar = o.add(&overlayPart{obj: o.title, anchor: anchorBottomCentre, x: canvasWidth / 2, y: safeBottom})
+	return o
+}
+
+// add puts a part on the overlay.
+func (o *overlayStage) add(p *overlayPart) *overlayPart {
+	o.layout.parts = append(o.layout.parts, p)
+	o.stage.Add(p.obj)
+	return p
+}
+
+// setTitle writes the title bar, at its own size or, for a title too long
+// for the graphics-safe width, smaller until it fits.
+func (o *overlayStage) setTitle(t string) {
+	o.title.Text = t
+	o.title.TextSize = fitTextSize(t, titleBarSize*o.layout.k, (safeRight-safeLeft)*o.layout.k, o.title.TextStyle)
 }
 
 // overlayWindowSize is an overlay window's content size at scale k.

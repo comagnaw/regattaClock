@@ -97,18 +97,6 @@ const (
 	// label, "Clear Results".
 	streamerActionColWidth = float32(260)
 
-	// onAirMargin - the small margin around an on-air window's content.
-	onAirMargin = float32(12)
-
-	// onAirResultsWidthBuffer - the results window's spare width. Smaller
-	// than the old lanes window's was: the School column is already as wide as the
-	// schedule's longest name, and the window grows if a later one needs
-	// more.
-	onAirResultsWidthBuffer = float32(40)
-
-	// onAirColGap - the space between two columns of the results table.
-	onAirColGap = float32(16)
-
 	// welcomeBannerWidth, welcomeBannerHeight - the wordmark as a prominent
 	// centered header on the welcome-family views. ~6.5:1 to match the SVG's
 	// viewBox so ImageFillContain leaves no letterbox gap.

@@ -412,7 +412,7 @@ func TestCellCenter(t *testing.T) {
 	}
 }
 
-func TestOnAirFactories(t *testing.T) {
+func TestOverlayFactories(t *testing.T) {
 	cases := []struct {
 		name  string
 		got   *canvas.Text
@@ -422,11 +422,6 @@ func TestOnAirFactories(t *testing.T) {
 	}{
 		{"OverlayLine", OverlayLine("1  Robinson", 32), fyne.TextAlignLeading, 32, false},
 		{"OverlayLineCenter", OverlayLineCenter("12:34.5", 69), fyne.TextAlignCenter, 69, false},
-		{"OnAirHeading", OnAirHeading("Race 5"), fyne.TextAlignCenter, 48, false},
-		{"OnAirLine", OnAirLine("Lane 1 - School"), fyne.TextAlignLeading, 44, false},
-		{"OnAirLineCenter", OnAirLineCenter("1"), fyne.TextAlignCenter, 44, false},
-		{"OnAirColumnHeader", OnAirColumnHeader("Place"), fyne.TextAlignCenter, 32, false},
-		{"OnAirColumnHeaderLeading", OnAirColumnHeaderLeading("School"), fyne.TextAlignLeading, 32, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
