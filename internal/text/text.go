@@ -145,4 +145,3 @@ func OverlayLine(t string, size float32) *canvas.Text {
 func OverlayLineCenter(t string, size float32) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, size)
 }
-

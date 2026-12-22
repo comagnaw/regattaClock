@@ -108,25 +108,28 @@ func (l *overlayLayout) MinSize(_ []fyne.CanvasObject) fyne.Size {
 }
 
 // overlayStage is an overlay's content: its parts, laid out by an
-// overlayLayout, and the title bar every overlay carries along the bottom of
-// the safe area.
+// overlayLayout, and - on every overlay but the Title Overlay - a title bar
+// along the bottom of the safe area.
 type overlayStage struct {
 	layout   *overlayLayout
 	stage    *fyne.Container
-	title    *canvas.Text
+	title    *canvas.Text // nil without a title bar
 	titleBar *overlayPart
 }
 
 // titleBarSize - the title bar's text size, in canvas pixels.
 const titleBarSize = float32(48)
 
-// newOverlayStage is an empty overlay at scale k but for its title bar.
-func newOverlayStage(k float32) *overlayStage {
+// newOverlayStage is an empty overlay at scale k, with a title bar if
+// titled.
+func newOverlayStage(k float32, titled bool) *overlayStage {
 	o := &overlayStage{layout: &overlayLayout{k: k}, stage: container.NewWithoutLayout()}
 	o.stage.Layout = o.layout
-	o.title = text.OverlayLineCenter(common.EmptyString, titleBarSize*k)
-	o.title.Color = uitheme.White
-	o.titleBar = o.add(&overlayPart{obj: o.title, anchor: anchorBottomCentre, x: canvasWidth / 2, y: safeBottom})
+	if titled {
+		o.title = text.OverlayLineCenter(common.EmptyString, titleBarSize*k)
+		o.title.Color = uitheme.White
+		o.titleBar = o.add(&overlayPart{obj: o.title, anchor: anchorBottomCentre, x: canvasWidth / 2, y: safeBottom})
+	}
 	return o
 }
 
@@ -141,7 +144,13 @@ func (o *overlayStage) add(p *overlayPart) *overlayPart {
 // for the graphics-safe width, smaller until it fits.
 func (o *overlayStage) setTitle(t string) {
 	o.title.Text = t
-	o.title.TextSize = fitTextSize(t, titleBarSize*o.layout.k, (safeRight-safeLeft)*o.layout.k, o.title.TextStyle)
+	o.title.TextSize = o.fit(t, titleBarSize)
+}
+
+// fit is a text size in canvas pixels scaled to the overlay, or smaller if
+// t would not fit the graphics-safe width at it.
+func (o *overlayStage) fit(t string, size float32) float32 {
+	return fitTextSize(t, size*o.layout.k, (safeRight-safeLeft)*o.layout.k, fyne.TextStyle{Bold: true})
 }
 
 // overlayWindowSize is an overlay window's content size at scale k.
@@ -185,17 +194,21 @@ func fitTextSize(t string, size, width float32, style fyne.TextStyle) float32 {
 	return size
 }
 
-// overlayTitle is the overlay title bar's text from the Heat Sheet: the
-// regatta's name and date as overlayDate writes it, joined by " - ",
-// skipping an empty one.
-func overlayTitle(name, date string) string {
-	var parts []string
-	for _, p := range []string{strings.TrimSpace(name), overlayDate(date)} {
-		if p != common.EmptyString {
-			parts = append(parts, p)
+// titleParts is the non-empty of parts, trimmed: the title page's lines.
+func titleParts(parts ...string) []string {
+	var out []string
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != common.EmptyString {
+			out = append(out, p)
 		}
 	}
-	return strings.Join(parts, common.OverlayTitleSeparator)
+	return out
+}
+
+// titleBarText is the title bar's text: the title's parts joined by " - ",
+// skipping an empty one - "VASRA - VSRC Day 2 Regatta - May 9th, 2026".
+func titleBarText(parts ...string) string {
+	return strings.Join(titleParts(parts...), common.OverlayTitleSeparator)
 }
 
 // overlayDate is the regatta's date as a broadcast writes it, "May 9th,

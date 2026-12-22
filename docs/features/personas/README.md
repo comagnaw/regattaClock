@@ -79,7 +79,7 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 - **Does:** Run on the machine that also runs OBS for the live stream,
   and feed it **overlays** that OBS captures with Window Capture, one
   per kind of broadcast scene: the **Race Overlay**, the **Results
-  Overlay** and the **Intermission Overlay**
+  Overlay**, the **Intermission Overlay** and the **Title Overlay**
   ([streamer-overlays.md](streamer-overlays.md)). The
   race tree is the RD's read-only, primary-team progress tree, opened
   wide enough for its columns, with two buttons per race:
@@ -96,8 +96,8 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     inside the broadcast **graphics-safe** area (5 % in from each edge).
     Its parts have spots and text sizes on the 1920×1080 canvas, drawn
     scaled to the window: 1:1 in screen pixels when the race tree's
-    monitor has room, otherwise the largest 16:9 that fits (all three at
-    one scale). In OBS each is one Window Capture with **Fit to
+    monitor has room, otherwise the largest 16:9 that fits (all at one
+    scale). In OBS each is one Window Capture with **Fit to
     screen**. They open with the session, behind the race tree, and stay
     open: their close buttons do nothing, so OBS never loses one.
     - **Race Overlay** (the race scenes): the clock top right, the lanes
@@ -105,13 +105,35 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     - **Results Overlay** (a results scene): one race's results table,
       centred near the top, and the title bar.
     - **Intermission Overlay** (the break scenes): the results
-      slideshow, centred near the top; the **time of day** below it,
+      slideshow, centred near the top; the **break message** below it,
+      `Weather Delay - Resuming at 13:37`; the **time of day**,
       `13:37:05`, this machine's NTP-corrected local time (24-hour); and
       the title bar.
-  - **Title bar:** the Heat Sheet's regatta name and date,
-    `VSRC Day 2 Regatta - May 9th, 2026` (a date that does not parse is
-    shown as printed), along the bottom of every overlay whatever is on
-    air. A title too long for the safe width is drawn smaller to fit.
+    - **Title Overlay** (the regatta title scene): the **title page**,
+      the title's parts one per line, centred - organiser, regatta,
+      date. It has no title bar.
+  - **Broadcast panel:** a collapsed strip at the top of the race tree,
+    headed with the title bar as it reads
+    (`Broadcast: VASRA - VSRC Day 2 Regatta - May 9th, 2026`), opening
+    onto the words the stream shows that no timing file carries:
+    - **Title:** **Organiser** (e.g. `VASRA`; empty until typed, then
+      kept for every regatta), **Regatta** and **Date** (the Heat
+      Sheet's name and date, `May 9th, 2026`, until typed; kept per
+      regatta). A field left empty is left out.
+    - **Intermission:** a reason (**Scheduled Break**, **Weather
+      Delay**, or the STM's own words; Scheduled Break until changed) and
+      an optional **Resuming at** time, 24-hour `13:37`. A time that is
+      not one is flagged on the entry and left off the message; with no
+      reason there is no message.
+    - Every overlay follows as the STM types; there is no Apply. The
+      values are kept in the app's preferences (per regatta by
+      `store.RegattaKey`), so a restart keeps them; no regatta file is
+      written.
+  - **Title bar:** the title's parts joined with ` - `,
+    `VASRA - VSRC Day 2 Regatta - May 9th, 2026`, along the bottom of the
+    Race, Results and Intermission overlays whatever is on air. A title
+    too long for the safe width is drawn smaller to fit, as is a title
+    page line or break message.
   - **Clock:** a live `MM:SS.m` elapsed time, in the finish
     timer's race-clock type, over a **Winning Time** line;
     the race title is on the lanes below. The STM
@@ -185,8 +207,9 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   window's title.
 - **Entry:** **Streamer** on the picker's **Media** tab, gated by the
   `rc-stm` challenge. It picks an existing `regattaData` folder the same
-  way Awards and the timers do. The overlays open blank (but for their
-  title bars and the time of day) at the top left of the race tree's
+  way Awards and the timers do. The overlays open blank (but for the
+  broadcast's titles and break message and the time of day) at the top
+  left of the race tree's
   monitor, behind the race tree, which stays in front with the
   keyboard; the STM may drag them elsewhere, such as a second monitor.
   On Linux the window manager places them. **Clear** blanks an overlay's
@@ -196,7 +219,8 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   executable, and every window in the app shares a class and executable,
   so each overlay keeps one fixed, unique title
   (`Regatta Clock — Race Overlay`, `— Results Overlay`,
-  `— Intermission Overlay`) and draws the race inside. An overlay's size
+  `— Intermission Overlay`, `— Title Overlay`) and draws the race
+  inside. An overlay's size
   is set when it opens and never changes. All of them use the same
   broadcast chroma-green background (`#00B140`) and white text whatever
   the OS theme, so one OBS Chroma Key filter (green preset) works for

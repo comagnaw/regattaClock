@@ -48,8 +48,8 @@ func TestOverlayTitleAndDate(t *testing.T) {
 		{"", "", ""},
 	}
 	for _, c := range cases {
-		if got := overlayTitle(c.name, c.date); got != c.want {
-			t.Errorf("overlayTitle(%q, %q) = %q, want %q", c.name, c.date, got, c.want)
+		if got := titleBarText(c.name, overlayDate(c.date)); got != c.want {
+			t.Errorf("titleBarText(%q, overlayDate(%q)) = %q, want %q", c.name, c.date, got, c.want)
 		}
 	}
 }
@@ -70,7 +70,7 @@ func laidOutRaceOverlay(t *testing.T, k float32) *raceOverlay {
 		lines = append(lines, fmt.Sprintf("%d  %s", lane, long))
 	}
 	o.setLanes(onAirLanesTitleIndent+"#88 23:59 M-JR-1x/2x Petite Final", lines)
-	o.setTitle(overlayTitle("Virginia Scholastic Rowing Championship Day 2 Regatta", "2026-09-30"))
+	o.setTitle(titleBarText("Virginia Scholastic Rowing Association", "Virginia Scholastic Rowing Championship Day 2 Regatta", overlayDate("2026-09-30")))
 	o.layout.Layout(nil, overlayWindowSize(k))
 	return o
 }

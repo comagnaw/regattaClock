@@ -52,10 +52,13 @@ cloud-synced folder — and each runs regattaClock as a single **persona**:
   **race overlay** with the race clock and the race's **lane
   assignments** (the clock waits at zero and starts itself with the
   race), a **results overlay** with its approved results in the web
-  results layout, and an **intermission overlay** with the time of day
-  and a **results slideshow** that cycles every approved result for a
-  lunch or weather break. All are white on broadcast chroma green, so one
-  chroma key works for every overlay. It writes nothing.
+  results layout, an **intermission overlay** with the break message,
+  the time of day and a **results slideshow** that cycles every approved
+  result, and a **title overlay** for the opening title page. The title
+  and break message are typed in a **Broadcast** panel on the race tree,
+  so no OBS text source needs editing on race day. All are white on
+  broadcast chroma green, so one chroma key works for every overlay. It
+  writes no regatta file.
 
 Every persona reads the one shared schedule and writes only its own file, so the
 teams never overwrite each other's work. Additional personas — for social media

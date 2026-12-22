@@ -1,0 +1,178 @@
+package regatta
+
+import (
+	"fmt"
+	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/comagnaw/regattaClock/internal/common"
+)
+
+// broadcastEntries are the Broadcast panel's entries: organiser, regatta,
+// date, then the intermission's reason and resume time.
+func broadcastEntries(t *testing.T, r *Regatta) (org, regatta, date *widget.Entry, reason *widget.SelectEntry, resume *widget.Entry) {
+	t.Helper()
+	grid := r.broadcastItem.Detail.(*fyne.Container)
+	title, inter := grid.Objects[0].(*widget.Form), grid.Objects[1].(*widget.Form)
+	return title.Items[0].Widget.(*widget.Entry), title.Items[1].Widget.(*widget.Entry), title.Items[2].Widget.(*widget.Entry),
+		inter.Items[0].Widget.(*widget.SelectEntry), inter.Items[1].Widget.(*widget.Entry)
+}
+
+// titleBars is every titled overlay's title bar text.
+func titleBars(r *Regatta) []string {
+	var out []string
+	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
+		out = append(out, o.title.Text)
+	}
+	return out
+}
+
+// titlePage is the Title Overlay's shown lines.
+func titlePage(r *Regatta) []string {
+	var out []string
+	for _, l := range r.onAir.titlePage.lines {
+		if l.Visible() {
+			out = append(out, l.Text)
+		}
+	}
+	return out
+}
+
+// TestBroadcastDefaultsFromHeatSheet - with nothing typed, the title is the
+// Heat Sheet's name and date, the intermission a scheduled break with no
+// resume time, and the panel heading shows the title bar.
+func TestBroadcastDefaultsFromHeatSheet(t *testing.T) {
+	sch := twoRaceSchedule() // "Lock Test", 2026-10-02
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+
+	want := "Lock Test - October 2nd, 2026"
+	for _, got := range titleBars(r) {
+		if got != want {
+			t.Errorf("title bar = %q, want %q", got, want)
+		}
+	}
+	if got := titlePage(r); len(got) != 2 || got[0] != "Lock Test" || got[1] != "October 2nd, 2026" {
+		t.Errorf("title page = %q, want the name over the date", got)
+	}
+	if got := r.onAir.slides.overlay.message.Text; got != common.BreakReasonScheduled {
+		t.Errorf("break message = %q, want %q", got, common.BreakReasonScheduled)
+	}
+	if got := r.broadcastItem.Title; got != fmt.Sprintf(common.BroadcastPanelTitleFormat, want) {
+		t.Errorf("panel heading = %q", got)
+	}
+	org, regatta, date, reason, resume := broadcastEntries(t, r)
+	if org.Text != "" || regatta.Text != "Lock Test" || date.Text != "October 2nd, 2026" || reason.Text != common.BreakReasonScheduled || resume.Text != "" {
+		t.Errorf("entries = %q %q %q %q %q", org.Text, regatta.Text, date.Text, reason.Text, resume.Text)
+	}
+	if p := r.App.Preferences(); p.String(r.broadcastPref(broadcastRegatta)) != "" || p.String(common.PrefBroadcastOrganiser) != "" {
+		t.Error("showing the defaults saved them")
+	}
+}
+
+// TestBroadcastTypingUpdatesEveryOverlay - each field is drawn as it is
+// typed and saved: the organiser for every regatta, the rest per regatta.
+func TestBroadcastTypingUpdatesEveryOverlay(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	org, regatta, date, _, _ := broadcastEntries(t, r)
+
+	test.Type(org, "VASRA")
+	regatta.SetText("VSRC Day 2 Regatta")
+	date.SetText("May 9th, 2026")
+	want := "VASRA - VSRC Day 2 Regatta - May 9th, 2026"
+	for _, got := range titleBars(r) {
+		if got != want {
+			t.Errorf("title bar = %q, want %q", got, want)
+		}
+	}
+	if got := titlePage(r); len(got) != 3 || got[0] != "VASRA" || got[1] != "VSRC Day 2 Regatta" || got[2] != "May 9th, 2026" {
+		t.Errorf("title page = %q", got)
+	}
+	if got := r.broadcastItem.Title; got != fmt.Sprintf(common.BroadcastPanelTitleFormat, want) {
+		t.Errorf("panel heading = %q", got)
+	}
+
+	p := r.App.Preferences()
+	if p.String(common.PrefBroadcastOrganiser) != "VASRA" {
+		t.Error("organiser not saved for every regatta")
+	}
+	if p.String(r.broadcastPref(broadcastRegatta)) != "VSRC Day 2 Regatta" || p.String(r.broadcastPref(broadcastDate)) != "May 9th, 2026" {
+		t.Error("regatta and date not saved for this regatta")
+	}
+	if b := r.broadcastSettings(); b.organiser != "VASRA" || b.regatta != "VSRC Day 2 Regatta" {
+		t.Errorf("settings read back as %+v", b)
+	}
+
+	// Another regatta keeps the organiser but starts from its own Heat Sheet.
+	other := *sch
+	other.Name, other.Date = "Polar Bear Regatta", "2027-03-01"
+	r.schedule = &other
+	if b := r.broadcastSettings(); b.organiser != "VASRA" || b.regatta != "Polar Bear Regatta" || b.date != "March 1st, 2027" {
+		t.Errorf("another regatta's settings = %+v", b)
+	}
+
+	// Emptying a field drops it from the title; it does not fall back.
+	r.schedule = sch
+	date.SetText("")
+	if got := titleBars(r)[0]; got != "VASRA - VSRC Day 2 Regatta" {
+		t.Errorf("title bar with the date cleared = %q", got)
+	}
+}
+
+// TestBroadcastBreakMessage - the reason, then the resume time when it is a
+// valid 24-hour time; an invalid time is flagged on the entry and not drawn.
+func TestBroadcastBreakMessage(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	_, _, _, reason, resume := broadcastEntries(t, r)
+	msg := func() string { return r.onAir.slides.overlay.message.Text }
+
+	resume.SetText("13:37")
+	if got := msg(); got != "Scheduled Break - Resuming at 13:37" {
+		t.Errorf("message = %q", got)
+	}
+	reason.SetText(common.BreakReasonWeather)
+	resume.SetText("9:05")
+	if got := msg(); got != "Weather Delay - Resuming at 09:05" {
+		t.Errorf("message = %q", got)
+	}
+	resume.SetText("1:37 PM")
+	if got := msg(); got != common.BreakReasonWeather || resume.Validate() == nil {
+		t.Errorf("invalid time: message %q, entry error %v; want the reason alone and a flagged entry", got, resume.Validate())
+	}
+	resume.SetText("")
+	if resume.Validate() != nil {
+		t.Error("an empty resume time is flagged")
+	}
+	reason.SetText("Lightning - all crews off the water")
+	if got := msg(); got != "Lightning - all crews off the water" {
+		t.Errorf("own reason: message %q", got)
+	}
+	reason.SetText("")
+	if got := msg(); got != "" {
+		t.Errorf("no reason: message %q, want none", got)
+	}
+}
+
+// TestTitleOverlayLayout - the title page has no title bar, sits inside
+// graphics safe, and draws a line too long for the safe width smaller.
+func TestTitleOverlayLayout(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	o := r.onAir.titlePage
+	if o.title != nil || o.titleBar != nil {
+		t.Error("the Title Overlay has a title bar")
+	}
+	o.set([]string{"VASRA", "Virginia Scholastic Rowing Championship Day 2 Regatta", "May 9th, 2026"})
+	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
+	l, tp, rt, b := o.block.canvasBox(o.layout.k)
+	if l < safeLeft || tp != titlePageTop || rt > safeRight || b > safeBottom {
+		t.Errorf("title page (%v, %v)-(%v, %v) outside graphics safe", l, tp, rt, b)
+	}
+	if o.lines[0].TextSize != titlePageSize || o.lines[1].TextSize >= titlePageSize {
+		t.Errorf("line sizes %v / %v: want the short line at %v and the long one smaller", o.lines[0].TextSize, o.lines[1].TextSize, titlePageSize)
+	}
+}

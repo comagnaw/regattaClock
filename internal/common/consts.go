@@ -13,6 +13,12 @@ const (
 	PrefStorageMode = "StorageMode"
 	PrefNTPServers  = "NTPServers"
 
+	// PrefBroadcastOrganiser - the Streamer's broadcast organiser ("VASRA"),
+	// kept for every regatta. PrefBroadcastFormat - its other broadcast
+	// fields, kept per regatta. Args: store.RegattaKey, field.
+	PrefBroadcastOrganiser = "BroadcastOrganiser"
+	PrefBroadcastFormat    = "Broadcast.%s.%s"
+
 	// PrefLastPersonaID - the persona ID chosen on the previous run. Only used
 	// to offer the Regatta Director a "resume" shortcut on the picker; timers
 	// always re-pick.
@@ -227,6 +233,29 @@ const (
 	OnAirRaceOverlayTitle         = "Race Overlay"
 	OnAirResultsOverlayTitle      = "Results Overlay"
 	OnAirIntermissionOverlayTitle = "Intermission Overlay"
+	OnAirTitleOverlayTitle        = "Title Overlay"
+
+	// The Streamer's Broadcast panel: the stream's title (organiser, regatta,
+	// date) and the intermission's break message. BroadcastPanelTitleFormat
+	// heads the collapsed panel with the title bar as it reads. Arg: the
+	// title bar.
+	BroadcastPanelTitleFormat     = "Broadcast: %s"
+	BroadcastOrganiserLabel       = "Organiser"
+	BroadcastOrganiserPlaceholder = "e.g. VASRA"
+	BroadcastRegattaLabel         = "Regatta"
+	BroadcastDateLabel            = "Date"
+	BreakReasonLabel              = "Intermission"
+	BreakResumeLabel              = "Resuming at"
+	BreakResumePlaceholder        = "13:37"
+	BreakResumeInvalid            = "Use 24-hour HH:MM, e.g. 13:37"
+	// BreakResumeLayout - a resume time as typed and shown, 24-hour.
+	BreakResumeLayout = "15:04"
+	// The intermission reasons offered; the STM may type any other.
+	BreakReasonScheduled = "Scheduled Break"
+	BreakReasonWeather   = "Weather Delay"
+	// OverlayBreakResumeFormat - the break message with a resume time,
+	// "Scheduled Break - Resuming at 13:37". Args: reason, time.
+	OverlayBreakResumeFormat = "%s - Resuming at %s"
 
 	// InfoSeedFormat - the seed part of the Info a regatta audience sees
 	// (reader.EntryInfo: the Streamer's windows and the web results). Arg: seed.

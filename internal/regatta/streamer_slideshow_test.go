@@ -129,7 +129,7 @@ func TestStreamerSlideshowBlankAndReusesGrid(t *testing.T) {
 	if !ss.grid.root.Visible() || ss.race != 2 {
 		t.Fatalf("next slide: visible %v, race %d", ss.grid.root.Visible(), ss.race)
 	}
-	if ss.overlay.slide.obj != root || ss.grid.root != root || ss.grid.cells[0][0] != cell || len(ss.overlay.stage.Objects) != 3 {
+	if ss.overlay.slide.obj != root || ss.grid.root != root || ss.grid.cells[0][0] != cell || len(ss.overlay.stage.Objects) != 4 { // title bar, slide, message, time of day
 		t.Error("a slide built new canvas objects instead of reusing the grid")
 	}
 }
@@ -153,8 +153,9 @@ func TestStreamerSlideshowSlideMatchesResultsOverlay(t *testing.T) {
 	}
 }
 
-// TestStreamerIntermissionLayout - the slide, the time of day and the title
-// bar sit inside graphics safe without overlapping, with a six-lane race up.
+// TestStreamerIntermissionLayout - the slide, the break message, the time
+// of day and the title bar sit inside graphics safe, each below the one
+// before, with a six-lane race up.
 func TestStreamerIntermissionLayout(t *testing.T) {
 	sch := twoRaceSchedule()
 	sch.Races[0].Lanes = map[int]store.ScheduleEntry{}
@@ -166,9 +167,10 @@ func TestStreamerIntermissionLayout(t *testing.T) {
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
 	ss := r.onAir.slides
 	o := ss.overlay
+	o.setMessage("Weather Delay - Resuming at 13:37")
 	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
 
-	parts := []*overlayPart{o.slide, o.timeOfDay, o.titleBar}
+	parts := []*overlayPart{o.slide, o.msgPart, o.timeOfDay, o.titleBar}
 	for i, p := range parts {
 		l, tp, rt, b := p.canvasBox(o.layout.k)
 		if l < safeLeft || tp < safeTop || rt > safeRight || b > safeBottom {

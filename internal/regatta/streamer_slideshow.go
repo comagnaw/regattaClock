@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -15,7 +16,8 @@ import (
 )
 
 // The Streamer's Intermission Overlay is the break scenes' layout: the
-// results slideshow, the time of day and the title bar. The slideshow cycles
+// results slideshow, the break message (streamer_broadcast.go), the time of
+// day and the title bar. The slideshow cycles
 // through every race with an approved result, in schedule order, each slide
 // laid out exactly like the Results Overlay, with a short blank between
 // slides. It runs for the whole session, so the overlay is always ready for
@@ -52,6 +54,8 @@ type intermissionOverlay struct {
 	*overlayStage
 	grid      *resultsGrid
 	slide     *overlayPart
+	message   *canvas.Text // the break message; empty with no reason
+	msgPart   *overlayPart
 	timeOfDay *overlayPart
 }
 
@@ -59,11 +63,14 @@ type intermissionOverlay struct {
 // slide, the time of day in s.timeOfDay.
 func (r *Regatta) newIntermissionOverlay(s *streamer, k float32) *intermissionOverlay {
 	o := &intermissionOverlay{
-		overlayStage: newOverlayStage(k),
+		overlayStage: newOverlayStage(k, true),
 		grid:         newResultsGrid(r.resultsGridRows(), r.resultsGridScale(k)),
 	}
 	o.grid.root.Hide()
 	o.slide = o.add(&overlayPart{obj: o.grid.root, anchor: anchorTopCentre, x: canvasWidth / 2, y: slideshowTop})
+	o.message = text.OverlayLineCenter(common.EmptyString, breakMessageSize*k)
+	o.message.Color = uitheme.White
+	o.msgPart = o.add(&overlayPart{obj: o.message, anchor: anchorTopCentre, x: canvasWidth / 2, y: breakMessageTop})
 	s.timeOfDay = text.OverlayLineCenter(timeOfDayNow(), timeOfDaySize*k)
 	s.timeOfDay.Color = uitheme.White
 	o.timeOfDay = o.add(&overlayPart{obj: s.timeOfDay, anchor: anchorTopCentre, x: canvasWidth / 2, y: timeOfDayTop})
