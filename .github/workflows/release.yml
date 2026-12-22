@@ -59,7 +59,12 @@ jobs:
   # --------------------------------------------------------------------------
   build-macos:
     needs: setup
-    runs-on: macos-latest
+    # Pinned, not macos-latest: v0.21.0-beta's macOS job was cancelled twice
+    # after 15 minutes queued for a macos-latest (macOS 26) runner. The build
+    # SDK does not set the app's minimum macOS (Go / fyne package do: 11.0
+    # arm64, 10.13 x86_64), so an older image changes no requirement. Move it
+    # on purpose, with a test run (gh workflow run release.yml --ref <branch>).
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
