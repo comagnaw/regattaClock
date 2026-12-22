@@ -7,9 +7,11 @@ RegattaCentral (RC) data, and what does the Regatta Director (RD) still have
 to decide? RC's write API is still unsupported, so only RC's **read** side is
 in scope.
 
-Method: one real regatta, the 2026 Polar Bear. Its RC data (`bulk.json` and
-every event's `entries-<id>.json`, captured with `cmd/rcprobe`) was compared
-lane by lane with the heat sheet the RD actually ran, read through the app's
+Method: two real 2026 regattas, the Polar Bear (small, 25 races) and the Al
+Urquia (large, 72 races with heats and finals). Each one's RC data
+(`bulk.json` and every event's `entries-<id>.json`, captured with
+`cmd/rcprobe`) was compared lane by lane with the heat sheet the RD actually
+ran, read through the app's
 own `internal/reader` and matched through the school list
 (`internal/schools`). The captures stay in the git-ignored
 `internal/regattacentral/testdata/` because they hold birthdates and contact
@@ -17,19 +19,26 @@ details; this doc records structure and counts only.
 
 ## Summary
 
-- **Every lane traces back to RC.** All 104 heat-sheet lanes match an RC
-  entry: 98 in their own event, 6 in a race the RD combined from two events.
-  The only RC entries without a lane are the 3 RC marks Scratched.
+- **Every first-round lane traces back to RC.** Polar Bear: all 104 lanes
+  (98 in their own event, 6 in a race the RD combined from two events).
+  Al Urquia: all 238 lanes of its heats and straight finals (236 own event,
+  2 moved); its 18 finals that follow heats are filled from the heats'
+  results, not from RC. RC entries without a lane are the ones RC marks
+  Scratched (3 and 4), plus, at Al Urquia, 4 entries RC still shows as OK
+  that the RD left off - late withdrawals RC never recorded.
 - **RC has entries and crews, not a race plan.** No races, flights, lanes or
   start times (`races` and an event's lanes are empty). Everything that turns
   entries into races is the RD's work today.
-- **School names need one alias per school, once.** 17 of RC's 27
-  organizations match the school list as-is; the other 10 match once their RC
-  spelling is added as an alias (`"Battlefield Crew"` for Battlefield). Every
-  school was already in the list.
+- **School names need one alias per school, once.** Every school at both
+  regattas was already in the school list; 20 of the 56 RC organizations
+  match only once their RC spelling is added as an alias
+  (`"Battlefield Crew"` for Battlefield). The HSC supplies its own school
+  list (the same `schools.json` format), with RC's spellings as aliases.
 - **RC's `seed` is not the heat sheet's seed.** It is the boat letter
   (`A`/`B`). The heat sheet's seed is the coaches' ranking, collected through
-  the season from outside RC; the HSC operator enters it.
+  the season from outside RC: an HSC input, blank until the operator fills
+  it in. It drives the race plan at a large regatta (102 of Al Urquia's 238
+  first-round lanes were seeded; none at the Polar Bear).
 - **Every entry can be named by its stroke.** RC's `entryLabel` is the
   stroke - the highest-numbered seat - for all 107 entries. Naming each
   entry `I. Surname` from it, as larger regattas do, replaces the A/B
@@ -47,7 +56,7 @@ of it, stay git-ignored and are never committed.
 
 ## What RC provides
 
-From `GET /regattas/{id}/bulk` and `GET /regattas/{id}/events/{id}/entries`:
+From `GET /regattas/{id}/bulk` and `GET /regattas/{id}/events/{id}/entries` (counts are the Polar Bear's; the Al Urquia had 44 events and 39 organizations, the same fields):
 
 | RC data | Fields used | Notes |
 |---|---|---|
@@ -78,10 +87,12 @@ From `GET /regattas/{id}/bulk` and `GET /regattas/{id}/events/{id}/entries`:
 | Race order, start times | **no** | RD |
 | Lanes | **no** | RD |
 
-## What the RD decided at this regatta
+## What the RD decided
 
 These are the parts a draft would have to propose and the RD confirm or
-change:
+change. The two regattas used different formats.
+
+### Polar Bear: timed flights
 
 - **Combining small events.** Events with no or one boat do not race on
   their own. Six RC events had no entries (three of the four single-scull
@@ -101,12 +112,30 @@ change:
   third-boat events first, then small boats, junior and first fours, the
   second and first eights, and the junior eights last.
 - **Which flight a boat goes in, and its lane** are not explained by RC data
-  alone; seeds (the coaches' rankings) are the likely input.
+  alone; there were no seeds to go by.
+
+### Al Urquia: heats, then finals
+
+- **Heats when an event has more boats than one final holds.** Events of
+  seven or more boats raced two or three heats of 3-5 boats, each heat
+  printing its progression (`3 to Advance`); a final of six followed. Events
+  of six or fewer raced a straight final. The finals that follow heats are
+  filled from the heats' results (HSC v3's progression work), not from RC.
+- **Seeds place the boats.** Seeds are spread across the heats (the top
+  seeds never meet in a heat), and within a heat the best seed takes lane 3,
+  the next lane 4, then lanes 2 and 5; unseeded boats fill the outside
+  lanes. Seed 1 was in lane 3 in all 8 events where it raced in a heat.
+- **Two sessions and spacing.** The morning ran heats then finals every 5
+  minutes; the afternoon (novice and freshman events) every 7.
+- **Few moves between events** (2), and no combined events: a large regatta
+  has the entries to race most events on their own.
 
 ## School list
 
-Matching through the school list worked for every organization once these
-RC spellings were added as aliases to the schools they already had:
+Matching through the school list worked for every organization at both
+regattas once these RC spellings were added as aliases to the schools they
+already had. The HSC is expected to provide its own school list in this
+format; these are the aliases it needs so far.
 
 | RC `name` | School |
 |---|---|
@@ -120,6 +149,16 @@ RC spellings were added as aliases to the schools they already had:
 | Rock Ridge Crew | Rock Ridge |
 | St. Johns College HS | St. John's |
 | West Potomac Crew Boosters | West Potomac |
+| Albemarle High School | Albemarle |
+| EpiscopalHighSchool-Virginia | Episcopal |
+| Freedom-WB | Freedom-Woodbridge |
+| Gainesville High School | Gainesville |
+| Gar-Field High School | Gar-Field |
+| National Cathedral School | National Cathedral |
+| Potomac Falls High School | Potomac Falls |
+| Riverside Crew | Riverside |
+| St. Albans School | St. Albans |
+| St. Anne's-Belfield School | Saint Anne's-Belfield |
 
 RC's `abbreviation` is not usable instead: several are codes no one prints
 (`SHARKS` for Colgan, `WHR` for Woodson).
@@ -134,12 +173,18 @@ RC's `abbreviation` is not usable instead: several are codes no one prints
   singles and doubles, and replaces the A/B letter. Where it lives in the
   heat sheet (the Info row, which feeds the app's Info and the web
   results) is for the prototype to settle.
-- **The race plan is the RD's**, and a draft can only propose it: combining
-  small events, flights, order, times and lanes. The rules observed above
-  (merge events of fewer than two boats into a compatible race, flights of
-  at most five, lanes from the middle, 8-minute spacing) are a reasonable
-  starting proposal, with the RD's edits as the real decision.
-- **Seeds and exhibition marks are HSC-operator input**, outside RC.
+- **The race plan is the RD's**, and a draft can only propose it: the
+  format (timed flights or heats and finals), combining small events, flight
+  or heat sizes, order, times and lanes. The rules observed above are a
+  reasonable starting proposal - merge events of fewer than two boats into a
+  compatible race; flights or heats of at most five; heats when an event
+  exceeds a final; seeds spread across heats, best seed in lane 3 then 4, 2,
+  5; unseeded boats from the middle out; a fixed spacing - with the RD's
+  edits as the real decision.
+- **Seeds are an HSC input, blank to start.** The operator fills them in
+  from the coaches' rankings; a draft with no seeds places boats from the
+  middle out. Exhibition marks and late withdrawals are HSC-operator edits
+  too.
 
 Step 2 is a command-line prototype that writes such a draft in the standard
 layout, checked by reading it back through `internal/reader`; step 3 decides

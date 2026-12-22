@@ -22,11 +22,12 @@ and sequencing" below.
 
 **Investigation (2026-12-22):** what RegattaCentral's read data provides
 for a heat sheet, mapped lane by lane against a real regatta, is in
-[hsc-rc-data-mapping.md](../hsc-rc-data-mapping.md). In short: every lane
-traces back to an RC entry; RC has entries and crews but no race plan;
-seeds are coaches' rankings entered by the HSC operator, not RC's `seed`
-(a boat letter); schools match through the school list once RC's spellings
-are added as aliases.
+[hsc-rc-data-mapping.md](../hsc-rc-data-mapping.md), from a small and a
+large regatta. In short: every first-round lane traces back to an RC entry;
+RC has entries and crews but no race plan; seeds are coaches' rankings, an
+HSC input that starts blank, not RC's `seed` (a boat letter); every entry
+can be named by its stroke; schools match through the HSC's school list once
+RC's spellings are added as aliases.
 
 ## Decisions made (author, 2026-09-16)
 
