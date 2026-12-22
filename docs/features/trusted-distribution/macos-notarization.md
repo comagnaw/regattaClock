@@ -95,7 +95,7 @@ xcrun stapler staple regattaClock.dmg
 Stapling attaches the notarization ticket so Gatekeeper passes **offline**. Also sign the DMG
 itself with the Developer ID before stapling it.
 
-### 5. CI (on the existing `macos-latest` job)
+### 5. CI (on the existing `build-macos` job, `macos-15`)
 
 - Create a temporary keychain, `security import` the base64‑decoded `.p12` with its password,
   `security set-key-partition-list` so `codesign` can use it unattended.
@@ -144,5 +144,5 @@ internet" one‑time confirmation — no "cannot be opened" / "unidentified deve
 Keep shipping the unsigned universal DMG **and the local‑build workflow** for the maintainer
 in the near term. When $99/yr is acceptable, enrol in the Apple Developer Program and add
 **Developer ID signing → hardened runtime → `notarytool` → `stapler`** to the existing
-`macos-latest` job, gated on secrets. Publish the stapled DMG on GitHub Releases and add a
+`build-macos` (`macos-15`) job, gated on secrets. Publish the stapled DMG on GitHub Releases and add a
 Homebrew cask. Do not pursue the Mac App Store.

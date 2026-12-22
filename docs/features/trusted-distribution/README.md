@@ -28,7 +28,7 @@ set.
 | OS | Job | Build | Output | Signed? |
 |----|-----|-------|--------|---------|
 | Windows | `build-windows` (`windows-latest`, MinGW) | native `fyne package -os windows` | `regattaClock-<version>-windows-amd64-portable.zip` + Inno Setup `…-windows-setup.exe` | not yet (scaffolded) |
-| macOS | `build-macos` (`macos-latest`) | `fyne package -os darwin -release` (universal: fyne tools builds both arches and `lipo`s them) → `hdiutil` DMG | `regattaClock-<version>-macos-universal.dmg` | no |
+| macOS | `build-macos` (`macos-15`) | `fyne package -os darwin -release` (universal: fyne tools builds both arches and `lipo`s them) → `hdiutil` DMG | `regattaClock-<version>-macos-universal.dmg` | no |
 | both | `provenance` (`ubuntu-latest`) | — | `SHA256SUMS` + `attest-build-provenance` over every file | n/a |
 
 **Done:** the zero‑cost verifiability baseline (`SHA256SUMS` + provenance attestations); native
