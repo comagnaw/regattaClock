@@ -25,6 +25,7 @@ ideas belong in the relevant design doc first, then here.
 
 ## Release pipeline & CI
 
+- [ ] Revisit the macOS runner pin. `release.yml`'s `build-macos` runs on `macos-15`, not `macos-latest`, because `v0.21.0-beta`'s macOS job was cancelled twice after 15 minutes queued for a macOS 26 runner (it has no release; `v0.21.1-beta` shipped it). GitHub staff expect more Mac capacity in January and service back to normal over January–February 2027. After that, move back to `macos-latest` (or pin the then-current image) with a test run (`gh workflow run release.yml --ref <branch>`), and check the DMG's minimum macOS is unchanged — [GitHub community discussion](https://github.com/orgs/community/discussions/211885)
 - [ ] Keep the pinned Fyne packaging tool current. `release.yml` installs `fyne.io/tools/cmd/fyne@v1.7.5`, not `@latest`, since v1.7.5's change to darwin packaging failed the `v0.12.0-beta` macOS build unannounced. Bump it on purpose with each dependency update, read its changelog, and run the release build on the branch before merging — [AGENTS.md](../../AGENTS.md#dependency-updates-and-the-release-toolchain)
 
 - [ ] `check-secrets` job that maps `secrets.*` into outputs so every `sign-*` job's `if:` **skips** (not fails) on fork / PR runs — [ci-and-provenance.md](trusted-distribution/ci-and-provenance.md#fork--pr-safety-c9)
