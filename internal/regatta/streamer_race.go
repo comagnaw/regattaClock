@@ -144,7 +144,9 @@ func (r *Regatta) renderClock(w *onAirWindow) {
 // (clock.WinningTimeFrom), live as soon as finish.json carries it - so viewers
 // see the winner's time while the clock runs on for the boats behind. Blank
 // (its height kept) until the first finish, for a cancelled race, or when the
-// start is too bad to derive from.
+// start is too bad to derive from, or while the FT has cleared the run to
+// time the race again (store.RaceResult.TimingCleared) - until its next
+// First Finish.
 func (r *Regatta) renderWinningTime(n int) {
 	res := r.primaryResult(n)
 	shown := " "
@@ -152,6 +154,7 @@ func (r *Regatta) renderWinningTime(n int) {
 	case res.Cancelled != nil:
 	case store.HasOfficialResult(res) && res.WinningTime != common.EmptyString:
 		shown = fmt.Sprintf(common.OnAirWinningTimeFormat, res.WinningTime)
+	case res.TimingCleared():
 	default:
 		if wt, ok := clock.WinningTimeFrom(r.primaryStart(n), res); ok {
 			shown = fmt.Sprintf(common.OnAirWinningTimeFormat, clock.FormatWinningTime(wt))

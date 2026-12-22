@@ -203,6 +203,14 @@ type RaceResult struct {
 	// can observe. Never set for the secondary team (no approval gate to await).
 	StoppedAt *time.Time
 
+	// ClearedAt is when the primary FT pressed Clear on a timing run that
+	// had a first finish: the FT is starting the race over. Clear writes
+	// only this stamp - the run itself stays on disk, so a mistaken Clear
+	// loses nothing - and the next First Finish press drops it. Readers that
+	// show a live winning time (the Streamer) blank it while a run is
+	// cleared (TimingCleared). Never set for the secondary team.
+	ClearedAt *time.Time `json:",omitempty"`
+
 	WinningTime string // referee time; auto-filled but user-editable
 	Rows        []LapRow
 
@@ -321,4 +329,11 @@ func stampEnvelope(e *Envelope, s persona.Session) {
 	e.Team = s.Team
 	e.Sequence++
 	e.WrittenAt = time.Now().UTC()
+}
+
+// TimingCleared reports whether the primary FT cleared this race's timing
+// run after its first finish - it is being timed again, so a winning time
+// derived from that first finish no longer stands.
+func (r RaceResult) TimingCleared() bool {
+	return r.ClearedAt != nil && (r.FirstFinishAt == nil || r.ClearedAt.After(*r.FirstFinishAt))
 }

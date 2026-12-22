@@ -3,6 +3,7 @@ package regatta
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -239,4 +240,48 @@ func findCheck(t *testing.T, r *Regatta, label string) *widget.Check {
 		t.Fatalf("no %q check on the race tree", label)
 	}
 	return found
+}
+
+// TestStreamerWinningTimeFollowsClear - the PFT's Clear stamps ClearedAt on
+// the run in finish.json; the Streamer blanks the winning time it derived
+// from that run, keeps the clock running, and shows the next First Finish's
+// time once the FT records it. An official result keeps its referee time.
+func TestStreamerWinningTimeFollowsClear(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	rec := startedRec(1, 8)
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: rec}}, nil)
+	test.Tap(r.rows[1].raceBtn)
+	line := func() string { return r.onAir.clockWinning.Text }
+	at := func(d time.Duration) *time.Time { v := rec.StartedAt.Add(d); return &v }
+
+	run := store.RaceResult{RaceNumber: 1, FirstFinishAt: at(7*time.Minute + 1200*time.Millisecond), StoppedAt: at(8 * time.Minute)}
+	pushPrimary(r, nil, finishLog(run))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:01.2"); line() != want {
+		t.Fatalf("before Clear: %q, want %q", line(), want)
+	}
+
+	cleared := run
+	cleared.ClearedAt = at(8*time.Minute + 30*time.Second)
+	pushPrimary(r, nil, finishLog(cleared))
+	if line() != " " {
+		t.Errorf("after the PFT's Clear: %q, want blank", line())
+	}
+	if !r.onAir.clockOn {
+		t.Error("Clear stopped the Streamer's clock")
+	}
+
+	retimed := store.RaceResult{RaceNumber: 1, FirstFinishAt: at(7*time.Minute + 2500*time.Millisecond)}
+	pushPrimary(r, nil, finishLog(retimed))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:02.5"); line() != want {
+		t.Errorf("after the next First Finish: %q, want %q", line(), want)
+	}
+
+	official := run
+	official.Approved, official.WinningTime = true, "07:01.0"
+	official.ClearedAt = at(9 * time.Minute)
+	pushPrimary(r, nil, finishLog(official))
+	if want := fmt.Sprintf(common.OnAirWinningTimeFormat, "07:01.0"); line() != want {
+		t.Errorf("cleared but still official: %q, want the referee's %q", line(), want)
+	}
 }
