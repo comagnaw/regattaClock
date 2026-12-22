@@ -229,6 +229,10 @@ type Regatta struct {
 	onAir            *streamer
 	onAirBanner      *fyne.Container
 	onAirBannerLabel *widget.Label
+	// broadcastItem / broadcastAccordion - the Streamer's Broadcast panel
+	// (streamer_broadcast.go), whose heading follows the title bar.
+	broadcastItem      *widget.AccordionItem
+	broadcastAccordion *widget.Accordion
 
 	// stopWatcher - tears the shared-file watcher (and the RD's stale / origin
 	// tickers) down and blocks until they have exited, so it is safe to start a

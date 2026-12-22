@@ -67,7 +67,7 @@ func (r *Regatta) newRaceOverlay(s *streamer, k float32) *raceOverlay {
 	s.clockTime = white(text.OverlayLineCenter(common.EmptyString, raceClockSize*k))
 	s.clockWinning = white(text.OverlayLineCenter(" ", raceWinningSize*k))
 	o := &raceOverlay{
-		overlayStage: newOverlayStage(k),
+		overlayStage: newOverlayStage(k, true),
 		heading:      white(text.OverlayLine(" ", raceLaneSize*k)),
 	}
 
@@ -96,19 +96,6 @@ func (r *Regatta) newRaceOverlay(s *streamer, k float32) *raceOverlay {
 	o.clock = o.add(&overlayPart{obj: face, anchor: anchorTopRight, x: safeRight, y: safeTop, fixed: faceSize})
 	o.lanes = o.add(&overlayPart{obj: block, anchor: anchorBottomLeft, x: safeLeft, y: raceLanesBottom})
 	return o
-}
-
-// renderTitleBar writes the Heat Sheet's regatta name and date into an
-// overlay's title bar.
-func (r *Regatta) renderTitleBar(o *overlayStage) {
-	t := common.EmptyString
-	if r.schedule != nil {
-		t = overlayTitle(r.schedule.Name, r.schedule.Date)
-	}
-	if o.title.Text != t {
-		o.setTitle(t)
-		o.stage.Refresh()
-	}
 }
 
 // renderRace draws the race on air: its clock and its lanes.

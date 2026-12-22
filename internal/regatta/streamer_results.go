@@ -236,7 +236,7 @@ type resultsOverlay struct {
 // newResultsOverlay builds the Results Overlay at scale k, blank.
 func (r *Regatta) newResultsOverlay(k float32) *resultsOverlay {
 	o := &resultsOverlay{
-		overlayStage: newOverlayStage(k),
+		overlayStage: newOverlayStage(k, true),
 		grid:         newResultsGrid(r.resultsGridRows(), r.resultsGridScale(k)),
 	}
 	o.grid.root.Hide()

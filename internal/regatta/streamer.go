@@ -74,6 +74,7 @@ type streamer struct {
 	clockWinning *canvas.Text // "Winning Time ..." under the clock; " " until the first finish
 	timeOfDay    *canvas.Text // the Intermission Overlay's time of day
 	slides       *slideshow   // the Intermission Overlay and its slideshow, apart from windows[]
+	titlePage    *titleOverlay
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
@@ -96,8 +97,9 @@ func (r *Regatta) onAirBannerWidget() fyne.CanvasObject {
 	return r.onAirBanner
 }
 
-// openOnAirWindows opens the overlays, blank but for their title bars and
-// the time of day, and starts the clock's ticker. Called once per Streamer
+// openOnAirWindows opens the overlays, blank but for the broadcast's titles
+// and break message (streamer_broadcast.go) and the time of day, and starts
+// the clock's ticker. Called once per Streamer
 // session, before the race tree, which stays in front with the keyboard.
 // All overlays share one scale, set by the race tree's monitor.
 func (r *Regatta) openOnAirWindows() {
@@ -115,6 +117,9 @@ func (r *Regatta) openOnAirWindows() {
 	s.windows[onAirResults] = r.openOverlay(onAirResults, common.OnAirResultsOverlayTitle, s.results.overlayStage)
 	r.onAir = s
 	s.slides = r.newSlideshow(s, k)
+	s.titlePage = newTitleOverlay(k)
+	s.titlePage.win = r.openOverlay(onAirTitle, common.OnAirTitleOverlayTitle, s.titlePage.overlayStage)
+	r.refreshBroadcast()
 	r.startSlideshow()
 
 	nativewin.Raise(nativeHandle(r.window))
@@ -145,7 +150,6 @@ func (r *Regatta) openOverlay(kind onAirKind, name string, o *overlayStage) *onA
 	w.SetCloseIntercept(func() {
 		applog.Info("overlay close ignored: it stays open for OBS", "component", "streamer", "window", name)
 	})
-	r.renderTitleBar(o)
 	w.Show()
 	nativewin.Place(nativeHandle(r.window), nativeHandle(w))
 	return ow
@@ -183,12 +187,15 @@ func (r *Regatta) closeOnAirWindows() {
 	s.slides.gen++
 	s.slides.haltRunner()
 	s.slides.win.win.Close()
+	s.titlePage.win.win.Close()
 	for _, w := range s.windows {
 		w.win.Close()
 	}
 	r.onAir = nil
 	r.onAirBanner = nil
 	r.onAirBannerLabel = nil
+	r.broadcastItem = nil
+	r.broadcastAccordion = nil
 	applog.Info("on-air windows closed", "component", "streamer")
 }
 
@@ -251,9 +258,7 @@ func (r *Regatta) refreshOnAir() {
 	if r.onAir == nil {
 		return
 	}
-	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
-		r.renderTitleBar(o)
-	}
+	r.refreshBroadcast() // the Heat Sheet's name and date stand in until typed
 	for _, w := range r.onAir.windows {
 		if w.race != 0 {
 			r.renderOnAir(w)

@@ -85,9 +85,9 @@ func pushPrimary(r *Regatta, start *store.StartLog, finish *store.FinishLog) {
 }
 
 // onAirAll is every on-air window: the race-tree overlays, then the
-// Intermission Overlay.
+// Intermission and Title Overlays.
 func onAirAll(r *Regatta) []*onAirWindow {
-	return append(r.onAir.windows[:], r.onAir.slides.win)
+	return append(r.onAir.windows[:], r.onAir.slides.win, r.onAir.titlePage.win)
 }
 
 func onAirTitles(r *Regatta) []string {
@@ -130,6 +130,7 @@ func TestStreamerStartupOpensOverlays(t *testing.T) {
 		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirRaceOverlayTitle),
 		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsOverlayTitle),
 		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirIntermissionOverlayTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirTitleOverlayTitle),
 	}
 	if got := onAirTitles(r); !reflect.DeepEqual(got, want) {
 		t.Errorf("titles = %v, want %v", got, want)
@@ -158,7 +159,7 @@ func TestStreamerStartupOpensOverlays(t *testing.T) {
 		t.Errorf("clock %q / %q at startup, want blank", r.onAir.clockTime.Text, r.onAir.clockWinning.Text)
 	}
 	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
-		if got := o.title.Text; got != overlayTitle(sch.Name, sch.Date) || got == common.EmptyString {
+		if got := o.title.Text; got != titleBarText(sch.Name, overlayDate(sch.Date)) || got == common.EmptyString {
 			t.Errorf("title bar = %q, want the Heat Sheet's name and date", got)
 		}
 	}

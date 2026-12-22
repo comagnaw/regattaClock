@@ -1,7 +1,8 @@
 # Streamer overlays — composite on-air windows
 
-Status: **in progress.** Steps 1 and 2 (the overlay stage, and the Race,
-Results and Intermission overlays) are built; steps 3–4 are not. Replaces the Streamer's
+Status: **in progress.** Steps 1–3 (the overlay stage; the Race, Results,
+Intermission and Title overlays; the Broadcast panel) are built; step 4,
+the OBS guide, is not. Replaces the Streamer's
 separate on-air windows (Wall Clock, Lane Assignments, Results, Results
 Slideshow) with full-canvas **overlay windows**, one per kind of broadcast
 scene. Today's windows are described in
