@@ -55,6 +55,7 @@ func (c *Clock) recordFirstFinish(at time.Time, replace bool) {
 		res.FirstFinishAt = &ff
 		res.FirstFinishClock = ref
 		res.StoppedAt = nil // a new timing run
+		res.ClearedAt = nil // the run a Clear retracted is replaced
 	}
 	res.LaneMapHash = c.currentLaneMapHash()
 	res.UpdatedAt = time.Now().UTC()
@@ -95,6 +96,31 @@ func (c *Clock) recordStop() {
 	}
 	applog.Info("clock stopped", "component", "clock", "race", n)
 	c.refreshCommitStatus()
+}
+
+// recordClear stamps ClearedAt on the timing run the primary FT just
+// cleared and writes it, so readers of finish.json (the Streamer's winning
+// time) learn the race is being timed again. Only the stamp is written: the
+// run itself - first finish, laps, winning time - stays on disk until the
+// next First Finish press replaces it, so a mistaken Clear loses nothing.
+// prev is the race as it was before Clear reset it in memory. A run with no
+// first finish has nothing to retract, so nothing is written.
+func (c *Clock) recordClear(prev store.RaceResult) {
+	if !c.canPersist() || !c.isPrimaryFinish() || prev.FirstFinishAt == nil {
+		return
+	}
+	n := c.raceData.RaceNumber
+	cleared := time.Now().UTC()
+	prev.RaceNumber = n
+	prev.ClearedAt = &cleared
+	prev.UpdatedAt = cleared
+	c.setRace(n, prev)
+
+	if err := store.SaveFinish(c.session, c.finishLog); err != nil {
+		applog.Error("finish log write failed", "component", "clock", "race", n, "err", err)
+		return
+	}
+	applog.Info("timing run cleared", "component", "clock", "race", n)
 }
 
 // deriveWinningTime pre-fills winningTime with the finish timer's Start click

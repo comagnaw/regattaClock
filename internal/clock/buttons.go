@@ -173,9 +173,10 @@ func (c *Clock) initStop() *widget.Button {
 // from a previous run in this same session. If the race was already
 // approved, discarding it requires explicit confirmation first: Clear is
 // meant for a mistaken first run before anything is committed, not a
-// casual way to flush an official result. Like before, nothing is written
-// to disk here - Clear stays purely in-memory until the operator actually
-// starts timing again.
+// casual way to flush an official result. The run itself is not removed
+// from disk: Clear writes only a ClearedAt stamp on it (recordClear), so the
+// Streamer stops showing its winning time, and the run is replaced when the
+// operator starts timing again.
 func (c *Clock) initClear() *widget.Button {
 	return widget.NewButton(common.ClearButtonText, func() {
 		if !c.isNotRunning() {
@@ -215,6 +216,7 @@ func (c *Clock) performClear() {
 	}
 
 	n := c.raceData.RaceNumber
+	c.recordClear(c.finishLog.Races[n]) // before the reset: the stamp goes on the run being cleared
 	c.setRace(n, store.RaceResult{RaceNumber: n})
 
 	c.clock.Text = common.ZeroTime

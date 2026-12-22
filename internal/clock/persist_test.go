@@ -431,3 +431,76 @@ func TestClockWithNonFinishSessionDoesNotPersist(t *testing.T) {
 		t.Error("no finish.json should have been written for a director session")
 	}
 }
+
+// TestClearStampsClearedAtAndKeepsTheRun - the primary FT's Clear writes a
+// ClearedAt stamp on the run it clears, so the Streamer stops showing that
+// run's winning time; the run itself stays on disk (a mistaken Clear loses
+// nothing) while memory is reset as before. The next First Finish replaces
+// the run and drops the stamp.
+func TestClearStampsClearedAtAndKeepsTheRun(t *testing.T) {
+	s := pftSession(t)
+	log := &store.FinishLog{Races: map[int]store.RaceResult{}}
+	clk := openBoundClock(t, s, log)
+
+	clk.buttons.start.OnTapped()
+	clk.buttons.stop.OnTapped()
+	first := *log.Races[1].FirstFinishAt
+
+	clk.buttons.clear.OnTapped()
+
+	if res := log.Races[1]; res.FirstFinishAt != nil || res.ClearedAt != nil {
+		t.Errorf("in memory, Clear should leave a fresh race: %+v", res)
+	}
+	onDisk, err := store.LoadFinish(s)
+	if err != nil {
+		t.Fatalf("LoadFinish: %v", err)
+	}
+	disk := onDisk.Races[1]
+	if disk.ClearedAt == nil || !disk.TimingCleared() {
+		t.Fatalf("finish.json has no ClearedAt stamp after Clear: %+v", disk)
+	}
+	if disk.FirstFinishAt == nil || !disk.FirstFinishAt.Equal(first) || disk.StoppedAt == nil {
+		t.Errorf("Clear removed the run from disk: %+v", disk)
+	}
+
+	time.Sleep(time.Millisecond) // the new first finish is strictly later
+	clk.buttons.start.OnTapped()
+	onDisk, err = store.LoadFinish(s)
+	if err != nil {
+		t.Fatalf("LoadFinish: %v", err)
+	}
+	if disk := onDisk.Races[1]; disk.ClearedAt != nil || disk.TimingCleared() || disk.FirstFinishAt.Equal(first) {
+		t.Errorf("the next First Finish should replace the run and drop the stamp: %+v", disk)
+	}
+}
+
+// TestClearWithoutFirstFinishWritesNothing - a run with no first finish has
+// nothing on air to retract, so Clear stays in memory.
+func TestClearWithoutFirstFinishWritesNothing(t *testing.T) {
+	s := pftSession(t)
+	clk := openBoundClock(t, s, &store.FinishLog{Races: map[int]store.RaceResult{}})
+
+	clk.buttons.clear.OnTapped()
+
+	if onDisk, err := store.LoadFinish(s); err == nil {
+		if res, ok := onDisk.Races[1]; ok {
+			t.Errorf("Clear with no first finish wrote race 1: %+v", res)
+		}
+	}
+}
+
+// TestClearSecondaryWritesNoStamp - the secondary FT never stamps ClearedAt:
+// only the primary team's run is on the stream.
+func TestClearSecondaryWritesNoStamp(t *testing.T) {
+	s := sftSession(t)
+	log := &store.FinishLog{Races: map[int]store.RaceResult{}}
+	clk := openSecondaryClock(t, s, log)
+
+	clk.buttons.start.OnTapped()
+	clk.buttons.stop.OnTapped()
+	clk.buttons.clear.OnTapped()
+
+	if onDisk, err := store.LoadFinish(s); err == nil && onDisk.Races[1].ClearedAt != nil {
+		t.Errorf("secondary FT's Clear stamped ClearedAt: %+v", onDisk.Races[1])
+	}
+}

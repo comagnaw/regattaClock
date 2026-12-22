@@ -154,9 +154,12 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     `finish.json`: the time the FT pre-fills (`clock.WinningTimeFrom`,
     the same derivation), following a re-time, then the referee's winning
     time once official. It is blank before the first finish, for a
-    cancelled race, or when the start is too bad to derive from; its
-    box is fixed, so the time never shifts. The FT writes
-    nothing extra for it.
+    cancelled race, when the start is too bad to derive from, or once
+    the primary FT presses **Clear** to time the race again - Clear
+    stamps `ClearedAt` on the run in `finish.json` (the run itself stays
+    on disk), and the line comes back with the next First Finish. An
+    official result keeps the referee's time through a Clear until a new
+    result is approved. Its box is fixed, so the time never shifts.
   - **Titles:** the lanes, the results table and the slideshow
     title a race `#5 09:42 M-1x Heat 1`, the app's one race title
     (see [Race titles](#race-titles)).
