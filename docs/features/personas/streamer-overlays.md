@@ -118,6 +118,9 @@ A new strip in the Streamer's race-tree header:
   preview of the title bar.
 - **Intermission:** a Reason select-entry and a Resume time entry. An
   invalid time is flagged on the entry and not drawn.
+- **Show Clock:** a global check box beside the strip that hides the Race
+  Overlay's clock and winning-time line for every race (added after step
+  3; not saved, so each session starts with the clock shown).
 
 Every overlay redraws as the fields change; there is no Apply step. The
 values are stored in the app's preferences (Organiser for every regatta;

@@ -129,6 +129,12 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
       values are kept in the app's preferences (per regatta by
       `store.RegattaKey`), so a restart keeps them; no regatta file is
       written.
+    - **Show Clock**, a check box at the strip's right end, always in
+      reach: unticked, the Race Overlay hides its running clock and
+      winning-time line for every race until it is ticked again. The
+      lanes and title bar stay, and the clock keeps running while
+      hidden, so it comes back showing the right time. It is not saved:
+      every session starts with the clock shown.
   - **Title bar:** the title's parts joined with ` - `,
     `VASRA - VSRC Day 2 Regatta - May 9th, 2026`, along the bottom of the
     Race, Results and Intermission overlays whatever is on air. A title

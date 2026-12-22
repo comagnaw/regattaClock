@@ -75,6 +75,7 @@ type streamer struct {
 	timeOfDay    *canvas.Text // the Intermission Overlay's time of day
 	slides       *slideshow   // the Intermission Overlay and its slideshow, apart from windows[]
 	titlePage    *titleOverlay
+	clockHidden  bool // Show Clock unticked: the Race Overlay's clock is hidden for every race
 
 	// mu guards the clock's base, running flag and generation, which the
 	// ticker goroutine reads.
