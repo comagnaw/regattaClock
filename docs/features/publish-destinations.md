@@ -1,6 +1,6 @@
-# Publish destinations: Excel, web JSON, and later RegattaCentral
+# Publish destinations: Excel, web JSON, and later RegattaCentral and X
 
-**Status (2026-11-22): built** (#143 engine, #144 PFT dialog). How an organization hosts the web results is in [Hosting the web results](#hosting-the-web-results).
+**Status (2026-11-22): built** (#143 engine, #144 PFT dialog). How an organization hosts the web results is in [Hosting the web results](#hosting-the-web-results). **Planned (2026-12-22):** social posting to X as a PFT destination, replacing the Social Media (SOM) sidecar — see [Planned: X (social post)](#planned-x-social-post).
 
 Before this, the Primary Finish Timer's (PFT) per-race **Publish** button wrote exactly one thing: the regatta's results workbook (`<Name> - <Date> Results.xlsx`) into a folder the PFT picks, normally an OneDrive-synced one. This doc makes the destination a **per-regatta choice made on the PFT**. The PFT can enable **one or more** destinations, and one Publish click writes every enabled destination.
 
@@ -33,6 +33,7 @@ Before this, the Primary Finish Timer's (PFT) per-race **Publish** button wrote 
 | `spreadsheet` | Results workbook (Excel) | yes | `<Name> - <Date> Results.xlsx`, with the hidden `_regattaClock` ledger sheet | shipped (#126, #127), unchanged |
 | `webjson` | Web results (JSON) | yes | `results-<season>-<slug>.json` (schema below) | shipped (#143, #144) |
 | `regattacentral` | RegattaCentral | no | RC v4 API upload | registered as **coming soon**, disabled until the RC branch lands |
+| `x` | X (social post) | no | one post per race | planned; **coming soon** until the X API investigation is done ([below](#planned-x-social-post)) |
 
 ## Design
 
@@ -135,6 +136,93 @@ type PublishSettings struct {
 - **"Published" means published everywhere.** The PFT keeps a ledger per kind. A race's "published revision" is its revision only when every enabled destination holds that same revision; otherwise it's blank. `derivePublishState` is unchanged: a destination that lags, failed, or was just added shows **Re-publish**, and re-publishing back-fills it.
 - **Changing destinations mid-regatta** re-runs the ledger load for the new set.
 
+## Planned: X (social post)
+
+Social posting is a **PFT publish destination**, not a sidecar persona. It
+replaces the Social Media (SOM) design, which was a `social-post` sidecar
+capability ([closed/social-media.md](personas/closed/social-media.md)), and
+with it the sidecar framework that SOM was the last consumer of
+([sidecar-personas.md](personas/sidecar-personas.md)).
+
+### Decisions (author, 2026-12-22)
+
+1. **A destination on the PFT.** X is enabled and set up in **Publish
+   Destinations…** like the web JSON and RC, and the race's **Publish**
+   button posts it. Only the primary FT posts, and only an approved result
+   (`store.CanPublish`), as for every destination.
+2. **Review before posting, with an off switch.** By default, Publish
+   writes the file destinations, then opens a review pop-up holding the
+   post's text - `publish.RenderText(pr)` in a monospace, editable box,
+   room for a comment or hashtag, and a character count - with **Post**
+   and **Skip**. **Skip** leaves X unposted for that race; the files are
+   already written. A per-regatta setting turns the review off: the
+   standard text is then posted as it is.
+3. **Corrections are deliberate (option a).** Once a race is posted, X
+   counts as up to date for it. A result revised after posting makes
+   **Re-publish** rewrite the files only; X is not posted again. The
+   operator is then offered **Post correction**, which opens the review
+   pop-up pre-filled with "Correction -" and the revised text; declining
+   leaves the original post as the only one. With the review switched off,
+   a correction is never posted on its own - the offer still appears.
+
+### How it differs from the file destinations
+
+The file destinations are regenerated whole on every publish, and each
+keeps its ledger inside its own file. A post is the opposite: one per race,
+public at once, and not something the app can rewrite or read back. So X
+needs a second destination shape, which RegattaCentral's per-race upload is
+expected to share:
+
+```go
+// A Poster sends one race to a service. It is never asked to rewrite what
+// it already sent.
+type Poster interface {
+    Post(ctx context.Context, meta Meta, race PublishableRace, text string) (PostRef, error)
+}
+
+type PostRef struct {
+    ID       string    // the service's ID for the post (or upload)
+    Revision string    // publish.Revision of the result that was posted
+    PostedAt time.Time
+}
+```
+
+- **The ledger lives in the PFT's settings in `finish.json`,** not in a
+  file: `PublishSettings` gains `Posts map[string]map[int]PostRef` (kind,
+  then race) and `ReviewPosts *bool` (unset = on). `finish.json` is in the
+  shared `regattaData`, so a replacement PFT laptop knows what was posted
+  and does not post it again.
+- **Button state.** "Published means published everywhere" holds, with
+  one change for a posted kind: it counts as up to date once the race has
+  a `PostRef`, whatever its revision. A race never posted (skipped, or
+  the post failed) still lags, so **Re-publish** tries X again - a
+  failure (rate limit, no internet) is retried by the operator, never
+  silently dropped.
+- **Correction offer.** After a Re-publish, if the race's `PostRef`
+  carries an older revision than the result now published, the PFT asks
+  "Race 7 was posted to X before this change. Post a correction?"
+  (**Post correction…** / **Not now**). A correction is a new post; its
+  `PostRef` replaces the old one, so the offer is not repeated for the
+  same revision.
+- **Publish Schedule** leaves X out, as it does every destination that
+  does not list the whole schedule.
+- **Credentials** go in `secretstore`, never in `finish.json`, as for RC.
+- **Off the UI goroutine.** The post runs with the other destinations in
+  `publishTargets`; a failure joins the same one dialog, worded per
+  destination.
+
+### Before it can be built
+
+- **The X API investigation** - authentication, account tier, cost, rate
+  limits - is a prerequisite research step, as
+  [heatsheet-rc-pivot-investigation.md](personas/heatsheet-rc-pivot-investigation.md)
+  is for RC. Until then the `x` kind is registered as **coming soon**.
+- **Post length.** `RenderText` for a six-lane race with long school names
+  can run past X's limit for a standard account. The review pop-up shows a
+  count and won't post an over-long text; with the review off, the text
+  needs a fitting rule (shorter school names, or dropping split times) -
+  to settle with the investigation.
+
 ## Existing-code reuse
 
 - **Publish view:** `publish.BuildView`, `ScheduleView` and `Revision` (`internal/publish/publish.go`). Every destination renders from these.
@@ -142,6 +230,7 @@ type PublishSettings struct {
 - **Folder flow:** `ensureResultsDir`, `pickResultsFolder` and `setResultsDir`. They become parameterized by kind.
 - **File writes:** `filesystem.SaveBytesFileInPlace`, which keeps file identity for OneDrive, Drive and Excel.
 - **RC:** `internal/regattacentral`, `personacfg.RegattaCentral` and `secretstore` for the future RC `Destination`.
+- **X:** `publish.RenderText` for the post's text, `secretstore` for its credentials, and the PFT's existing per-destination error dialog.
 
 ## Hosting the web results
 
@@ -169,4 +258,5 @@ The RC destination stays gated on [heatsheet-rc-pivot-investigation.md](personas
 
 - **Excel's future.** Whether the workbook stays enabled by default for new regattas or becomes opt-in once the web page is established. Today's default is unchanged: `spreadsheet` only.
 - **Cross-season school search** on the web page (loading every season's file, or a generated index). This is a page feature, independent of the app.
+- **X correction offer placement.** The offer is a prompt after a Re-publish. Whether the race row also needs a standing **Post correction** action (for a correction decided later) is left until the destination is built.
 - **Season boundaries.** `season` is the calendar year of the regatta date. Revisit if a season ever spans a year boundary.

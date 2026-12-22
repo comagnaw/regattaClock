@@ -11,7 +11,17 @@ set), [regattacentral-integration.md](regattacentral-integration.md) (the API cl
 secret store that Increment 1 builds on), and [persona-plan.md](persona-plan.md) §1 (the
 timer-priority rule a sidecar inherits) and §13.
 
-**Status:** design assessment + phased build plan. No code yet.
+**Status (2026-12-22): retired — never built, and no consumer is left.**
+Every capability this framework was designed for has been resolved another
+way: Register Results became the PFT's RegattaCentral publish destination
+([closed/results-publisher.md](closed/results-publisher.md)), Social Post
+became the PFT's planned X destination
+([publish-destinations.md](../publish-destinations.md#planned-x-social-post),
+[closed/social-media.md](closed/social-media.md)), the image side became
+the Streamer, and the standalone "Publisher" persona is dropped. Publishing
+lives in the Primary Finish Timer. The Lead / Standalone / Sidecar model,
+Phase 0 and the open decisions below are kept for the record only; nothing
+here is planned.
 
 **Update (2026-09-16):** the `register-results` capability sketched below
 (Increment 1, "push official results to RegattaCentral") is **superseded**
@@ -25,7 +35,7 @@ publishing (SOM) and are unaffected by this.
 **Update (2026-09-16):** Social Media (SOM) has since been scoped and
 **confirms** this doc's `social-post` capability and its Phase 0 sketch
 (`internal/publish`, the sidecar lifecycle, the menu wiring) as the design
-to build on as-is — see [new/social-media.md](new/social-media.md) for the
+to build on as-is — see [closed/social-media.md](closed/social-media.md) for the
 automated-X-post increment this doc only placeholder'd, plus one
 refinement: `social-post` specifically is hosted by **Finish Timers
 only** (PFT/SFT), narrower than the general `isLead()` guard below.
@@ -415,7 +425,7 @@ all of `internal/publish`.
 
 - **Which Leads may toggle a sidecar** — any Lead, or Finish-Timers only to match today's
   duties. **Resolved for `social-post` specifically: Finish-Timers only**
-  (see the 2026-09-16 update note above / `new/social-media.md`) — still
+  (see the 2026-09-16 update note above / `closed/social-media.md`) — still
   open for any other capability this framework grows later. (The Lead /
   Standalone / Sidecar split itself is settled.)
 - Non-secret config location — extend `personacfg`, a new local JSON, or preferences.

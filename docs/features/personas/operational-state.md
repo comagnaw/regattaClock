@@ -7,7 +7,15 @@
 > stores them in its own `finish.json`, because only the PFT laptop has the
 > destination folders mapped. `store.PublishConfig` was removed (#143). See
 > [../publish-destinations.md](../publish-destinations.md). The ingest-source
-> and social-platform axes below are unchanged.
+> axis below is unchanged.
+>
+> **Update (2026-12-22): the social-platform axis moved to the PFT too.**
+> Social posting is no longer a SOM persona reading an RD-chosen
+> `SocialPlatforms` list: it is a planned PFT publish destination (X),
+> enabled and configured in the PFT's **Publish Destinations…** like the
+> others ([../publish-destinations.md](../publish-destinations.md#planned-x-social-post)).
+> The `SocialPlatforms` axis below is superseded and kept for the record.
+> Only the schedule-ingest axis remains an RD-side choice.
 
 Cross-cutting configuration, not a persona. Captured once by the Regatta
 Director when `regattaData` is first created, and read by any feature or

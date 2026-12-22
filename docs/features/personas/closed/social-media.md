@@ -1,5 +1,19 @@
 # Social Media (SOM)
 
+**Status (2026-12-22): closed — resolved to a PFT publish destination.**
+Social posting is no longer a sidecar capability: it is planned as an
+**X (social post)** destination on the Primary Finish Timer, configured in
+**Publish Destinations…** beside the workbook, web JSON and RegattaCentral,
+and posted by the race's Publish button. The design, with the author's
+decisions (review before posting with an off switch; corrections posted
+only deliberately), is in
+[publish-destinations.md](../../publish-destinations.md#planned-x-social-post).
+That removes SOM's dependency on the sidecar framework
+([sidecar-personas.md](../sidecar-personas.md)), now retired. This doc is
+kept for its decision trail; its sidecar mechanics below are superseded.
+
+---
+
 A **sidecar capability**, not a standalone persona — formalizes the
 already-sketched `social-post` capability in
 [sidecar-personas.md](../sidecar-personas.md) and designs the automated

@@ -17,7 +17,7 @@ resolved — it is not a persona at all. See
 publishing (spreadsheet, later RegattaCentral) is a native Primary Finish
 Timer feature. Of the content-consumer personas assessed below: the
 **social-text** one (aka Social Post / SOM) has since been scoped too —
-see [new/social-media.md](new/social-media.md) — as a sidecar capability
+see [closed/social-media.md](closed/social-media.md) (since resolved to a PFT publish destination, [publish-destinations.md](../publish-destinations.md#planned-x-social-post)) — as a sidecar capability
 attached to a Finish Timer, not a standalone persona either. It reads
 `finish.json`'s `RaceResult.Approved` directly (via the `internal/publish`
 package `social-media.md` depends on) rather than depending on the
