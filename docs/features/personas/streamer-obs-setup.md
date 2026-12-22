@@ -55,7 +55,9 @@ one source to fix if anything changes.
    - **Window Match Priority:** match title, otherwise find window of same
      type.
 3. Right-click the source → **Transform → Fit to screen** (Ctrl+F). The
-   source now covers the canvas from (0, 0). Do not crop it.
+   source now covers the canvas from (0, 0). Do not crop it, and do not
+   resize it by hand: every overlay must have the same scale in **Edit
+   Transform**, or the title bar moves when you switch scenes.
 4. Right-click the source → **Filters → Effect Filters → + → Chroma Key**.
    Key Color Type **Green**, the other settings at their defaults. If a
    green fringe shows around the text, raise **Similarity** a little.
@@ -129,4 +131,5 @@ graphics-safe box, and clear of the title bar and the clock.
 | An overlay stopped updating | It was minimised. Restore it; never minimise an overlay. |
 | A green edge around the text | Raise the Chroma Key's **Similarity** slightly. |
 | The overlay does not fill the canvas | It was not fitted. Right-click → Transform → **Fit to screen**. |
+| Everything sits up and to the left (the clock short of the right safe line, the title bar high and off-centre, the lanes too high), or the title bar jumps between scenes | The source is not fitted to the canvas. On a 1920×1080 screen the app opens each overlay smaller (about 1780×1001), so an unfitted source fills only part of the canvas, anchored at the top left, and sources scaled by hand differ from each other. Select each overlay source and **Fit to screen** (Ctrl+F). **Edit Transform** should then show the same scale on every overlay (1.0 at full size, about 1.079 on a 1080p screen). |
 | Text looks a little soft | The screen could not fit the overlay at full 1920×1080 size, so it opened smaller and OBS scales it up. A monitor with room for a 1920×1080 window (or a second monitor at 100 % scaling) gives a 1:1 picture. |
