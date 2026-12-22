@@ -239,7 +239,10 @@ const (
 	// date) and the intermission's break message. BroadcastPanelTitleFormat
 	// heads the collapsed panel with the title bar as it reads. Arg: the
 	// title bar.
-	BroadcastPanelTitleFormat     = "Broadcast: %s"
+	BroadcastPanelTitleFormat = "Broadcast: %s"
+	// ShowClockLabel - the Streamer's global toggle for the Race Overlay's
+	// running clock and winning-time line.
+	ShowClockLabel                = "Show Clock"
 	BroadcastOrganiserLabel       = "Organiser"
 	BroadcastOrganiserPlaceholder = "e.g. VASRA"
 	BroadcastRegattaLabel         = "Regatta"

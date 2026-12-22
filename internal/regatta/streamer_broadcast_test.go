@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/persona/store"
 )
 
 // broadcastEntries are the Broadcast panel's entries: organiser, regatta,
@@ -175,4 +176,67 @@ func TestTitleOverlayLayout(t *testing.T) {
 	if o.lines[0].TextSize != titlePageSize || o.lines[1].TextSize >= titlePageSize {
 		t.Errorf("line sizes %v / %v: want the short line at %v and the long one smaller", o.lines[0].TextSize, o.lines[1].TextSize, titlePageSize)
 	}
+}
+
+// TestShowClockToggle - Show Clock hides the Race Overlay's clock and
+// winning-time line for every race and brings them back; the clock keeps
+// running while hidden, Show / Clear Race still work, and a rebuilt race
+// tree keeps the toggle's state. Every session starts with it ticked.
+func TestShowClockToggle(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	strip := findCheck(t, r, common.ShowClockLabel)
+	if !strip.Checked || !r.onAir.race.clock.obj.Visible() {
+		t.Fatalf("session start: Show Clock %v, clock visible %v; want both", strip.Checked, r.onAir.race.clock.obj.Visible())
+	}
+
+	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
+	test.Tap(r.rows[1].raceBtn)
+	test.Tap(strip)
+	if strip.Checked || r.onAir.race.clock.obj.Visible() || !r.onAir.race.lanes.obj.Visible() {
+		t.Errorf("unticked: clock visible %v, lanes visible %v; want the clock alone hidden",
+			r.onAir.race.clock.obj.Visible(), r.onAir.race.lanes.obj.Visible())
+	}
+	if !r.onAir.clockOn || r.onAir.windows[onAirRace].race != 1 {
+		t.Error("hiding the clock stopped it or took the race off air")
+	}
+
+	// It holds across races and a rebuilt race tree.
+	test.Tap(r.rows[1].raceBtn)
+	test.Tap(r.rows[2].raceBtn)
+	r.showRaceTree()
+	strip = findCheck(t, r, common.ShowClockLabel)
+	if strip.Checked || r.onAir.race.clock.obj.Visible() {
+		t.Errorf("after another race and a rebuilt tree: Show Clock %v, clock visible %v; want still hidden",
+			strip.Checked, r.onAir.race.clock.obj.Visible())
+	}
+
+	test.Tap(strip)
+	if !r.onAir.race.clock.obj.Visible() || r.onAir.clockTime.Text != "00:00.0" {
+		t.Errorf("ticked again: clock visible %v showing %q; want race 2 waiting at zero", r.onAir.race.clock.obj.Visible(), r.onAir.clockTime.Text)
+	}
+}
+
+// findCheck finds the race tree's check box labelled label.
+func findCheck(t *testing.T, r *Regatta, label string) *widget.Check {
+	t.Helper()
+	var found *widget.Check
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch v := o.(type) {
+		case *widget.Check:
+			if v.Text == label {
+				found = v
+			}
+		case *fyne.Container:
+			for _, c := range v.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(r.window.Content())
+	if found == nil {
+		t.Fatalf("no %q check on the race tree", label)
+	}
+	return found
 }

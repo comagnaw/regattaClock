@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/text"
@@ -194,7 +195,8 @@ func (o *intermissionOverlay) setMessage(t string) {
 // broadcastPanel is the Streamer's Broadcast panel in the race-tree header:
 // a collapsed strip whose heading shows the title bar, opening onto the
 // title's three fields and the intermission's reason and resume time.
-// Every change is saved and drawn at once; there is no Apply.
+// Every change is saved and drawn at once; there is no Apply. Beside it,
+// always in reach, is Show Clock (clockToggle).
 func (r *Regatta) broadcastPanel() fyne.CanvasObject {
 	b := r.broadcastSettings()
 	prefs := r.App.Preferences()
@@ -234,5 +236,35 @@ func (r *Regatta) broadcastPanel() fyne.CanvasObject {
 		fmt.Sprintf(common.BroadcastPanelTitleFormat, titleBarText(b.title()...)),
 		container.NewGridWithColumns(2, title, intermission))
 	r.broadcastAccordion = widget.NewAccordion(r.broadcastItem)
-	return container.New(layout.NewCustomPaddedLayout(viewMargin/2, 0, viewMargin, viewMargin), r.broadcastAccordion)
+	return container.New(layout.NewCustomPaddedLayout(viewMargin/2, 0, viewMargin, viewMargin),
+		container.NewBorder(nil, nil, nil, r.clockToggle(), r.broadcastAccordion))
+}
+
+// clockToggle is Show Clock: unticked, the Race Overlay hides its running
+// clock and winning-time line for every race, until it is ticked again. It
+// is not saved - every session starts with the clock shown, so a clock
+// hidden for one moment is never missing at the next regatta.
+func (r *Regatta) clockToggle() *widget.Check {
+	c := widget.NewCheck(common.ShowClockLabel, nil)
+	c.SetChecked(r.onAir == nil || !r.onAir.clockHidden) // the panel is rebuilt with the race tree
+	c.OnChanged = r.setClockShown
+	return c
+}
+
+// setClockShown shows or hides the Race Overlay's clock and winning-time
+// line. The clock keeps running while hidden, so it comes back showing the
+// right time.
+func (r *Regatta) setClockShown(shown bool) {
+	s := r.onAir
+	if s == nil || s.clockHidden == !shown {
+		return
+	}
+	s.clockHidden = !shown
+	if shown {
+		s.race.clock.obj.Show()
+	} else {
+		s.race.clock.obj.Hide()
+	}
+	s.race.stage.Refresh()
+	applog.Info("overlay clock shown", "component", "streamer", "shown", shown)
 }
