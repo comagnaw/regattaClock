@@ -77,11 +77,10 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
 ### Streamer (STM)
 
 - **Does:** Run on the machine that also runs OBS for the live stream,
-  and feed it **on-air windows** that OBS captures with Window
-  Capture: the **Race Overlay** and **Results**, plus a
-  **Results Slideshow** for breaks
-  ([streamer-overlays.md](streamer-overlays.md) moves Results and the
-  slideshow onto overlays too). The
+  and feed it **overlays** that OBS captures with Window Capture, one
+  per kind of broadcast scene: the **Race Overlay**, the **Results
+  Overlay** and the **Intermission Overlay**
+  ([streamer-overlays.md](streamer-overlays.md)). The
   race tree is the RD's read-only, primary-team progress tree, opened
   wide enough for its columns, with two buttons per race:
   **Show / Clear Race** puts the race's clock and lanes on the Race
@@ -90,22 +89,29 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   so a race that is Pending Approval, Official or Cancelled cannot be put
   on the stream; the race already on air keeps **Clear Race** whatever
   its state; the clock and lanes never show different races), and **Show / Clear Results** puts it on the Results
-  window (an approved result, `store.HasOfficialResult`). The button for
-  the race a window shows is highlighted.
-  - **Race Overlay:** the race scenes' whole layout on one window the
-    shape of the 1920×1080 OBS canvas, painted on-air key green: the
-    clock top right, the lane assignments bottom left, and the title bar
-    bottom centre, all inside the broadcast **graphics-safe** area (5 % in
-    from each edge). Its parts have spots and text sizes on the 1920×1080
-    canvas, drawn scaled to the window: 1:1 in screen pixels when the
-    race tree's monitor has room, otherwise the largest 16:9 that fits.
-    In OBS it is one Window Capture with **Fit to screen**. It opens with
-    the session, behind the race tree, and stays open: its close button
-    does nothing, so OBS never loses it.
+  Overlay (an approved result, `store.HasOfficialResult`). The button for
+  the race an overlay shows is highlighted.
+  - **Overlays:** each is a broadcast scene's whole layout on one window
+    the shape of the 1920×1080 OBS canvas, painted on-air key green, all
+    inside the broadcast **graphics-safe** area (5 % in from each edge).
+    Its parts have spots and text sizes on the 1920×1080 canvas, drawn
+    scaled to the window: 1:1 in screen pixels when the race tree's
+    monitor has room, otherwise the largest 16:9 that fits (all three at
+    one scale). In OBS each is one Window Capture with **Fit to
+    screen**. They open with the session, behind the race tree, and stay
+    open: their close buttons do nothing, so OBS never loses one.
+    - **Race Overlay** (the race scenes): the clock top right, the lanes
+      bottom left, the title bar bottom centre.
+    - **Results Overlay** (a results scene): one race's results table,
+      centred near the top, and the title bar.
+    - **Intermission Overlay** (the break scenes): the results
+      slideshow, centred near the top; the **time of day** below it,
+      `13:37:05`, this machine's NTP-corrected local time (24-hour); and
+      the title bar.
   - **Title bar:** the Heat Sheet's regatta name and date,
     `VSRC Day 2 Regatta - May 9th, 2026` (a date that does not parse is
-    shown as printed), on the Race Overlay whatever race is on air. A
-    title too long for the safe width is drawn smaller to fit.
+    shown as printed), along the bottom of every overlay whatever is on
+    air. A title too long for the safe width is drawn smaller to fit.
   - **Clock:** a live `MM:SS.m` elapsed time, in the finish
     timer's race-clock type, over a **Winning Time** line;
     the race title is on the lanes below. The STM
@@ -122,10 +128,10 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
     cancelled race, or when the start is too bad to derive from; its
     box is fixed, so the time never shifts. The FT writes
     nothing extra for it.
-  - **Titles:** the lanes, the Results window and the slideshow
+  - **Titles:** the lanes, the results table and the slideshow
     title a race `#5 09:42 M-1x Heat 1`, the app's one race title
     (see [Race titles](#race-titles)).
-  - **Info:** the lanes and the Results window show the same
+  - **Info:** the lanes and the results table show the same
     Info as the published web results (`reader.EntryInfo`): the seed,
     then what tells the boat apart (`Qualifier`: another class than the
     race's, an A/B or other note, the rowers' names), without what is
@@ -144,19 +150,21 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   - **Results:** laid out like the web results page, so a regatta
     audience sees one format: Place, Lane, School, Info, Split, Time,
     from `publish.BuildView` with the web page's row rules (finish order
-    with EXH, then the other lanes with SCR), with the Info above.
-  - **Results Slideshow:** for a lunch or weather break. **Start /
-    Stop Slideshow** in the race tree's header (enabled once any race
-    has an approved result) opens its own window, separate from Results
-    so OBS can give it a break scene. It cycles every race with an
-    approved, not cancelled, primary-team result in schedule order,
-    looping: each slide is laid out exactly like the Results window and
-    stays up 8 s, with a 0.5 s blank between slides. The list is re-read
-    at every slide, so a race approved during the break joins and an
-    un-approved one drops out; with none, the window stays blank and
-    keeps looking. Its close button stops it, like Stop. It builds one
-    results grid and only changes its text, so a long break adds no
-    objects, and its timer runs only while it is on.
+    with EXH, then the other lanes with SCR), with the Info above. The
+    table's type is drawn smaller, for the whole session, if the
+    schedule's widest race would not fit the safe width.
+  - **Results Slideshow:** for a lunch or weather break, on the
+    Intermission Overlay. **Start / Stop Slideshow** in the race tree's
+    header (enabled once any race has an approved result) starts and
+    stops it; stopped, the overlay shows no slide. It cycles every race
+    with an approved, not cancelled, primary-team result in schedule
+    order, looping: each slide is laid out exactly like the Results
+    Overlay's table and stays up 8 s, with a 0.5 s blank between slides.
+    The list is re-read at every slide, so a race approved during the
+    break joins and an un-approved one drops out; with none, there is no
+    slide and it keeps looking. It builds one results grid and only
+    changes its text, so a long break adds no objects, and its timer
+    runs only while it is on.
   - **What a window shows is the STM's choice.** Only those buttons
     change which race a window shows. Switching to another race asks
     first, once for the clock and lanes together (Cancel leaves them as
@@ -177,35 +185,28 @@ Primary and secondary are independent ST/FT pairings for the same regatta. Timin
   window's title.
 - **Entry:** **Streamer** on the picker's **Media** tab, gated by the
   `rc-stm` challenge. It picks an existing `regattaData` folder the same
-  way Awards and the timers do. The Race Overlay opens blank (but for
-  its title bar) at the top left of the race tree's monitor, behind the
-  race tree, which stays in front with the keyboard. The Results window
-  is created hidden and blank; putting a result on air opens it (or
-  refreshes it in place) in front of the race tree, at the top left of
-  the race tree's monitor the first time and after that wherever the
-  STM last left it; the Results Slideshow opens at the same spot. On
-  Linux the window manager places them. **Clear** blanks a window and
-  leaves it open. The Results window's own close button hides it,
-  keeping its race, and the next button for that window brings it back.
-  The windows are only closed on Switch Persona or when the app quits.
+  way Awards and the timers do. The overlays open blank (but for their
+  title bars and the time of day) at the top left of the race tree's
+  monitor, behind the race tree, which stays in front with the
+  keyboard; the STM may drag them elsewhere, such as a second monitor.
+  On Linux the window manager places them. **Clear** blanks an overlay's
+  race and leaves the rest. The overlays are only closed on Switch
+  Persona or when the app quits.
 - **Constraint:** OBS finds a window by its title, then its class and
   executable, and every window in the app shares a class and executable,
-  so each on-air window keeps one fixed, unique title
-  (`Regatta Clock — Race Overlay`, `— Results`, `— Results Slideshow`)
-  and draws the race inside. The Race Overlay's size is set when it
-  opens and never changes. The Results window has a fixed size, measured
-  at session start from the schedule's longest title, school and info,
-  and only grown if a later schedule change needs room, so an OBS crop
-  stays valid. All of them use the same
+  so each overlay keeps one fixed, unique title
+  (`Regatta Clock — Race Overlay`, `— Results Overlay`,
+  `— Intermission Overlay`) and draws the race inside. An overlay's size
+  is set when it opens and never changes. All of them use the same
   broadcast chroma-green background (`#00B140`) and white text whatever
   the OS theme, so one OBS Chroma Key filter (green preset) works for
   every window. On Windows, OBS cannot capture a minimized
-  window: never minimize one. A Race Overlay behind the race tree needs
-  OBS's **Windows 10 (1903 and up)** capture method, which captures a
-  covered window. Only the
-  clock's 100 ms tick, the slideshow's step every 8 s while it runs, and
-  a redraw when a watched file changes run in the background, so STM
-  does not compete with OBS for the CPU.
+  window: never minimize one. An overlay behind the race tree (or behind
+  another overlay) needs OBS's **Windows 10 (1903 and up)** capture
+  method, which captures a covered window. Only the clock's 100 ms tick
+  (which repaints the time of day once a second), the slideshow's step
+  every 8 s while it runs, and a redraw when a watched file changes run
+  in the background, so STM does not compete with OBS for the CPU.
 
 ### Start Timer (ST)
 

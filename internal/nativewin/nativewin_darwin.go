@@ -49,12 +49,10 @@ static void rcRaise(uintptr_t win) {
 */
 import "C"
 
-// Stack moves win so its frame's top-left corner sits at the left edge of the
-// work area (below the menu bar, beside the Dock) of the screen ref is on,
-// slot frames down: see stackOffset. above is the content height, in Fyne
-// units, of the windows stacked above it; height is win's own content height
-// in Fyne units, for the points-per-unit scale. Call on the main thread.
-func Stack(ref, win uintptr, above, height float32, slot int) {
+// Place moves win so its frame's top-left corner sits at the top left of
+// the work area (below the menu bar, beside the Dock) of the screen ref is
+// on. Call on the main thread.
+func Place(ref, win uintptr) {
 	if win == 0 {
 		return
 	}
@@ -62,10 +60,7 @@ func Stack(ref, win uintptr, above, height float32, slot int) {
 	if g.ok == 0 {
 		return
 	}
-	scale := nativeScale(float64(g.contentHeight), float64(height))
-	chrome := float64(g.frameHeight - g.contentHeight)
-	off := stackOffset(float64(above), scale, chrome, slot, float64(g.frameHeight), float64(g.workHeight))
-	C.rcSetTopLeft(C.uintptr_t(win), g.workX, C.double(float64(g.workTop)-off))
+	C.rcSetTopLeft(C.uintptr_t(win), g.workX, g.workTop)
 }
 
 // Raise orders win to the front without making it the key window, so the

@@ -47,13 +47,15 @@ cloud-synced folder — and each runs regattaClock as a single **persona**:
   transcribing places without touching a timing clock or the schedule.
 - **Streamer** — for the machine running OBS for a live stream: the same
   read-only progress tree, with buttons on each race that put it on air
-  in windows OBS captures — a full-screen **race overlay** with the race
-  clock and the race's **lane assignments** under the regatta's title,
-  laid out inside the broadcast safe area (the clock waits at zero and
-  starts itself with the race), and its approved **results** in the web
-  results layout, plus a **results slideshow** that cycles every approved
-  result for a lunch or weather break. All are white on broadcast chroma
-  green, so one chroma key works for every window. It writes nothing.
+  in full-screen overlays OBS captures, one per broadcast scene, each
+  laid out inside the broadcast safe area under the regatta's title: a
+  **race overlay** with the race clock and the race's **lane
+  assignments** (the clock waits at zero and starts itself with the
+  race), a **results overlay** with its approved results in the web
+  results layout, and an **intermission overlay** with the time of day
+  and a **results slideshow** that cycles every approved result for a
+  lunch or weather break. All are white on broadcast chroma green, so one
+  chroma key works for every overlay. It writes nothing.
 
 Every persona reads the one shared schedule and writes only its own file, so the
 teams never overwrite each other's work. Additional personas — for social media

@@ -1,7 +1,7 @@
 # Streamer overlays — composite on-air windows
 
-Status: **in progress.** Step 1 (the overlay stage and the Race overlay) is
-built; steps 2–4 are not. Replaces the Streamer's
+Status: **in progress.** Steps 1 and 2 (the overlay stage, and the Race,
+Results and Intermission overlays) are built; steps 3–4 are not. Replaces the Streamer's
 separate on-air windows (Wall Clock, Lane Assignments, Results, Results
 Slideshow) with full-canvas **overlay windows**, one per kind of broadcast
 scene. Today's windows are described in
@@ -156,8 +156,8 @@ field:
 | Clock | right edge 1824, top 54 | elapsed 69, winning time 25 |
 | Lanes | left 96, bottom above the title bar | 32 (title, blank line, 6 rows) |
 | Title bar | centred, band 960–1026 | 48 |
-| Results | centred, top 300 | rows 45, heading 49, column heads 33 |
-| Slideshow | centred, top 203 | rows 44, heading 48, column heads 32 |
+| Results | centred, top 300 | rows 44, heading 48, column heads 32 |
+| Slideshow | centred, top 203 | as Results: a slide is the same table |
 | Break message | centred, top 744 | 70 |
 | Time of day | centred, top 850 | 60 |
 | Title page | centred, top 352 | 128 |

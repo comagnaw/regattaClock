@@ -4,15 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 
-	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/clock"
 	"github.com/comagnaw/regattaClock/internal/common"
-	"github.com/comagnaw/regattaClock/internal/nativewin"
 	"github.com/comagnaw/regattaClock/internal/persona/store"
 	"github.com/comagnaw/regattaClock/internal/reader"
 	"github.com/comagnaw/regattaClock/internal/text"
@@ -32,7 +29,6 @@ const (
 	raceClockSize   = float32(69)
 	raceWinningSize = float32(25)
 	raceLaneSize    = float32(32)
-	titleBarSize    = float32(48)
 )
 
 // overlayRowGap - the space between two lines of an overlay part, in canvas
@@ -56,14 +52,11 @@ const onAirLanesTitleIndent = "    "
 // raceOverlay is the Race Overlay's parts. Its texts are built once and only
 // change their words, so a long race day adds no canvas objects.
 type raceOverlay struct {
-	layout   *overlayLayout
-	stage    *fyne.Container
-	clock    *overlayPart
-	lanes    *overlayPart
-	titleBar *overlayPart
-	heading  *canvas.Text   // the lanes block's race title
-	rows     []*canvas.Text // the lane rows
-	title    *canvas.Text   // the title bar
+	*overlayStage
+	clock   *overlayPart
+	lanes   *overlayPart
+	heading *canvas.Text   // the lanes block's race title
+	rows    []*canvas.Text // the lane rows
 }
 
 // newRaceOverlay builds the Race Overlay's parts at scale k, blank, with the
@@ -74,9 +67,8 @@ func (r *Regatta) newRaceOverlay(s *streamer, k float32) *raceOverlay {
 	s.clockTime = white(text.OverlayLineCenter(common.EmptyString, raceClockSize*k))
 	s.clockWinning = white(text.OverlayLineCenter(" ", raceWinningSize*k))
 	o := &raceOverlay{
-		layout:  &overlayLayout{k: k},
-		heading: white(text.OverlayLine(" ", raceLaneSize*k)),
-		title:   white(text.OverlayLineCenter(common.EmptyString, titleBarSize*k)),
+		overlayStage: newOverlayStage(k),
+		heading:      white(text.OverlayLine(" ", raceLaneSize*k)),
 	}
 
 	// The clock's box is fixed, sized for its widest face, so the time
@@ -101,40 +93,14 @@ func (r *Regatta) newRaceOverlay(s *streamer, k float32) *raceOverlay {
 		block.Add(row)
 	}
 
-	o.clock = &overlayPart{obj: face, anchor: anchorTopRight, x: safeRight, y: safeTop, fixed: faceSize}
-	o.lanes = &overlayPart{obj: block, anchor: anchorBottomLeft, x: safeLeft, y: raceLanesBottom}
-	o.titleBar = &overlayPart{obj: o.title, anchor: anchorBottomCentre, x: canvasWidth / 2, y: safeBottom}
-	o.layout.parts = []*overlayPart{o.clock, o.lanes, o.titleBar}
-	o.stage = container.New(o.layout, face, block, o.title)
+	o.clock = o.add(&overlayPart{obj: face, anchor: anchorTopRight, x: safeRight, y: safeTop, fixed: faceSize})
+	o.lanes = o.add(&overlayPart{obj: block, anchor: anchorBottomLeft, x: safeLeft, y: raceLanesBottom})
 	return o
 }
 
-// openRaceOverlay creates the Race Overlay window and puts it on screen for
-// the whole session, at the top left of the race tree's monitor and behind
-// the race tree, which keeps the keyboard. It never hides: a window that
-// hides or minimises can drop out of an OBS capture.
-func (r *Regatta) openRaceOverlay(s *streamer) *onAirWindow {
-	k := r.overlayScale()
-	s.race = r.newRaceOverlay(s, k)
-	w := r.newOnAirWindow(onAirRace, common.OnAirRaceOverlayTitle, overlayWindowSize(k))
-	w.slot.Add(s.race.stage)
-	w.win.SetCloseIntercept(func() {
-		applog.Info("overlay close ignored: it stays open for OBS", "component", "streamer", "window", w.name)
-	})
-	r.renderTitleBar(s.race)
-
-	w.visible, w.placed = true, true
-	w.win.Show()
-	nativewin.Stack(nativeHandle(r.window), nativeHandle(w.win), 0, w.win.Canvas().Size().Height, 0)
-	nativewin.Raise(nativeHandle(r.window))
-	r.window.RequestFocus()
-	applog.Info("race overlay opened", "component", "streamer", "scale", k)
-	return w
-}
-
-// renderTitleBar writes the Heat Sheet's regatta name and date into the
-// title bar.
-func (r *Regatta) renderTitleBar(o *raceOverlay) {
+// renderTitleBar writes the Heat Sheet's regatta name and date into an
+// overlay's title bar.
+func (r *Regatta) renderTitleBar(o *overlayStage) {
 	t := common.EmptyString
 	if r.schedule != nil {
 		t = overlayTitle(r.schedule.Name, r.schedule.Date)
@@ -143,13 +109,6 @@ func (r *Regatta) renderTitleBar(o *raceOverlay) {
 		o.setTitle(t)
 		o.stage.Refresh()
 	}
-}
-
-// setTitle writes the title bar, at its own size or, for a title too long
-// for the graphics-safe width, smaller until it fits.
-func (o *raceOverlay) setTitle(t string) {
-	o.title.Text = t
-	o.title.TextSize = fitTextSize(t, titleBarSize*o.layout.k, (safeRight-safeLeft)*o.layout.k, o.title.TextStyle)
 }
 
 // renderRace draws the race on air: its clock and its lanes.

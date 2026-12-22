@@ -21,11 +21,11 @@ import (
 )
 
 // startedStreamer starts a Streamer session on sch, the way the picker does
-// for Awards, with the watcher and on-air windows torn down on cleanup. The
-// wall clock's ticker is stopped at once: under Fyne's test driver its
-// fyne.Do repaint would run on the ticker goroutine, concurrently with the
-// test's own renders (docs/features/testing/known-issues.md). A test drives
-// ticks itself with streamer.tick.
+// for Awards, with the watcher and on-air windows torn down on cleanup. No
+// ticker goroutine runs (onAirTickerOn is off in TestMain): under Fyne's
+// test driver its fyne.Do repaint would run concurrently with the test's own
+// renders (docs/features/testing/known-issues.md). A test drives ticks itself
+// with streamer.tick and tickTimeOfDay.
 func startedStreamer(t *testing.T, sch *store.Schedule, root string) *Regatta {
 	t.Helper()
 	app := test.NewTempApp(t)
@@ -84,9 +84,15 @@ func pushPrimary(r *Regatta, start *store.StartLog, finish *store.FinishLog) {
 	r.onDirectorTeamChanged(persona.TeamPrimary, start, finish)
 }
 
+// onAirAll is every on-air window: the race-tree overlays, then the
+// Intermission Overlay.
+func onAirAll(r *Regatta) []*onAirWindow {
+	return append(r.onAir.windows[:], r.onAir.slides.win)
+}
+
 func onAirTitles(r *Regatta) []string {
 	var out []string
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		out = append(out, w.win.Title())
 	}
 	return out
@@ -110,10 +116,10 @@ func pressClose(t *testing.T, w fyne.Window) {
 	reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem().Interface().(func())()
 }
 
-// TestStreamerStartupOpensRaceOverlay - the Race Overlay opens with the
-// session, blank but for the title bar, and stays open; Results opens
-// hidden. Both are fixed size on the on-air key green.
-func TestStreamerStartupOpensRaceOverlay(t *testing.T) {
+// TestStreamerStartupOpensOverlays - the overlays open with the session,
+// blank but for their title bars and the time of day, and stay open: fixed
+// size, the 1920x1080 canvas, on the on-air key green.
+func TestStreamerStartupOpensOverlays(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 
@@ -122,12 +128,13 @@ func TestStreamerStartupOpensRaceOverlay(t *testing.T) {
 	}
 	want := []string{
 		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirRaceOverlayTitle),
-		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirResultsOverlayTitle),
+		fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirIntermissionOverlayTitle),
 	}
 	if got := onAirTitles(r); !reflect.DeepEqual(got, want) {
 		t.Errorf("titles = %v, want %v", got, want)
 	}
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		if !w.win.FixedSize() {
 			t.Errorf("%s: not fixed size", w.name)
 		}
@@ -140,22 +147,26 @@ func TestStreamerStartupOpensRaceOverlay(t *testing.T) {
 		if bg := onAirBackground(w); bg != color.Color(uitheme.OnAirKey) {
 			t.Errorf("%s: background %v, want the chroma key green %v", w.name, bg, uitheme.OnAirKey)
 		}
-	}
-	race := r.onAir.windows[onAirRace]
-	if !race.visible || !race.placed {
-		t.Errorf("Race Overlay visible %v placed %v at startup, want open for OBS", race.visible, race.placed)
-	}
-	if got := race.win.Canvas().Size(); got != overlayWindowSize(1) {
-		t.Errorf("Race Overlay %v, want the 1920x1080 canvas at the test driver's scale 1", got)
+		if _, open := windowOpen(r, w.win); !open {
+			t.Errorf("%s: not open at startup, want open for OBS", w.name)
+		}
+		if got := w.win.Canvas().Size(); got != overlayWindowSize(1) {
+			t.Errorf("%s: %v, want the 1920x1080 canvas at the test driver's scale 1", w.name, got)
+		}
 	}
 	if r.onAir.clockTime.Text != common.EmptyString || r.onAir.clockWinning.Text != " " {
 		t.Errorf("clock %q / %q at startup, want blank", r.onAir.clockTime.Text, r.onAir.clockWinning.Text)
 	}
-	if got := r.onAir.race.title.Text; got != overlayTitle(sch.Name, sch.Date) || got == common.EmptyString {
-		t.Errorf("title bar = %q, want the Heat Sheet's name and date", got)
+	for _, o := range []*overlayStage{r.onAir.race.overlayStage, r.onAir.results.overlayStage, r.onAir.slides.overlay.overlayStage} {
+		if got := o.title.Text; got != overlayTitle(sch.Name, sch.Date) || got == common.EmptyString {
+			t.Errorf("title bar = %q, want the Heat Sheet's name and date", got)
+		}
 	}
-	if res := r.onAir.windows[onAirResults]; res.visible || len(res.slot.Objects) != 0 {
-		t.Error("Results shown or drawn at startup")
+	if r.onAir.results.grid.root.Visible() || r.onAir.slides.grid.root.Visible() {
+		t.Error("a results table shown at startup")
+	}
+	if got := r.onAir.timeOfDay.Text; len(got) != len("15:04:05") {
+		t.Errorf("time of day = %q at startup", got)
 	}
 	if w := r.window.Canvas().Size().Width; w < r.window.Content().MinSize().Width {
 		t.Errorf("window %v narrower than its race tree %v", w, r.window.Content().MinSize().Width)
@@ -225,8 +236,8 @@ func TestStreamerShowClearRaceKeepsWindowsAndTitles(t *testing.T) {
 	if got := onAirTitles(r); !reflect.DeepEqual(got, titles) {
 		t.Errorf("titles changed: %v -> %v", titles, got)
 	}
-	if _, open := windowOpen(r, w.win); !open || !w.visible {
-		t.Error("clearing closed or hid the overlay")
+	if _, open := windowOpen(r, w.win); !open {
+		t.Error("clearing closed the overlay")
 	}
 	if got := w.win.Canvas().Size(); got != size {
 		t.Errorf("overlay resized from %v to %v", size, got)
@@ -324,9 +335,9 @@ func TestStreamerClockWaitsAtZeroForTheStart(t *testing.T) {
 	zero := "00:00.0"
 
 	test.Tap(r.rows[1].raceBtn)
-	if w.race != 1 || !w.visible || r.onAir.clockTime.Text != zero || r.onAir.clockOn {
-		t.Fatalf("before the start: race %d, visible %v, clock %q running %v; want race 1 at %s, stopped",
-			w.race, w.visible, r.onAir.clockTime.Text, r.onAir.clockOn, zero)
+	if w.race != 1 || r.onAir.clockTime.Text != zero || r.onAir.clockOn {
+		t.Fatalf("before the start: race %d, clock %q running %v; want race 1 at %s, stopped",
+			w.race, r.onAir.clockTime.Text, r.onAir.clockOn, zero)
 	}
 
 	pushPrimary(r, &store.StartLog{Races: map[int]store.StartRecord{1: startedRec(1, 2)}}, nil)
@@ -456,7 +467,7 @@ func TestStreamerSwitchPersonaClosesOnAirWindows(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	wins := []fyne.Window{}
-	for _, w := range r.onAir.windows {
+	for _, w := range onAirAll(r) {
 		wins = append(wins, w.win)
 	}
 
@@ -526,16 +537,16 @@ func TestStreamerRaceOverlayStaysOpen(t *testing.T) {
 	title := w.win.Title()
 
 	test.Tap(r.rows[1].raceBtn)
-	if !w.visible || w.race != 1 {
-		t.Fatalf("Show Race: visible %v, race %d", w.visible, w.race)
+	if w.race != 1 {
+		t.Fatalf("Show Race: race %d", w.race)
 	}
-	if r.onAir.windows[onAirResults].visible {
-		t.Error("Results opened by Show Race")
+	if r.onAir.windows[onAirResults].race != 0 {
+		t.Error("Results changed by Show Race")
 	}
 
 	pressClose(t, w.win)
-	if !w.visible || w.race != 1 {
-		t.Errorf("close button: visible %v, race %d; want it ignored", w.visible, w.race)
+	if w.race != 1 {
+		t.Errorf("close button: race %d; want it ignored", w.race)
 	}
 	if _, open := windowOpen(r, w.win); !open {
 		t.Error("the close button closed the overlay")
@@ -599,11 +610,11 @@ func TestStreamerLanesTopAlignedSixRows(t *testing.T) {
 	}
 }
 
-// resultTable returns the results window's heading and its table as columns
-// of text (column heading first), in order.
-func resultTable(t *testing.T, w *onAirWindow) (string, [][]string) {
+// resultTable returns a results grid's heading and its table as columns of
+// text (column heading first), in order.
+func resultTable(t *testing.T, g *resultsGrid) (string, [][]string) {
 	t.Helper()
-	box := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container)
+	box := g.root
 	heading := box.Objects[0].(*canvas.Text)
 	if heading.Color != uitheme.White {
 		t.Errorf("heading colour = %v, want white", heading.Color)
@@ -642,9 +653,12 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 	}}
 	pushPrimary(r, nil, &store.FinishLog{Races: map[int]store.RaceResult{1: res}})
 	test.Tap(r.rows[1].onAirResultsBtn)
-	w := r.onAir.windows[onAirResults]
+	o := r.onAir.results
+	if !o.grid.root.Visible() {
+		t.Fatal("Show Results did not show the table")
+	}
 
-	heading, cols := resultTable(t, w)
+	heading, cols := resultTable(t, o.grid)
 	if heading != "#1 V8" {
 		t.Errorf("heading = %q", heading)
 	}
@@ -662,28 +676,21 @@ func TestStreamerResultsWebLayout(t *testing.T) {
 		t.Errorf("table =\n%q\nwant\n%q", cols, want)
 	}
 
-	// The table is centred under the title: the window is sized for the
-	// schedule's widest school, so this race's narrower table has room on
-	// both sides.
-	centre := w.slot.Objects[0].(*fyne.Container).Objects[0].(*fyne.Container).Objects[1].(*fyne.Container)
-	table := centre.Objects[0]
-	left := table.Position().X
-	right := centre.Size().Width - table.Position().X - table.Size().Width
-	if left <= 1 || left-right > 1 || right-left > 1 {
-		t.Errorf("results table margins left %v / right %v, want equal and non-zero (centred)", left, right)
+	// The table is centred on the canvas, below the top of the safe area,
+	// clear of the title bar.
+	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
+	left, top, right, bottom := o.table.canvasBox(o.layout.k)
+	if d := (left+right)/2 - canvasWidth/2; d > 1 || d < -1 || top != resultsTop {
+		t.Errorf("results table (%v, %v)-(%v, %v), want centred at the top %v", left, top, right, bottom, resultsTop)
+	}
+	if _, barTop, _, _ := o.titleBar.canvasBox(o.layout.k); bottom > barTop || left < safeLeft || right > safeRight {
+		t.Errorf("results table (%v, %v)-(%v, %v) outside graphics safe or into the title bar at %v", left, top, right, bottom, barTop)
 	}
 
-	// Sized at session start for the schedule, plus the long-name buffer.
-	need, have := w.slot.Objects[0].MinSize(), w.win.Canvas().Size()
-	if have.Width+1 < need.Width || have.Height+1 < need.Height {
-		t.Errorf("results window %v cuts off its content %v", have, need)
-	}
-	if have.Height > need.Height+1 {
-		t.Errorf("results window %v taller than its six-row content %v", have, need)
-	}
-	// Sized for the schedule's widest race, not the race on screen.
-	if want := r.resultsWindowSize(); have != want {
-		t.Errorf("results window %v, want the schedule-sized %v", have, want)
+	// Clear Results takes the table down; the title bar stays.
+	test.Tap(r.rows[1].onAirResultsBtn)
+	if o.grid.root.Visible() || o.title.Text == common.EmptyString {
+		t.Errorf("after Clear: table visible %v, title %q", o.grid.root.Visible(), o.title.Text)
 	}
 }
 

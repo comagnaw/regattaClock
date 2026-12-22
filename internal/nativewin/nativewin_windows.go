@@ -37,12 +37,10 @@ type monitorInfo struct {
 	Flags         uint32
 }
 
-// Stack moves win so its visible frame's top-left corner sits at the top-left
-// of the work area (the monitor less the taskbar) of the monitor ref is on,
-// slot frames down: see stackOffset. above is the content height, in Fyne
-// units, of the windows stacked above it; height is win's own content height
-// in Fyne units, for the pixels-per-unit (DPI) scale.
-func Stack(ref, win uintptr, above, height float32, slot int) {
+// Place moves win so its visible frame's top-left corner sits at the
+// top-left of the work area (the monitor less the taskbar) of the monitor
+// ref is on.
+func Place(ref, win uintptr) {
 	if win == 0 {
 		return
 	}
@@ -58,12 +56,8 @@ func Stack(ref, win uintptr, above, height float32, slot int) {
 	if !ok {
 		return
 	}
-	clientHeight := float64(g.client.Bottom - g.client.Top)
-	frameHeight := float64(g.vis.Bottom - g.vis.Top)
-	off := stackOffset(float64(above), nativeScale(clientHeight, float64(height)), frameHeight-clientHeight,
-		slot, frameHeight, float64(work.Bottom-work.Top))
 	x := work.Left - (g.vis.Left - g.outer.Left)
-	y := work.Top + int32(off) - (g.vis.Top - g.outer.Top)
+	y := work.Top - (g.vis.Top - g.outer.Top)
 	procSetWindowPos.Call(win, 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
 }
 
@@ -104,8 +98,8 @@ func workRect(win uintptr) (rect, bool) {
 type winGeometry struct{ outer, vis, client rect }
 
 // geometry reads win's geometry. The visible frame: Windows 10 and later pad
-// the window rect with an invisible resize border, which would leave gaps
-// between stacked windows.
+// the window rect with an invisible resize border, which would leave a gap
+// at the work area's edge.
 func geometry(win uintptr) (winGeometry, bool) {
 	var g winGeometry
 	if ok, _, _ := procGetWindowRect.Call(win, uintptr(unsafe.Pointer(&g.outer))); ok == 0 {

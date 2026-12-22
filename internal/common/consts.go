@@ -222,13 +222,11 @@ const (
 	// Streamer (STM) on-air windows. Each title is fixed for the whole session
 	// and unique, because OBS Window Capture finds a window by its title first
 	// and every window in the app shares one class and executable. Shown via
-	// WindowTitleFormat after AppTitle. The Race Overlay draws the race
-	// scenes' whole layout (docs/features/personas/streamer-overlays.md).
-	OnAirRaceOverlayTitle = "Race Overlay"
-	OnAirResultsTitle     = "Results"
-	// OnAirSlideshowTitle - the Results Slideshow window's title suffix, for
-	// a break scene in OBS.
-	OnAirSlideshowTitle = "Results Slideshow"
+	// WindowTitleFormat after AppTitle. Each overlay draws a broadcast
+	// scene's whole layout (docs/features/personas/streamer-overlays.md).
+	OnAirRaceOverlayTitle         = "Race Overlay"
+	OnAirResultsOverlayTitle      = "Results Overlay"
+	OnAirIntermissionOverlayTitle = "Intermission Overlay"
 
 	// InfoSeedFormat - the seed part of the Info a regatta audience sees
 	// (reader.EntryInfo: the Streamer's windows and the web results). Arg: seed.
@@ -250,16 +248,19 @@ const (
 	// OverlayDateFormat - the title bar's date, "May 9th, 2026". Args: month
 	// name, day, the day's ordinal suffix, year.
 	OverlayDateFormat = "%s %d%s, %d"
+	// OverlayTimeOfDayLayout - the Intermission Overlay's time of day,
+	// 24-hour as everywhere in the app ("13:37:05").
+	OverlayTimeOfDayLayout = "15:04:05"
 
 	// Streamer race-tree buttons: Show / Clear Race toggles the Race
 	// Overlay's clock and lanes between this race and blank; Show /
-	// Clear Results toggles the Results window.
+	// Clear Results toggles the Results Overlay.
 	ShowRaceButtonText     = "Show Race"
 	ClearRaceButtonText    = "Clear Race"
 	ShowResultsButtonText  = "Show Results"
 	ClearResultsButtonText = "Clear Results"
 	// Start / Stop Slideshow - the Streamer header button that cycles every
-	// approved result in the Results Slideshow window.
+	// approved result on the Intermission Overlay.
 	StartSlideshowButtonText = "Start Slideshow"
 	StopSlideshowButtonText  = "Stop Slideshow"
 
@@ -271,7 +272,7 @@ const (
 	OnAirSwitchFormat       = "%s is showing Race %d. Switch to Race %d?"
 	OnAirRaceSwitchFormat   = "The Race Overlay is showing Race %d. Switch the clock and lanes to Race %d?"
 	OnAirSwitchConfirmText  = "Switch"
-	OnAirResultsHeldFormat  = "Results: Race %d is no longer approved. The window is holding the last approved result until you clear it or switch races."
+	OnAirResultsHeldFormat  = "Results Overlay: Race %d is no longer approved. The overlay is holding the last approved result until you clear it or switch races."
 	OnAirLanesMissingFormat = "Race Overlay: Race %d is no longer on the schedule. The overlay is holding its last lanes until you clear it or switch races."
 
 	ConfigTitle   = "Configuration"

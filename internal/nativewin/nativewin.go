@@ -6,21 +6,6 @@
 // does nothing.
 package nativewin
 
-// stackOffset is how far below the top of a monitor's work area the frame of
-// the window in stacking slot slot goes, so that stacked windows' frames
-// touch: the content heights of the windows above it (above, in Fyne units,
-// times scale native units per Fyne unit) plus one frame chrome (title bar
-// and borders, in native units) for each of them. The result is clamped so a
-// frame frameHeight tall stays inside a work area workHeight tall, overlapping
-// the window above rather than running off the bottom of the screen.
-func stackOffset(above, scale, chrome float64, slot int, frameHeight, workHeight float64) float64 {
-	off := above*scale + float64(slot)*chrome
-	if off+frameHeight > workHeight {
-		off = workHeight - frameHeight
-	}
-	return max(off, 0)
-}
-
 // nativeScale is native units per Fyne unit, from a window's content height
 // in each; 1 when the Fyne height is unknown.
 func nativeScale(native, fyneHeight float64) float64 {

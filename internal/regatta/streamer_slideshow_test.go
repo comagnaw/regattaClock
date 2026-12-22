@@ -49,10 +49,10 @@ func TestStreamerSlideshowButtonGatedAndToggles(t *testing.T) {
 	if r.slideshowBtn.Text != common.StartSlideshowButtonText || !r.slideshowBtn.Disabled() {
 		t.Errorf("with no approved result: %q, disabled %v; want Start, disabled", r.slideshowBtn.Text, r.slideshowBtn.Disabled())
 	}
-	if ss.win.visible {
-		t.Error("slideshow window shown at startup")
+	if ss.grid.root.Visible() {
+		t.Error("a slide shown at startup")
 	}
-	if want := fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirSlideshowTitle); ss.win.win.Title() != want {
+	if want := fmt.Sprintf(common.WindowTitleFormat, common.AppTitle, common.OnAirIntermissionOverlayTitle); ss.win.win.Title() != want {
 		t.Errorf("title = %q, want %q", ss.win.win.Title(), want)
 	}
 
@@ -62,19 +62,22 @@ func TestStreamerSlideshowButtonGatedAndToggles(t *testing.T) {
 	}
 
 	startedSlideshow(t, r)
-	if r.slideshowBtn.Text != common.StopSlideshowButtonText || !ss.win.visible || ss.race != 2 {
-		t.Errorf("started: button %q, visible %v, race %d", r.slideshowBtn.Text, ss.win.visible, ss.race)
+	if r.slideshowBtn.Text != common.StopSlideshowButtonText || !ss.grid.root.Visible() || ss.race != 2 {
+		t.Errorf("started: button %q, slide visible %v, race %d", r.slideshowBtn.Text, ss.grid.root.Visible(), ss.race)
 	}
-	if !containsText(onAirTexts(t, ss.win.slot), "#2 V4") {
-		t.Error("first slide is not race 2's result")
+	if ss.grid.heading.Text != "#2 V4" {
+		t.Errorf("first slide %q is not race 2's result", ss.grid.heading.Text)
 	}
-	if w := r.onAir.windows[onAirResults]; w.visible || w.race != 0 {
-		t.Error("the slideshow touched the Results window")
+	if w := r.onAir.windows[onAirResults]; w.race != 0 || r.onAir.results.grid.root.Visible() {
+		t.Error("the slideshow touched the Results Overlay")
 	}
 
 	test.Tap(r.slideshowBtn)
-	if ss.on || ss.win.visible || r.slideshowBtn.Text != common.StartSlideshowButtonText {
-		t.Errorf("stopped: on %v, visible %v, button %q", ss.on, ss.win.visible, r.slideshowBtn.Text)
+	if ss.on || ss.grid.root.Visible() || r.slideshowBtn.Text != common.StartSlideshowButtonText {
+		t.Errorf("stopped: on %v, slide visible %v, button %q", ss.on, ss.grid.root.Visible(), r.slideshowBtn.Text)
+	}
+	if _, open := windowOpen(r, ss.win.win); !open || ss.overlay.title.Text == common.EmptyString {
+		t.Error("Stop closed the Intermission Overlay or took its title bar down")
 	}
 }
 
@@ -115,8 +118,8 @@ func TestStreamerSlideshowCyclesApprovedInScheduleOrder(t *testing.T) {
 	// Nothing approved: blank, still running, and it picks up again.
 	pushPrimary(r, nil, finishLog())
 	r.advanceSlide()
-	if ss.race != 0 || ss.grid.root.Visible() || !ss.on || !ss.win.visible {
-		t.Errorf("none approved: race %d, slide visible %v, on %v, window %v", ss.race, ss.grid.root.Visible(), ss.on, ss.win.visible)
+	if ss.race != 0 || ss.grid.root.Visible() || !ss.on {
+		t.Errorf("none approved: race %d, slide visible %v, on %v", ss.race, ss.grid.root.Visible(), ss.on)
 	}
 	pushPrimary(r, nil, finishLog(approvedResult(3, "07:03.0")))
 	r.advanceSlide()
@@ -143,50 +146,95 @@ func TestStreamerSlideshowBlankAndReusesGrid(t *testing.T) {
 	if !ss.grid.root.Visible() || ss.race != 2 {
 		t.Fatalf("next slide: visible %v, race %d", ss.grid.root.Visible(), ss.race)
 	}
-	if len(ss.win.slot.Objects) != 1 || ss.win.slot.Objects[0] != root || ss.grid.cells[0][0] != cell {
+	if ss.overlay.slide.obj != root || ss.grid.root != root || ss.grid.cells[0][0] != cell || len(ss.overlay.stage.Objects) != 3 {
 		t.Error("a slide built new canvas objects instead of reusing the grid")
 	}
 }
 
-// TestStreamerSlideshowSlideMatchesResultsWindow - a slide is laid out
-// exactly like the Results window for the same race.
-func TestStreamerSlideshowSlideMatchesResultsWindow(t *testing.T) {
+// TestStreamerSlideshowSlideMatchesResultsOverlay - a slide is laid out
+// exactly like the Results Overlay's table for the same race.
+func TestStreamerSlideshowSlideMatchesResultsOverlay(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
 	ss := startedSlideshow(t, r)
 	test.Tap(r.rows[1].onAirResultsBtn)
 
-	slide := onAirTexts(t, ss.win.slot)
-	results := onAirTexts(t, r.onAir.windows[onAirResults].slot)
+	slide := onAirTexts(t, ss.grid.root)
+	results := onAirTexts(t, r.onAir.results.grid.root)
 	if !reflect.DeepEqual(slide, results) {
-		t.Errorf("slide %q differs from the Results window %q", slide, results)
+		t.Errorf("slide %q differs from the Results Overlay %q", slide, results)
 	}
-	if ss.win.win.Canvas().Size() != r.onAir.windows[onAirResults].win.Canvas().Size() {
-		t.Errorf("slideshow window %v, want the Results window's size %v",
-			ss.win.win.Canvas().Size(), r.onAir.windows[onAirResults].win.Canvas().Size())
+	if a, b := ss.grid.root.MinSize(), r.onAir.results.grid.root.MinSize(); a != b {
+		t.Errorf("slide %v, want the Results Overlay's table size %v", a, b)
 	}
 }
 
-// TestStreamerSlideshowCloseButtonStops - the window's own close button
-// stops the slideshow and hides it; Switch Persona closes it.
-func TestStreamerSlideshowCloseButtonStops(t *testing.T) {
+// TestStreamerIntermissionLayout - the slide, the time of day and the title
+// bar sit inside graphics safe without overlapping, with a six-lane race up.
+func TestStreamerIntermissionLayout(t *testing.T) {
+	sch := twoRaceSchedule()
+	sch.Races[0].Lanes = map[int]store.ScheduleEntry{}
+	for lane := 1; lane <= 6; lane++ {
+		sch.Races[0].Lanes[lane] = store.ScheduleEntry{SchoolName: "Thomas Jefferson High School for Science and Technology"}
+	}
+	sch.Races[0].BoatCount = 6
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
+	ss := startedSlideshow(t, r)
+	o := ss.overlay
+	o.layout.Layout(nil, overlayWindowSize(o.layout.k))
+
+	parts := []*overlayPart{o.slide, o.timeOfDay, o.titleBar}
+	for i, p := range parts {
+		l, tp, rt, b := p.canvasBox(o.layout.k)
+		if l < safeLeft || tp < safeTop || rt > safeRight || b > safeBottom {
+			t.Errorf("part %d (%v, %v)-(%v, %v) outside graphics safe", i, l, tp, rt, b)
+		}
+		if i > 0 {
+			if _, _, _, above := parts[i-1].canvasBox(o.layout.k); tp < above {
+				t.Errorf("part %d top %v runs into the part above, bottom %v", i, tp, above)
+			}
+		}
+	}
+}
+
+// TestStreamerTimeOfDayTicks - the ticker repaints the time of day only when
+// it changes.
+func TestStreamerTimeOfDayTicks(t *testing.T) {
+	sch := twoRaceSchedule()
+	r := startedStreamer(t, sch, seedRegatta(t, sch))
+	r.onAir.timeOfDay.Text = "stale"
+	shown := r.onAir.tickTimeOfDay(common.EmptyString)
+	if r.onAir.timeOfDay.Text != shown || shown == "stale" {
+		t.Errorf("tick: shown %q, returned %q", r.onAir.timeOfDay.Text, shown)
+	}
+	r.onAir.timeOfDay.Text = "untouched"
+	if got := r.onAir.tickTimeOfDay(shown); got == shown && r.onAir.timeOfDay.Text != "untouched" {
+		t.Error("an unchanged time of day was repainted")
+	}
+}
+
+// TestStreamerIntermissionCloseIgnored - the Intermission Overlay's close
+// button does nothing: the slideshow runs on and the overlay stays for OBS.
+// Switch Persona closes it.
+func TestStreamerIntermissionCloseIgnored(t *testing.T) {
 	sch := twoRaceSchedule()
 	r := startedStreamer(t, sch, seedRegatta(t, sch))
 	pushPrimary(r, nil, finishLog(approvedResult(1, "07:01.0")))
 	ss := startedSlideshow(t, r)
 
 	pressClose(t, ss.win.win)
-	if ss.on || ss.win.visible || r.slideshowBtn.Text != common.StartSlideshowButtonText {
-		t.Errorf("close button: on %v, visible %v, button %q", ss.on, ss.win.visible, r.slideshowBtn.Text)
+	if !ss.on || !ss.grid.root.Visible() {
+		t.Errorf("close button: on %v, slide visible %v; want it ignored", ss.on, ss.grid.root.Visible())
 	}
 	if _, open := windowOpen(r, ss.win.win); !open {
-		t.Error("the close button closed the slideshow window instead of hiding it")
+		t.Error("the close button closed the Intermission Overlay")
 	}
 
 	r.closeOnAirWindows()
 	if _, open := windowOpen(r, ss.win.win); open {
-		t.Error("slideshow window still open after the session's on-air windows closed")
+		t.Error("Intermission Overlay still open after the session's on-air windows closed")
 	}
 }
 
