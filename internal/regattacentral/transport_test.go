@@ -216,6 +216,18 @@ func TestOrganizationParticipantsPath(t *testing.T) {
 	if path != "/v4.0/regattas/123/organizations/456/participants" {
 		t.Fatalf("path = %q", path)
 	}
+	if _, err := c.RegattaParticipant(context.Background(), "123", "789"); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v4.0/regattas/123/participants/789" {
+		t.Fatalf("participant path = %q", path)
+	}
+	if _, err := c.RegattaParticipants(context.Background(), "123"); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v4.0/regattas/123/participants" {
+		t.Fatalf("participants path = %q", path)
+	}
 }
 
 func TestUploadPutsJSONBody(t *testing.T) {
