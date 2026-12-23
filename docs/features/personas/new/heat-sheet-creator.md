@@ -429,6 +429,10 @@ in every entry has signed their waiver. The HSC should know this while it
 builds the draft: which entries have an unsigned waiver, and how many,
 against the regatta's waiver deadline.
 
+*Decided (author, 2026-12-23): a missing waiver flags the boat.* A boat
+with any participant whose waiver isn't signed can't race, so the HSC
+flags that entry wherever it appears, until the waiver is signed.
+
 **What we know so far:**
 
 - **The deadline is in the download.** The bulk download's `deadlines[]`
@@ -447,12 +451,19 @@ against the regatta's waiver deadline.
   participant in both downloads (721 in Polar Bear, 1,374 in Al Urquia).
   The Cookbook doesn't mention waivers, and no API endpoint is named for
   them.
+- **Each organisation links to its participants.** Every organisation in
+  the bulk download has a link with `rel` `organization.participants`, to
+  `regattas/{id}/organizations/{orgId}/participants`. The author expects
+  waiver status there. Neither the RC client nor `rcprobe` reads it yet.
 
 **To find out, in this order:**
 
-1. **Does another read return it?** Try the per-entry lineup read ("Entry's
-   Lineup" in the API guide) and the participant search for one known
-   entrant, and see whether `governingDetails` is filled there.
+1. **Does another read return it?** First the organisation participants
+   link above: add it to the RC client and `rcprobe`
+   (`rcprobe org-participants <orgId>`), capture it for one organisation,
+   and look for a waiver field or a filled `governingDetails`. If it isn't
+   there, try the per-entry lineup read ("Entry's Lineup" in the API guide)
+   and the participant search for one known entrant.
 2. **Is it governing-body compliance or the regatta's own waiver?**
    `governingDetails` looks like a governing body's record (USRowing
    membership and its waiver). The waiver entrants sign when they register
@@ -469,14 +480,15 @@ against the regatta's waiver deadline.
 **What the HSC would get, once there's a source.** Not part of steps 1–4
 until the investigation finds the data:
 
-- per entry, how many of its participants have no signed waiver, shown on
-  the Seeds and Draft tabs and counted in the Draft band;
+- per entry, a flag that it can't race, with how many of its participants
+  have no signed waiver, on the Seeds and Draft tabs and counted in the
+  Draft band;
 - the regatta's waiver deadline, and a warning once it has passed with
   waivers still missing;
 - waiver changes picked up by re-sync (step 4), like crew changes.
 
-What happens to an entry with a missing waiver (flag it, mark it on the
-sheet, or leave it off) is the RD's rule, to be decided with them.
+Whether a flagged boat is also marked on the exported sheet, and whether
+coaches count toward the check, is still to be decided with the RD.
 
 **Privacy.** Only the participant ID, the waiver flag and its type are
 kept. The participant data in the same download also carries birthdates
