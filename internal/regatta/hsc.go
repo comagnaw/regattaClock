@@ -605,12 +605,11 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 			o.(*widget.Label).SetText(fmt.Sprintf(common.HSCRaceRowFormat, race.Number, t, race.Class, race.Flight, boatsText(race.Boats())))
 		},
 	)
-	preview := widget.NewButton(common.HSCPreviewButton, v.preview)
 	write := widget.NewButton(common.HSCWriteButton, v.write)
 	write.Importance = widget.HighImportance
 
 	// Races, boats and notes stay pinned above the race list.
-	top := container.NewVBox(v.draftBand.band, container.NewHBox(preview, write))
+	top := container.NewVBox(v.draftBand.band, container.NewHBox(write))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRaces)
 	return v.draftBand.parent
 }
@@ -653,7 +652,9 @@ func (v *hscView) collectGaps() error {
 	return nil
 }
 
-// preview builds the draft and shows its race list and notes.
+// preview builds the draft and shows its race list and notes. It runs
+// whenever the Draft tab is opened and before a write; everything that
+// changes the draft is edited on another tab, so no button is needed.
 func (v *hscView) preview() {
 	d, err := v.build()
 	if err != nil {

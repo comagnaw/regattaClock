@@ -103,10 +103,9 @@ const (
 	HSCScheduleIgnoredDetail = "no such race"
 
 	// Draft tab.
-	HSCPreviewButton = "Preview Draft"
-	HSCWriteButton   = "Write Heat Sheet..."
-	HSCDraftEmpty    = "Download a regatta and choose its format to preview the draft."
-	HSCNeedSplit     = "Choose Flights or Heats on the Format & Times tab."
+	HSCWriteButton = "Write Heat Sheet..."
+	HSCDraftEmpty  = "Download a regatta and choose its format to preview the draft."
+	HSCNeedSplit   = "Choose Flights or Heats on the Format & Times tab."
 	// The Draft band: Races, Boats, then a column per note - heading, how
 	// many, and which (or what happened to them).
 	HSCDraftBoats         = "Boats"
