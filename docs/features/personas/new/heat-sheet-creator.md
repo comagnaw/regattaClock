@@ -29,11 +29,12 @@ HSC input that starts blank, not RC's `seed` (a boat letter); every entry
 can be named by its stroke; schools match through the HSC's school list once
 RC's spellings are added as aliases.
 
-**Proof-of-concept plan (2026-12-22):** the Excel heat sheet is a required
-output, and the HSC starts as a generator and reconciler for it, built in
-the app from the first step. The work happens on the
-`poc/heat-sheet-creator` branch and stays off `develop` until it is proven.
-See "Proof-of-concept plan" below.
+**Proof-of-concept plan (2026-12-22, revised 2026-12-23):** the Excel heat
+sheet is a required output, built in the app from the first step. Since
+2026-12-23 the **app owns the draft**: the HSC edits it in regattaClock and
+saves it to a draft file, and the Excel sheet is exported from it, never
+read back. The work happens on the `poc/heat-sheet-creator` branch and
+stays off `develop` until it is proven. See "Proof-of-concept plan" below.
 
 ## Decisions made (author, 2026-09-16)
 
@@ -143,18 +144,50 @@ proofs of concept are how we find out, using the RC downloads and real
 heat sheets already captured for Polar Bear and Al Urquia (see
 [hsc-rc-data-mapping.md](../hsc-rc-data-mapping.md)).
 
+### Revised: the app owns the draft (author, 2026-12-23)
+
+Once step 1 worked, the author decided against using the edited Excel
+sheet as the reference for a later RC download. Tracing each boat back to
+its RC entry after free editing in Excel (the old step 2) is the riskiest,
+most error-prone part of the plan, and it isn't needed if the draft never
+leaves the app.
+
+- **The draft lives in the app and in a draft file.** It holds the RC
+  download, the HSC's settings and seeds, and the races as placed, each
+  boat by its RC entry ID. The HSC edits it in regattaClock, not in Excel.
+- **The Excel sheet is output only.** The HSC exports it as numbered
+  versions (`... Heat Sheet v3.xlsx`) for coaches and the RD. Changes made
+  to an exported sheet in Excel are not read back, and the next export
+  replaces them; the export says so.
+- **A later RC download is compared with the draft,** entry ID by entry
+  ID, so a re-sync is exact.
+- **Editing in the app is now on the main path** (step 3), not a last,
+  optional step.
+
+Decided with it:
+
+- **Only the HSC edits a draft.** It's one person on one laptop, so the
+  draft file needs no lock or merging.
+- **Drafts are saved in a folder the HSC chooses,** remembered by the app.
+- **Hand-made sheets are never imported.** A draft always starts from an
+  RC download.
+
 ### Who owns what
 
-- **The sheet owns placement:** which race a boat is in, its lane, merged
-  events, race order and times. Once the RD has edited the sheet, nothing
-  the HSC does moves a boat.
+Revised 2026-12-23 (until then, the edited sheet owned placement).
+
+- **The draft owns placement:** which race a boat is in, its lane, merged
+  events, race order and times. Once the HSC has edited the draft, nothing
+  a re-sync does moves a boat without the HSC accepting it.
 - **RC owns who is entered:** entries, crews, and withdrawals.
 - **The HSC owns the school list and seeds,** both HSC inputs (see the
   mapping doc).
+- **The exported sheet owns nothing.** It's a picture of the draft at one
+  version.
 
-A re-sync combines the two. That only works if every boat in the sheet
-can be traced back to its RC entry after the RD has edited it. The stroke
-name alone can't do that, because it changes when the crew changes.
+A re-sync combines the draft and RC. Because the draft keeps every boat's
+RC entry ID, it never has to recognise a boat from its school or stroke
+name; the stroke name alone couldn't, as it changes with the crew.
 
 ### Where the work happens
 
@@ -277,9 +310,8 @@ the same HSC window.
 
      Every race then gets a printed start time. Without a first start, the
      times stay blank, as in the drafts so far. Because the sheet is plain
-     values, changing the center or a break after drafting means
-     re-drafting, or retyping times in Excel; that's a point in favour of
-     editing in the app later (step 4).
+     values, a timing change means exporting again; since 2026-12-23 the
+     draft is edited in the app, so that's the normal path.
    - *Decided (author, 2026-12-23): the draft is a plain `.xlsx`,* not the
      macro workbook. It's a single `Heat Sheet` worksheet of values, in the
      layout of `examples/Heat Sheet Input Examples.xlsx`, with no formulas
@@ -325,52 +357,148 @@ the same HSC window.
      Al Urquia sheets. Then the HSC operator tries it from a test build.
    - *Passes if:* the RD would rather start from the draft than from a
      blank sheet, and the operator can produce it without help.
-2. **Identity: can each boat still be traced to its RC entry after the RD
-   edits the sheet?** This is the step most likely to fail, and the rest
-   depend on it.
-   - *Build:* the draft carries each boat's RC entry ID. **Check heat
-     sheet…** opens an edited sheet and lists every boat as matched to its
-     entry, or as unknown. Candidate markers to try:
-     - an ID in a hidden column on the boat's own row, which travels when
-       the RD moves whole rows;
-     - matching on what's visible (event, school, stroke name), with the
-       ID as a hint;
-     - a hidden sheet listing the IDs. It's safest for the layout but
-       goes stale when boats move, so it can only support matching.
+2. **Draft file: can the draft be saved, reopened and exported in
+   versions?** *(Replaced 2026-12-23. The old step 2 traced boats through
+   an Excel-edited sheet; it isn't needed now the app owns the draft.)*
+   - *Build:* a draft file per regatta, in the folder the HSC chose. It
+     holds:
+     - the RC regatta ID and the last download: events, and per entry its
+       RC ID, school as RC has it, stroke name and scratched status;
+     - the HSC's settings and seeds, which move here from the app's
+       preferences;
+     - the races as placed: order, class, round, advance rule, and each
+       lane as an RC entry ID or a later-round placeholder;
+     - the export history: each version's number, time and file name, and
+       the races as they were exported, so a later version can list what
+       changed.
 
-     The standard layout and the reader must stay unchanged: the reader
-     has to read the draft exactly as it reads today's sheets.
-   - *Test:* the RD edits a draft the way they really work, in desktop
-     Excel and in Excel for the web through OneDrive. That means moving
-     and swapping boats, cut and paste, retyping a school, inserting and
-     merging races. Then they check it in the window.
-   - *Passes if:* every boat is matched, or flagged as unknown. No boat
-     may be matched to the wrong entry.
-   - *If it fails:* fall back to matching on what's visible and flag
-     anything ambiguous, or treat that as the signal to build the in-app
-     editor (step 4), which keeps IDs itself.
-3. **Re-sync report: can the HSC tell the RD what changed in RC since the
-   sheet was written?**
+     Start times are worked out from the settings, not stored. The file is
+     JSON with a format version, saved as the HSC works, like seeds today.
+     **Build draft** fills the races from RC the first time only; after
+     that, RC changes come in through step 4, never by rebuilding over the
+     HSC's edits. **Export heat sheet** writes the next version
+     (`<Regatta> Heat Sheet v3.xlsx`) and notes that edits made to it in
+     Excel won't come back.
+   - *Privacy:* the file holds rower names, as the sheet does, and nothing
+     else personal. It stays in the HSC's folder and is never committed.
+   - *Test:* round-trip unit tests (save, open, compare, export). In the
+     window: close the app, reopen the draft, and find everything as it
+     was.
+   - *Passes if:* a reopened draft exports exactly the sheet it exported
+     before, and every boat still carries its RC entry ID.
+3. **Editing: can the HSC make every change an RD makes today, in the
+   app?** *(Since 2026-12-23 on the main path, not a last option.)*
+   - *Build:* edits in the Draft tab's split view, on the saved draft:
+     - move a boat to another lane or race, and swap two boats;
+     - merge small events into one race (a class such as `W-1x/M-1x`), and
+       split a race again;
+     - reorder races, and add or remove a race;
+     - edit a lane's info row;
+     - breaks and center changes, as on Format & Times today.
+
+     Click actions first (choose a boat, then **Move to…** or **Swap
+     with…**); drag-and-drop only if the Fyne spike below shows it's worth
+     it. Every edit keeps the RC entry IDs, and the draft is checked as it
+     changes: no entry placed twice, and every racing entry either placed
+     or listed as unplaced.
+   - *Test:* rebuild a real past regatta (Al Urquia) from its RC download
+     until it matches the sheet the RD actually ran, noting anything that
+     can't be done in the app.
+   - *Passes if:* Al Urquia's real sheet can be reproduced, and the HSC
+     finds it no slower than Excel.
+4. **Re-sync: can the HSC bring a new RC download into the draft?**
    - *Build:* **Check RC for changes** downloads RC again and compares it
-     with the edited sheet. The window lists:
-     - new entries that need a place;
-     - entries withdrawn in RC but still on the sheet;
-     - crew changes that change a boat's stroke name;
-     - entries RC has moved to another event.
+     with the draft's last download, entry ID by entry ID:
+     - new entries go to an **unplaced** list for the HSC to place;
+     - entries withdrawn in RC are flagged on their lanes;
+     - crew changes update the stroke name;
+     - entries RC moved to another event are flagged;
+     - new or removed events are listed.
 
-     It changes nothing; the report can be printed or saved for the RD,
-     who applies the changes in Excel.
+     The HSC reviews the changes and accepts them; nothing moves on its
+     own. The accepted download becomes the draft's new reference.
    - *Test:* simulated changes to the captured downloads, as unit tests.
      Then real data: downloading an upcoming regatta once a week shows how
      entries actually change in the weeks before.
-   - *Passes if:* the RD trusts the report enough to work from it.
-   - *Later:* writing the changes into the sheet automatically (new
-     entries added to an "unplaced" area, withdrawals marked), only once
-     the report has proved reliable.
-4. **In-app editor: is drag-and-drop worth building on top of the
-   sheet?** The Fyne spike below, run on real data from step 1, and only
-   after steps 1–3. Run it sooner if step 2 fails, or if the RD finds
-   editing in Excel is the bottleneck.
+   - *Passes if:* the HSC trusts it enough to export from the result.
+
+### Investigation: waiver status (author, 2026-12-23)
+
+**The need.** Before a regatta, the RD has to confirm that every participant
+in every entry has signed their waiver. The HSC should know this while it
+builds the draft: which entries have an unsigned waiver, and how many,
+against the regatta's waiver deadline.
+
+*Decided (author, 2026-12-23): a missing waiver flags the boat.* A boat
+with any participant whose waiver isn't signed can't race, so the HSC
+flags that entry wherever it appears, until the waiver is signed.
+
+**What we know so far:**
+
+- **The deadline is in the download.** The bulk download's `deadlines[]`
+  has a `waiversDue` (epoch milliseconds), next to `lineupsDue` and
+  `paymentsDue`.
+- **Each entry lists its participants.** `entryParticipants[]` gives every
+  person on the entry by `participantId`, with a `type`: rower, coxswain
+  or coach in our captures (the schema also has drummer, spare, runner).
+  So "every participant in the entry" is known; whether coaches count
+  toward the waiver check is a question for the RD.
+- **RC's schema has a waiver flag per participant.** `Participant` has an
+  optional `governingDetails`, whose `requirements[]` each pair a
+  `complianceType` (`waiver`, `photo` or `antiDoping`) with a `compliance`
+  true/false. That's the field we'd want.
+- **But it's empty in our captures.** `governingDetails` is empty for every
+  participant in both downloads (721 in Polar Bear, 1,374 in Al Urquia).
+  The Cookbook doesn't mention waivers, and no API endpoint is named for
+  them.
+- **The participant reads add nothing (tried 2026-12-23).** Every
+  organisation links to `regattas/{id}/organizations/{orgId}/participants`
+  (`rel` `organization.participants`). It returns only participant IDs,
+  each with a `self` link to `regattas/{id}/participants/{participantId}`.
+  That read returns the same record as the bulk download, field for field,
+  with `governingDetails` still empty. Both reads are in the RC client and
+  `rcprobe` now (`org-participants`, `participant`, `participants`).
+
+**To find out, in this order:**
+
+1. **Ask RC staff (next).** The API reads we know of don't carry waiver
+   status, so ask RC support:
+   - whether a staff account can read each participant's regatta waiver
+     status through the API, and from which endpoint;
+   - why `governingDetails` (with its `waiver` compliance type) is empty
+     for every participant, and what fills it;
+   - whether it needs a permission or setting on the regatta or the API
+     key that ours lacks;
+   - if the API can't, which staff report or export shows waiver status.
+
+   Not yet tried, and worth a capture while waiting: the per-entry lineup
+   read ("Entry's Lineup" in the API guide).
+2. **Is it governing-body compliance or the regatta's own waiver?**
+   `governingDetails` looks like a governing body's record (USRowing
+   membership and its waiver). The waiver entrants sign when they register
+   for the regatta in RC may be a different thing. Ask the RD which one
+   they check, and where they look today (an RC staff screen or report).
+3. **If the API can't give it:** consider whether the HSC can load an RC
+   staff report (a CSV export) of waiver status instead. That file must be
+   read only for the waiver flag and the participant ID; it may carry
+   birthdates and contact details, which are never kept.
+
+**What the HSC would get, once there's a source.** Not part of steps 1–4
+until the investigation finds the data:
+
+- per entry, a flag that it can't race, with how many of its participants
+  have no signed waiver, on the Seeds and Draft tabs and counted in the
+  Draft band;
+- the regatta's waiver deadline, and a warning once it has passed with
+  waivers still missing;
+- waiver changes picked up by re-sync (step 4), like crew changes.
+
+Whether a flagged boat is also marked on the exported sheet, and whether
+coaches count toward the check, is still to be decided with the RD.
+
+**Privacy.** Only the participant ID, the waiver flag and its type are
+kept. The participant data in the same download also carries birthdates
+(RC rounds them to January 1), which are never stored or shown.
 
 ### Test data and privacy
 
@@ -385,10 +513,10 @@ the same HSC window.
 
 ## Fyne feasibility spike — draggable table UI
 
-*Since 2026-12-22 this is step 4 of the "Proof-of-concept plan", after the
-Excel draft, identity and re-sync steps, not the first step. It edits the
-same sheet rather than replacing Excel. The rest of this section is the
-original spike design.*
+*Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
+(editing in the app): it decides whether drag-and-drop is added to the
+click-based edits. It edits the app's draft, not an Excel sheet. The rest
+of this section is the original spike design.*
 
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
@@ -674,9 +802,9 @@ that reads live `finish.json`.
 
 ## High-level implementation plan
 
-**Step 0, before v1: the proof-of-concept plan** (see above) — the Excel
-draft, identity and re-sync prototypes, then the Fyne spike only if
-they call for it. v1's steps below are built on whichever workflow those
+**Step 0, before v1: the proof-of-concept plan** (see above) — the RC
+draft, the draft file, editing in the app and re-sync (revised
+2026-12-23; the Fyne spike now informs the editing step). v1's steps below are built on whichever workflow those
 prototypes prove.
 
 **v1:**
