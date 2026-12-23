@@ -451,19 +451,28 @@ flags that entry wherever it appears, until the waiver is signed.
   participant in both downloads (721 in Polar Bear, 1,374 in Al Urquia).
   The Cookbook doesn't mention waivers, and no API endpoint is named for
   them.
-- **Each organisation links to its participants.** Every organisation in
-  the bulk download has a link with `rel` `organization.participants`, to
-  `regattas/{id}/organizations/{orgId}/participants`. The author expects
-  waiver status there. Neither the RC client nor `rcprobe` reads it yet.
+- **The participant reads add nothing (tried 2026-12-23).** Every
+  organisation links to `regattas/{id}/organizations/{orgId}/participants`
+  (`rel` `organization.participants`). It returns only participant IDs,
+  each with a `self` link to `regattas/{id}/participants/{participantId}`.
+  That read returns the same record as the bulk download, field for field,
+  with `governingDetails` still empty. Both reads are in the RC client and
+  `rcprobe` now (`org-participants`, `participant`, `participants`).
 
 **To find out, in this order:**
 
-1. **Does another read return it?** First the organisation participants
-   link above: add it to the RC client and `rcprobe`
-   (`rcprobe org-participants <orgId>`), capture it for one organisation,
-   and look for a waiver field or a filled `governingDetails`. If it isn't
-   there, try the per-entry lineup read ("Entry's Lineup" in the API guide)
-   and the participant search for one known entrant.
+1. **Ask RC staff (next).** The API reads we know of don't carry waiver
+   status, so ask RC support:
+   - whether a staff account can read each participant's regatta waiver
+     status through the API, and from which endpoint;
+   - why `governingDetails` (with its `waiver` compliance type) is empty
+     for every participant, and what fills it;
+   - whether it needs a permission or setting on the regatta or the API
+     key that ours lacks;
+   - if the API can't, which staff report or export shows waiver status.
+
+   Not yet tried, and worth a capture while waiting: the per-entry lineup
+   read ("Entry's Lineup" in the API guide).
 2. **Is it governing-body compliance or the regatta's own waiver?**
    `governingDetails` looks like a governing body's record (USRowing
    membership and its waiver). The waiver entrants sign when they register
