@@ -229,6 +229,56 @@ the same HSC window.
      The draft logic already takes this as `Options.SplitLabel` ("Flight"
      or "Heat"); the window turns it into a required choice rather than a
      default.
+   - *Decided (author, 2026-12-23): heats carry their advance rule and
+     their later rounds from the first draft.* The advance rule is printed
+     on the heat sheet before anyone races, so it belongs in step 1, not
+     only in v3 (see "Progressions" below, from the VASRA reference
+     [Progressions.pdf](../reference/Progressions.pdf)):
+
+     | Entries | Heats | Each heat advances | Then |
+     |---|---|---|---|
+     | 7–12 | 2 | Top 3 to Final, Next 3 to Petite Final | — |
+     | 13–18 | 3 | Top 2 to Final, Next 2 to Petite Final | — |
+     | 19–24 | 4 | Top 3 to Semi Final | 2 semi-finals: Top 3 to Final, Next 3 to Petite Final |
+
+     1. **The advance line.** With heats, each heat's progression row reads
+        the table's rule in the agreed wording ("Top 3 to Final, Next 3 to
+        Petite Final"). An event of six or fewer boats races a straight
+        Final.
+     2. **Placeholder later rounds.** The draft adds the Semi Final, Final
+        and Petite Final races the table implies, numbered and labelled,
+        with no boats yet. Each lane's info row shows where its boat will
+        come from, from the reference's lane patterns ("1st Heat 2"), so
+        coaches can see it; the reader still counts the lane as empty.
+        Timers and the RD's race tree then know every race number before
+        a heat runs. Filling those lanes from the heat results stays v3.
+        By default the later rounds follow the whole first round, semi-
+        finals before finals, as Al Urquia ran them; the RD can move them.
+     3. **Petite Finals or not.** The reference marks the Petite Final "only
+        applicable during VSRC Regatta", so the HSC is asked, alongside
+        flights or heats, whether to include them. Without, each heat's
+        rule is only its "Top N" part.
+     4. **Events over 24 entries** are beyond the table. The draft still
+        splits them into heats of up to six, leaves their advance line
+        blank, adds no later rounds, and notes them for the HSC.
+   - *Decided (author, 2026-12-23): the HSC sets the race times.* RC can't
+     supply them: its `finalRaceTime` and `defaultDuration` fields are
+     placeholders in both captured regattas (midnight, and 10 minutes for
+     every event). The window asks for:
+     - **The first start time.** It's prefilled from RC only when RC holds a
+       real time of day.
+     - **The standard center:** the time between one race's start and the
+       next.
+     - **Breaks:** after which race, and for how long. A break's length is
+       added to the gap before the next race. There can be more than one.
+     - **Center overrides:** a longer or shorter gap after particular
+       races, in place of the standard center.
+
+     Every race then gets a printed start time. Without a first start, the
+     times stay blank, as in the drafts so far. Because the sheet is plain
+     values, changing the center or a break after drafting means
+     re-drafting, or retyping times in Excel; that's a point in favour of
+     editing in the app later (step 4).
    - *Decided (author, 2026-12-23): the draft is a plain `.xlsx`,* not the
      macro workbook. It's a single `Heat Sheet` worksheet of values, in the
      layout of `examples/Heat Sheet Input Examples.xlsx`, with no formulas
@@ -443,7 +493,10 @@ that reads live `finish.json`.
     isn't obviously the same shape as the RC-id fields v1 adds (a
     progression link is a relationship between two *local* races, not an
     RC identifier).
-  - **Placeholder races.** Per the author, HSC also needs to
+  - **Placeholder races.** *(Since 2026-12-23 the first draft creates
+    these, and prints each heat's advance rule: see step 1 of the
+    "Proof-of-concept plan". v3 keeps filling their lanes from results.)*
+    Per the author, HSC also needs to
     *pre-create* races for the Semi-Final/Final/Petite-Final slots a
     given entry count implies — empty of lane assignments (those aren't
     known until the feeding heat(s) finish), but real, numbered,
