@@ -65,13 +65,14 @@ type hscView struct {
 	seeds *fyne.Container
 
 	// Format & Times tab.
-	split      *widget.RadioGroup
-	petite     *widget.Check
-	firstStart *widget.Entry
-	center     *widget.Entry
-	schedule   *fyne.Container // the live schedule readout
-	breaks     *gapRows
-	centers    *gapRows
+	split        *widget.RadioGroup
+	petite       *widget.Check
+	firstStart   *widget.Entry
+	center       *widget.Entry
+	schedule     *fyne.Container   // the live schedule readout
+	scheduleBand fyne.CanvasObject // the band around it, forcing its palette
+	breaks       *gapRows
+	centers      *gapRows
 
 	// Draft tab.
 	draftSummary *widget.Label
@@ -384,7 +385,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 
 	// The schedule band stays pinned above the scrolling fields, so it is in
 	// view whichever field is being changed.
-	return container.NewBorder(uitheme.AccentBand(v.schedule, theme.Padding()), nil, nil, nil, container.NewVScroll(container.NewVBox(
+	v.scheduleBand = uitheme.AccentBand(v.schedule, theme.Padding())
+	return container.NewBorder(v.scheduleBand, nil, nil, nil, container.NewVScroll(container.NewVBox(
 		text.BoldLabel(common.HSCSchoolListLabel),
 		container.NewBorder(nil, nil, nil, choose, v.schoolLabel),
 		widget.NewSeparator(),
@@ -453,6 +455,11 @@ func (v *hscView) refreshSchedule() {
 		}
 	}
 	v.schedule.RemoveAll()
+	// The band forces its light-on-blue palette only on what it holds when
+	// it is refreshed, so refresh it once the new labels are in.
+	if v.scheduleBand != nil {
+		defer v.scheduleBand.Refresh()
+	}
 	msg, cols := scheduleTable(v.regatta, v.settings, d, err)
 	if msg != "" {
 		v.schedule.Add(text.Wrapping(msg))
