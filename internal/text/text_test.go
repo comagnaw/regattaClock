@@ -82,6 +82,22 @@ func TestNote(t *testing.T) {
 	}
 }
 
+func TestNoteWrapping(t *testing.T) {
+	l := NoteWrapping("a long aside")
+	if l == nil {
+		t.Fatal("NoteWrapping returned nil")
+	}
+	if l.Text != "a long aside" {
+		t.Errorf("Text = %q, want %q", l.Text, "a long aside")
+	}
+	if !l.TextStyle.Italic || l.TextStyle.Bold {
+		t.Errorf("TextStyle = %+v, want italic only", l.TextStyle)
+	}
+	if l.Wrapping != fyne.TextWrapWord {
+		t.Errorf("Wrapping = %v, want TextWrapWord", l.Wrapping)
+	}
+}
+
 func TestWrapping(t *testing.T) {
 	l := Wrapping("some long message")
 	if l == nil {

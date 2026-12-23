@@ -304,6 +304,21 @@ the same HSC window.
        set the times. As a check, Al Urquia with heats and no Petite Finals
        drafts 74 races (59 first-round, 15 later); the RD ran 72 (54
        first-round after merging small events, 18 finals).
+     - The window is built (on the PoC branch only). **Heat Sheet
+       Creator** is on the picker's Admins tab (challenge `rc-hsc`), and a
+       computer can be pinned to it. It opens straight into its own view,
+       with no regattaData folder, in four tabs:
+       1. *RegattaCentral:* sign in (kept in the OS credential store), enter
+          the regatta ID, download.
+       2. *Seeds:* each event's entries with a seed field.
+       3. *Format & Times:* the school list, flights or heats (required),
+          Petite Finals, first start, standard center, breaks and center
+          changes.
+       4. *Draft:* a preview of the race list and notes, then **Write Heat
+          Sheet…**.
+
+       Settings and seeds are kept per RC regatta ID, so downloading again
+       keeps them. Ready for a test build and the HSC operator's first try.
    - *Test:* the app's heat sheet reader opens the draft without errors,
      and every RC entry appears once. Compare with the real Polar Bear and
      Al Urquia sheets. Then the HSC operator tries it from a test build.

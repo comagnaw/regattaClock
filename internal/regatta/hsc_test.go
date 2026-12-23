@@ -1,0 +1,400 @@
+package regatta
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"fyne.io/fyne/v2/test"
+
+	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/hsc"
+	"github.com/comagnaw/regattaClock/internal/persona"
+	"github.com/comagnaw/regattaClock/internal/regattacentral"
+	"github.com/comagnaw/regattaClock/internal/schools"
+	"github.com/comagnaw/regattaClock/internal/secretstore"
+)
+
+// A made-up regatta in RC's response shape: two events, one with a
+// scratched entry.
+const hscTestBulk = `{"data":{"name":"Test Spring Regatta","timezone":"UTC","regattaDates":[1774051200000],
+  "events":[{"eventId":1,"title":"W - Jr 1x","sequence":1},{"eventId":2,"title":"M-2x","sequence":2}],
+  "organizations":[{"organizationId":7,"name":"Lakeside Crew"},{"organizationId":8,"name":"Hillview"}]}}`
+
+var hscTestEntries = map[string]string{
+	"1": `{"data":[
+	  {"entryId":11,"eventId":1,"organizationId":7,"entryLabel":"Stone, A.","status":"OK","statusCode":"OK"},
+	  {"entryId":12,"eventId":1,"organizationId":8,"entryLabel":"Rivers, B.","status":"OK","statusCode":"OK"},
+	  {"entryId":13,"eventId":1,"organizationId":8,"entryLabel":"Marsh, C.","status":"Scratched","statusCode":"SCR"}]}`,
+	"2": `{"data":[{"entryId":21,"eventId":2,"organizationId":7,"entryLabel":"Brook, D.","status":"OK","statusCode":"OK"}]}`,
+}
+
+// fakeRC serves the test regatta. failEvent, when set, fails that event's
+// entries; tokenErr fails Token.
+type fakeRC struct {
+	failEvent string
+	tokenErr  error
+	asked     []string
+}
+
+func (f *fakeRC) Token(context.Context) (string, error) { return "token", f.tokenErr }
+
+func (f *fakeRC) Bulk(_ context.Context, id string) (json.RawMessage, error) {
+	f.asked = append(f.asked, "bulk "+id)
+	return json.RawMessage(hscTestBulk), nil
+}
+
+func (f *fakeRC) EventEntries(_ context.Context, id, eventID string) (json.RawMessage, error) {
+	f.asked = append(f.asked, "entries "+id+"/"+eventID)
+	if eventID == f.failEvent {
+		return nil, errors.New("RC is down")
+	}
+	return json.RawMessage(hscTestEntries[eventID]), nil
+}
+
+func TestDownloadRegatta(t *testing.T) {
+	f := &fakeRC{}
+	var progress []string
+	reg, err := downloadRegatta(context.Background(), f, "999", func(done, total int) {
+		progress = append(progress, fmt.Sprintf("%d/%d", done, total))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(f.asked, []string{"bulk 999", "entries 999/1", "entries 999/2"}) {
+		t.Errorf("asked RC for %v", f.asked)
+	}
+	if !reflect.DeepEqual(progress, []string{"1/2", "2/2"}) {
+		t.Errorf("progress = %v", progress)
+	}
+	if events, entries, scratched := regattaCounts(reg); events != 2 || entries != 4 || scratched != 1 {
+		t.Errorf("counts = %d events, %d entries, %d scratched", events, entries, scratched)
+	}
+	if reg.Events[0].Class != "W-Jr-1x" || reg.Events[0].Entries[0].Stroke != "A. Stone" {
+		t.Errorf("first event = %+v", reg.Events[0])
+	}
+}
+
+func TestDownloadRegattaFailure(t *testing.T) {
+	_, err := downloadRegatta(context.Background(), &fakeRC{failEvent: "2"}, "999", nil)
+	if err == nil || !strings.Contains(err.Error(), "M-2x") {
+		t.Errorf("err = %v, want one naming the event", err)
+	}
+}
+
+func TestHSCSettingsRoundTrip(t *testing.T) {
+	prefs := test.NewTempApp(t).Preferences()
+	if s := loadHSCSettings(prefs, "999"); s.Split != "" || len(s.Seeds) != 0 || s.Seeds == nil {
+		t.Errorf("fresh settings = %+v", s)
+	}
+	want := hscSettings{
+		Split: common.HSCHeats, PetiteFinals: true, FirstStart: "08:30", Center: 6,
+		Breaks: []hscGap{{After: 10, Minutes: 45}}, Centers: []hscGap{{After: 3, Minutes: 9}},
+		Seeds: map[int]int{11: 1, 12: 2},
+	}
+	saveHSCSettings(prefs, "999", want)
+	if got := loadHSCSettings(prefs, "999"); !reflect.DeepEqual(got, want) {
+		t.Errorf("loaded %+v, want %+v", got, want)
+	}
+	if got := loadHSCSettings(prefs, "1000"); got.Split != "" {
+		t.Errorf("another regatta's settings = %+v, want empty", got)
+	}
+	saveHSCSettings(prefs, " ", want) // no regatta id: nothing saved
+	if got := loadHSCSettings(prefs, ""); got.Split != "" {
+		t.Errorf("saved without a regatta id: %+v", got)
+	}
+}
+
+func TestHSCSettingsOptions(t *testing.T) {
+	if _, err := (hscSettings{}).options(nil); err == nil || err.Error() != common.HSCNeedSplit {
+		t.Errorf("no split: err = %v", err)
+	}
+	flights := hscSettings{Split: common.HSCFlights, PetiteFinals: true}
+	o, err := flights.options(nil)
+	if err != nil || o.Heats || o.PetiteFinals {
+		t.Errorf("flights options = %+v, %v (petite finals only go with heats)", o, err)
+	}
+	s := hscSettings{
+		Split: common.HSCHeats, PetiteFinals: true, FirstStart: " 08:30 ", Center: 6,
+		Breaks: []hscGap{{After: 10, Minutes: 45}}, Centers: []hscGap{{After: 3, Minutes: 9}},
+		Seeds: map[int]int{11: 1},
+	}
+	o, err = s.options(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !o.Heats || !o.PetiteFinals || o.FirstStart != "08:30" || o.Center != 6*time.Minute ||
+		o.Centers[3] != 9*time.Minute || len(o.Breaks) != 1 || o.Breaks[0] != (hsc.Break{After: 10, Length: 45 * time.Minute}) ||
+		o.Seeds[11] != 1 {
+		t.Errorf("options = %+v", o)
+	}
+}
+
+func TestParseSeed(t *testing.T) {
+	for in, want := range map[string]struct {
+		seed int
+		set  bool
+		bad  bool
+	}{
+		"": {}, "  ": {}, "1": {seed: 1, set: true}, " 12 ": {seed: 12, set: true},
+		"0": {bad: true}, "-2": {bad: true}, "A": {bad: true}, "1.5": {bad: true},
+	} {
+		seed, set, err := parseSeed(in)
+		if (err != nil) != want.bad || seed != want.seed || set != want.set {
+			t.Errorf("parseSeed(%q) = %d, %v, %v", in, seed, set, err)
+		}
+	}
+}
+
+func TestParseGap(t *testing.T) {
+	if _, ok, err := parseGap("Breaks", "", " "); ok || err != nil {
+		t.Errorf("blank row: ok %v, err %v", ok, err)
+	}
+	if g, ok, err := parseGap("Breaks", "12", "45"); !ok || err != nil || g != (hscGap{After: 12, Minutes: 45}) {
+		t.Errorf("good row = %+v, %v, %v", g, ok, err)
+	}
+	for _, row := range [][2]string{{"x", "45"}, {"0", "45"}, {"12", ""}, {"12", "0"}, {"", "45"}} {
+		if _, _, err := parseGap("Breaks", row[0], row[1]); err == nil || !strings.HasPrefix(err.Error(), "Breaks: ") {
+			t.Errorf("row %q: err = %v, want one naming the list", row, err)
+		}
+	}
+}
+
+func TestDraftNotes(t *testing.T) {
+	if got := draftNotes(hsc.Notes{}); len(got) != 0 {
+		t.Errorf("no notes = %v", got)
+	}
+	got := draftNotes(hsc.Notes{
+		UnknownSchools: []string{"A", "B"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
+		UnknownSeeds: []int{5}, SingleBoatRaces: []int{1, 4}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
+	})
+	want := []string{
+		fmt.Sprintf(common.HSCNoteUnknownSchools, "A, B"),
+		fmt.Sprintf(common.HSCNoteScratched, 2),
+		fmt.Sprintf(common.HSCNoteEmptyEvents, "W-8+"),
+		fmt.Sprintf(common.HSCNoteUnknownSeeds, 1),
+		fmt.Sprintf(common.HSCNoteSingleBoat, "1, 4"),
+		fmt.Sprintf(common.HSCNoteBeyond, "M-1x"),
+		fmt.Sprintf(common.HSCNoteUnusedTiming, "99"),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("notes =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// openHSC opens the Heat Sheet Creator on a test app with an in-memory
+// secret store and a fake RC.
+func openHSC(t *testing.T, f *fakeRC) *Regatta {
+	t.Helper()
+	secretstore.SetBackend(secretstore.NewMemoryBackend())
+	t.Cleanup(func() { secretstore.SetBackend(nil) })
+	old := newHSCClient
+	newHSCClient = func() (hscRC, error) {
+		if _, err := regattacentral.LoadCredentials(); err != nil {
+			return nil, err
+		}
+		return f, nil
+	}
+	t.Cleanup(func() { newHSCClient = old })
+
+	r := NewTimer(test.NewTempApp(t))
+	r.startHeatSheetCreator()
+	return r
+}
+
+func signIn(t *testing.T) {
+	t.Helper()
+	for _, key := range regattacentral.SecretKeys {
+		if err := secretstore.Set(regattacentral.SecretService, key, "value-"+key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestHSCOpensWithoutARegattaFolder(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	if r.mode != modeHeatSheet || r.heatSheet == nil || r.session.Root != "" {
+		t.Fatalf("mode %v, view %v, root %q", r.mode, r.heatSheet != nil, r.session.Root)
+	}
+	v := r.heatSheet
+	if v.signInStatus.Text != common.HSCNotSignedIn || !v.signOutButton.Disabled() {
+		t.Errorf("sign-in status = %q", v.signInStatus.Text)
+	}
+	if len(v.tabs.Items) != 4 {
+		t.Errorf("tabs = %d, want 4", len(v.tabs.Items))
+	}
+
+	v.download()
+	if v.downloadStatus.Text != common.HSCNeedRegattaID {
+		t.Errorf("download without an id: %q", v.downloadStatus.Text)
+	}
+	v.regattaID.SetText("999")
+	v.download()
+	if v.downloadStatus.Text != common.HSCNeedSignIn {
+		t.Errorf("download without a sign-in: %q", v.downloadStatus.Text)
+	}
+
+	r.switchPersona()
+	if r.heatSheet != nil || r.mode != modeUnset {
+		t.Errorf("switch persona left the HSC open")
+	}
+}
+
+func TestHSCSignInStatus(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	signIn(t)
+	v := r.heatSheet
+	v.refreshSignIn()
+	want := fmt.Sprintf(common.HSCSignedInFormat, "value-"+regattacentral.KeyUsername)
+	if v.signInStatus.Text != want || v.signOutButton.Disabled() {
+		t.Errorf("status = %q", v.signInStatus.Text)
+	}
+	for _, key := range regattacentral.SecretKeys {
+		_ = secretstore.Delete(regattacentral.SecretService, key)
+	}
+	v.refreshSignIn()
+	if v.signInStatus.Text != common.HSCNotSignedIn {
+		t.Errorf("after sign-out: %q", v.signInStatus.Text)
+	}
+}
+
+// loadTestRegatta puts the fake download into the view, as a finished
+// download does.
+func loadTestRegatta(t *testing.T, v *hscView) {
+	t.Helper()
+	reg, err := downloadRegatta(context.Background(), &fakeRC{}, "999", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.loaded("999", reg)
+}
+
+func TestHSCSeedsPreviewAndSettings(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	if !strings.HasPrefix(v.downloadStatus.Text, "Test Spring Regatta: 2 events, 4 entries (1 scratched)") {
+		t.Errorf("download status = %q", v.downloadStatus.Text)
+	}
+	if got := r.App.Preferences().String(common.PrefHSCRegattaID); got != "999" {
+		t.Errorf("remembered regatta = %q", got)
+	}
+
+	// A seed typed into the first entry's field is saved for the regatta.
+	v.seedEntry(11).SetText("1")
+	if got := loadHSCSettings(r.App.Preferences(), "999").Seeds; got[11] != 1 {
+		t.Errorf("saved seeds = %v", got)
+	}
+
+	// No format chosen: the preview says so.
+	v.preview()
+	if v.draft != nil || v.draftSummary.Text != common.HSCNeedSplit {
+		t.Errorf("preview without a format: %q", v.draftSummary.Text)
+	}
+
+	v.split.SetSelected(common.HSCFlights)
+	if !v.petite.Disabled() {
+		t.Error("Petite Finals offered with flights")
+	}
+	v.firstStart.SetText("08:00")
+	v.center.SetText("7")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 30})
+	v.preview()
+	if v.draft == nil {
+		t.Fatalf("preview failed: %q", v.draftSummary.Text)
+	}
+	if v.draftSummary.Text != fmt.Sprintf(common.HSCDraftSummaryFormat, 2, 3) {
+		t.Errorf("summary = %q", v.draftSummary.Text)
+	}
+	if got := []string{v.draft.Races[0].Time, v.draft.Races[1].Time}; !reflect.DeepEqual(got, []string{"08:00", "08:37"}) {
+		t.Errorf("times = %v, want the break after race 1", got)
+	}
+	if v.draft.Races[0].Lanes[3].Info != "1" {
+		t.Errorf("seed not on the sheet: %+v", v.draft.Races[0].Lanes[3])
+	}
+
+	// Everything chosen is kept for the regatta and comes back on reopening.
+	v.split.SetSelected(common.HSCHeats)
+	v.petite.SetChecked(true)
+	saved := loadHSCSettings(r.App.Preferences(), "999")
+	if saved.Split != common.HSCHeats || !saved.PetiteFinals || saved.FirstStart != "08:00" || saved.Center != 7 ||
+		!reflect.DeepEqual(saved.Breaks, []hscGap{{After: 1, Minutes: 30}}) {
+		t.Errorf("saved = %+v", saved)
+	}
+	r.startHeatSheetCreator()
+	w := r.heatSheet
+	if w.split.Selected != common.HSCHeats || !w.petite.Checked || w.firstStart.Text != "08:00" || w.center.Text != "7" {
+		t.Errorf("reopened with %q %v %q %q", w.split.Selected, w.petite.Checked, w.firstStart.Text, w.center.Text)
+	}
+	if got, err := w.breaks.read(); err != nil || !reflect.DeepEqual(got, []hscGap{{After: 1, Minutes: 30}}) {
+		t.Errorf("reopened breaks = %v, %v", got, err)
+	}
+}
+
+func TestHSCBadBreakStopsThePreview(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.breaks.addRow(hscGap{})
+	v.breaks.list[0].after.SetText("2")
+	v.breaks.list[0].minutes.SetText("soon")
+	v.preview()
+	if v.draft != nil || !strings.HasPrefix(v.draftSummary.Text, common.HSCBreaksLabel+": ") {
+		t.Errorf("preview with a bad break: %q", v.draftSummary.Text)
+	}
+	v.breaks.remove(v.breaks.list[0].row)
+	v.preview()
+	if v.draft == nil {
+		t.Errorf("preview after removing the bad break: %q", v.draftSummary.Text)
+	}
+}
+
+func TestHSCSchoolListNamesSchools(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	list, err := schools.Parse([]byte(`{"schools":{"Lakeside":["Lakeside Crew"]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.schoolList = list
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.preview()
+	if v.draft == nil {
+		t.Fatal(v.draftSummary.Text)
+	}
+	if got := v.draft.Races[0].Lanes[3].School; got != "Lakeside" {
+		t.Errorf("school = %q, want the list's name", got)
+	}
+	if len(v.draft.Notes.UnknownSchools) != 1 || v.draft.Notes.UnknownSchools[0] != "Hillview" {
+		t.Errorf("unknown schools = %v", v.draft.Notes.UnknownSchools)
+	}
+}
+
+func TestHSCPersonaRouting(t *testing.T) {
+	secretstore.SetBackend(secretstore.NewMemoryBackend())
+	t.Cleanup(func() { secretstore.SetBackend(nil) })
+	r := NewTimer(test.NewTempApp(t))
+	r.onPersonaChosen(persona.HeatSheetDefinition, "rc-hsc")
+	if r.mode != modeHeatSheet || r.heatSheet == nil {
+		t.Errorf("challenge accepted but the HSC didn't open: mode %v", r.mode)
+	}
+
+	p := NewTimer(test.NewTempApp(t))
+	p.startAssignedPersona(persona.HeatSheetDefinition)
+	if p.mode != modeHeatSheet || p.heatSheet == nil {
+		t.Errorf("pinned host didn't open the HSC: mode %v", p.mode)
+	}
+}
+
+func TestHSCCountsText(t *testing.T) {
+	if entriesText(1) != "1 entry" || entriesText(3) != "3 entries" || boatsText(1) != "1 boat" || boatsText(0) != "0 boats" {
+		t.Errorf("%q %q %q %q", entriesText(1), entriesText(3), boatsText(1), boatsText(0))
+	}
+}

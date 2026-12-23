@@ -68,6 +68,10 @@ func (r *Regatta) startAssignedPersona(def persona.Definition) {
 		r.startDirectorSetup()
 		return
 	}
+	if def.Role == persona.RoleHeatSheet {
+		r.startHeatSheetCreator()
+		return
+	}
 	r.showAssignedPersona(def)
 }
 
@@ -132,6 +136,7 @@ func (r *Regatta) switchPersona() {
 		r.stopWatcher = nil
 	}
 	r.closeOnAirWindows()
+	r.heatSheet = nil
 	r.mode = modeUnset
 	r.session = persona.Session{}
 	r.RegattaData = reader.NewRegattaData()
