@@ -187,14 +187,46 @@ var (
 	reSpaces      = regexp.MustCompile(`\s+`)
 )
 
-// BoatClass turns an RC event title into the heat sheet's boat-class form:
-// hyphens without spaces around them, and remaining spaces as hyphens.
-// "W - Jr 1x" and "W-Jr 1x" both become "W-Jr-1x"; "M -1 - 4x" becomes
-// "M-1-4x". Letter case is kept as RC has it.
+// BoatClass turns an RC event title into the heat sheet's boat-class form, so
+// every class on a draft is spelled one way however the regatta's events were
+// typed into RC ("M-JR-4+" next to "M-Jr 1x" in one regatta):
+//
+//   - hyphens without spaces around them, remaining spaces as hyphens;
+//   - the gender (the first part) in capitals: "M", "W";
+//   - the boat (the last part) in lower case: "4x", "8+";
+//   - a level in between in title case when it is a word ("Jr", "Fr") and
+//     in capitals when it is a single letter ("N"); numbers as they are.
+//
+// "W - Jr 1x", "W-JR-1x" and "w-jr 1X" all become "W-Jr-1x"; "M -1 - 4x"
+// becomes "M-1-4x".
 func BoatClass(title string) string {
 	s := strings.TrimSpace(title)
 	s = reHyphenSpace.ReplaceAllString(s, "-")
-	return reSpaces.ReplaceAllString(s, "-")
+	s = reSpaces.ReplaceAllString(s, "-")
+	parts := strings.Split(s, "-")
+	if len(parts) < 2 {
+		return s
+	}
+	last := len(parts) - 1
+	parts[0] = strings.ToUpper(parts[0])
+	parts[last] = strings.ToLower(parts[last])
+	for i := 1; i < last; i++ {
+		parts[i] = levelCase(parts[i])
+	}
+	return strings.Join(parts, "-")
+}
+
+// levelCase spells a level part of a boat class: a word in title case ("Jr"),
+// a single letter in capitals ("N"), anything with a digit as it is ("1",
+// "1/2").
+func levelCase(p string) string {
+	if p == "" || strings.ContainsAny(p, "0123456789") {
+		return p
+	}
+	if len(p) == 1 {
+		return strings.ToUpper(p)
+	}
+	return strings.ToUpper(p[:1]) + strings.ToLower(p[1:])
 }
 
 // StrokeName turns RC's entry label for the stroke seat ("Prentice, E.") into
