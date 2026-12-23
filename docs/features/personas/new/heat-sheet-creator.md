@@ -189,6 +189,17 @@ onward, with buttons, file pickers and dialogs.
   works). The HSC window needs a sign-in dialog that saves the credentials
   through `internal/secretstore`, so they're entered once. This is part of
   step 1.
+  - **They're kept in the computer's own credential store:** the macOS
+    Keychain or Windows Credential Manager, through a new `secretstore`
+    backend using `github.com/zalando/go-keyring`, as
+    [regattacentral-integration.md](../regattacentral-integration.md#internalsecretstore--os-keyring-wrapper)
+    planned. It needs no C compiler and adds nothing to the installers.
+  - **Each laptop signs in once.** The login never travels with OneDrive
+    or `regattaData`, so every machine that runs the HSC signs in on its
+    own.
+  - **If the credential store can't be reached,** the dialog says so.
+    `rcprobe` and development keep the environment-variable and file
+    options.
 - **The HSC is a persona on the PoC branch:** its own picker entry, so
   trying it doesn't disturb the other personas.
 
