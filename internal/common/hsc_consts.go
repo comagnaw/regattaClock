@@ -85,20 +85,22 @@ const (
 	HSCRemove              = "Remove"
 
 	// Schedule band pinned at the top of Format & Times, updated as the
-	// fields change: one fact per line, a label and its value.
+	// fields change: a table, one column per fact - heading, value, detail.
 	HSCScheduleNoRegatta     = "Download the regatta on the RegattaCentral tab to see the schedule."
 	HSCScheduleNeedSplit     = "Choose flights or heats to see the schedule."
 	HSCScheduleRaces         = "Races"
-	HSCScheduleFirst         = "1st race"
+	HSCScheduleFirst         = "1st Race"
 	HSCScheduleNeedStart     = "enter the first start below"
-	HSCScheduleLast          = "Last race"
-	HSCScheduleLastFormat    = "%s (#%d)"
-	HSCScheduleBreakKey      = "Break after #%d"
-	HSCScheduleBreakFormat   = "%s to %s (%d min)"
-	HSCScheduleCenterKey     = "Center after #%d"
-	HSCScheduleCenterFormat  = "%d min, race #%d at %s"
+	HSCScheduleLast          = "Last Race"
+	HSCScheduleRaceFormat    = "#%d"
+	HSCScheduleBreakFormat   = "Break %d"
+	HSCScheduleSpanFormat    = "%s-%s"
+	HSCScheduleBreakDetail   = "after #%d, %d min"
+	HSCScheduleCenterFormat  = "Center %d"
+	HSCScheduleMinutesFormat = "%d min"
+	HSCScheduleCenterDetail  = "after #%d"
 	HSCScheduleIgnored       = "Ignored"
-	HSCScheduleIgnoredFormat = "no race #%s"
+	HSCScheduleIgnoredDetail = "no such race"
 
 	// Draft tab.
 	HSCPreviewButton      = "Preview Draft"

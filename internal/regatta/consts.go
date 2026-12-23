@@ -22,6 +22,11 @@ const (
 	regattaWidth  = float32(900)
 	regattaHeight = float32(600)
 
+	// hscHeight - the Heat Sheet Creator's window height: taller than
+	// regattaHeight so the pinned schedule band leaves room for the fields
+	// under it. Opening the HSC grows the window to it, never shrinks it.
+	hscHeight = float32(800)
+
 	// viewMargin - inset keeping view content off the window edge
 	viewMargin = float32(20)
 

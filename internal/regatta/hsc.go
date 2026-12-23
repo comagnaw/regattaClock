@@ -12,7 +12,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -35,6 +34,9 @@ func (r *Regatta) startHeatSheetCreator() {
 	r.window.SetMainMenu(r.makeMenu())
 	r.heatSheet = newHSCView(r)
 	r.window.SetContent(r.heatSheet.content())
+	if size := r.window.Canvas().Size(); size.Height < hscHeight {
+		r.window.Resize(fyne.NewSize(max(size.Width, regattaWidth), hscHeight))
+	}
 	applog.Info("heat sheet creator opened", "component", "hsc")
 }
 
@@ -375,7 +377,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.center = widget.NewEntry()
 	v.center.SetPlaceHolder(common.HSCCenterHint)
 
-	v.schedule = container.New(layout.NewFormLayout())
+	v.schedule = container.NewStack()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
@@ -451,10 +453,21 @@ func (v *hscView) refreshSchedule() {
 		}
 	}
 	v.schedule.RemoveAll()
-	for _, row := range scheduleRows(v.regatta, v.settings, d, err) {
-		v.schedule.Add(text.BoldLabel(row.Key))
-		v.schedule.Add(text.Wrapping(row.Value))
+	msg, cols := scheduleTable(v.regatta, v.settings, d, err)
+	if msg != "" {
+		v.schedule.Add(text.Wrapping(msg))
+		return
 	}
+	// Three rows - heading, value, detail - one column per fact, side by
+	// side; a day with many breaks scrolls sideways rather than growing.
+	row := container.NewHBox()
+	for i, c := range cols {
+		if i > 0 {
+			row.Add(widget.NewSeparator())
+		}
+		row.Add(container.NewVBox(text.BoldLabel(c.Head), widget.NewLabel(c.Value), text.Note(c.Detail)))
+	}
+	v.schedule.Add(container.NewHScroll(row))
 }
 
 func (v *hscView) onSplit(sel string) {

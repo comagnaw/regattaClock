@@ -222,37 +222,38 @@ func draftNotes(n hsc.Notes) []string {
 	return out
 }
 
-// scheduleRow is one line of the schedule band: a label and its value. A
-// row with no Key is a message on its own.
-type scheduleRow struct{ Key, Value string }
+// scheduleCol is one column of the schedule band: a heading, its value,
+// and a smaller detail line (may be empty).
+type scheduleCol struct{ Head, Value, Detail string }
 
-// scheduleRows is the Format & Times tab's schedule band: how many races,
-// race 1's start, each break and center change in race order, the last
-// race's start, and any race numbers that matched no race - so the HSC sees
-// the day's shape while typing. reg is nil before a download; buildErr is
+// scheduleTable is the Format & Times tab's schedule band: Races, 1st Race,
+// each Break and Center change in race order, Last Race, and Ignored for
+// race numbers no race has - one column each, so more breaks widen the band
+// rather than make it taller. Before a draft can be built it returns just a
+// message saying what's needed. reg is nil before a download; buildErr is
 // the error building the draft gave.
-func scheduleRows(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) []scheduleRow {
+func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) (msg string, cols []scheduleCol) {
 	switch {
 	case reg == nil:
-		return []scheduleRow{{Value: common.HSCScheduleNoRegatta}}
+		return common.HSCScheduleNoRegatta, nil
 	case s.Split == "":
-		return []scheduleRow{{Value: common.HSCScheduleNeedSplit}}
+		return common.HSCScheduleNeedSplit, nil
 	case buildErr != nil:
-		return []scheduleRow{{Value: buildErr.Error()}}
+		return buildErr.Error(), nil
 	}
 	n := 0
 	if d != nil {
 		n = len(d.Races)
 	}
-	out := []scheduleRow{{common.HSCScheduleRaces, strconv.Itoa(n)}}
+	cols = []scheduleCol{{Head: common.HSCScheduleRaces, Value: strconv.Itoa(n)}}
 	if n == 0 {
-		return out
+		return "", cols
 	}
 	first, last := d.Races[0], d.Races[n-1]
 	if first.Time == "" {
-		return append(out, scheduleRow{common.HSCScheduleFirst, common.HSCScheduleNeedStart})
+		return "", append(cols, scheduleCol{Head: common.HSCScheduleFirst, Value: common.HSCScheduleNeedStart})
 	}
-	out = append(out, scheduleRow{common.HSCScheduleFirst, first.Time})
+	cols = append(cols, scheduleCol{common.HSCScheduleFirst, first.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, first.Number)})
 
 	at := map[int]string{}
 	for _, r := range d.Races {
@@ -266,45 +267,59 @@ func scheduleRows(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error)
 	for _, g := range s.Centers {
 		centerAfter[g.After] = g.Minutes
 	}
-	// A break starts when the next race would have, one center after the
-	// race before it, and ends at the next race's start.
-	type event struct {
-		after int
-		row   scheduleRow
+	// Breaks and center changes that fall between two races, in race order
+	// (a break before a center change after the same race).
+	type gap struct {
+		hscGap
+		isBreak bool
 	}
-	var events []event
+	var gaps []gap
 	for _, g := range s.Breaks {
+		gaps = append(gaps, gap{g, true})
+	}
+	for _, g := range s.Centers {
+		gaps = append(gaps, gap{g, false})
+	}
+	sort.SliceStable(gaps, func(i, j int) bool {
+		if gaps[i].After != gaps[j].After {
+			return gaps[i].After < gaps[j].After
+		}
+		return gaps[i].isBreak && !gaps[j].isBreak
+	})
+	breaks, centers := 0, 0
+	for _, g := range gaps {
 		start, next := at[g.After], at[g.After+1]
 		if start == "" || next == "" {
 			continue
 		}
+		if !g.isBreak {
+			centers++
+			cols = append(cols, scheduleCol{
+				fmt.Sprintf(common.HSCScheduleCenterFormat, centers),
+				fmt.Sprintf(common.HSCScheduleMinutesFormat, g.Minutes),
+				fmt.Sprintf(common.HSCScheduleCenterDetail, g.After),
+			})
+			continue
+		}
+		// A break runs from when the next race would have started, one
+		// center after the race before it, to the next race's start.
 		c := center
 		if m, ok := centerAfter[g.After]; ok {
 			c = m
 		}
 		t, _ := time.Parse("15:04", start)
-		events = append(events, event{g.After, scheduleRow{
-			fmt.Sprintf(common.HSCScheduleBreakKey, g.After),
-			fmt.Sprintf(common.HSCScheduleBreakFormat, t.Add(time.Duration(c)*time.Minute).Format("15:04"), next, g.Minutes),
-		}})
+		breaks++
+		cols = append(cols, scheduleCol{
+			fmt.Sprintf(common.HSCScheduleBreakFormat, breaks),
+			fmt.Sprintf(common.HSCScheduleSpanFormat, t.Add(time.Duration(c)*time.Minute).Format("15:04"), next),
+			fmt.Sprintf(common.HSCScheduleBreakDetail, g.After, g.Minutes),
+		})
 	}
-	for _, g := range s.Centers {
-		if next := at[g.After+1]; at[g.After] != "" && next != "" {
-			events = append(events, event{g.After, scheduleRow{
-				fmt.Sprintf(common.HSCScheduleCenterKey, g.After),
-				fmt.Sprintf(common.HSCScheduleCenterFormat, g.Minutes, g.After+1, next),
-			}})
-		}
-	}
-	sort.SliceStable(events, func(i, j int) bool { return events[i].after < events[j].after })
-	for _, e := range events {
-		out = append(out, e.row)
-	}
-	out = append(out, scheduleRow{common.HSCScheduleLast, fmt.Sprintf(common.HSCScheduleLastFormat, last.Time, last.Number)})
+	cols = append(cols, scheduleCol{common.HSCScheduleLast, last.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, last.Number)})
 	if len(d.Notes.UnusedTiming) > 0 {
-		out = append(out, scheduleRow{common.HSCScheduleIgnored, fmt.Sprintf(common.HSCScheduleIgnoredFormat, nums(d.Notes.UnusedTiming))})
+		cols = append(cols, scheduleCol{common.HSCScheduleIgnored, "#" + nums(d.Notes.UnusedTiming), common.HSCScheduleIgnoredDetail})
 	}
-	return out
+	return "", cols
 }
 
 // regattaCounts is what the download status line reports.

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -400,24 +402,24 @@ func TestHSCCountsText(t *testing.T) {
 	}
 }
 
-func TestHSCScheduleRows(t *testing.T) {
+func TestHSCScheduleTable(t *testing.T) {
 	reg := &hsc.Regatta{}
 	flights := hscSettings{Split: common.HSCFlights}
-	msg := func(m string) []scheduleRow { return []scheduleRow{{Value: m}} }
 	for _, c := range []struct {
 		name string
 		reg  *hsc.Regatta
 		s    hscSettings
 		d    *hsc.Draft
 		err  error
-		want []scheduleRow
+		msg  string
+		cols []scheduleCol
 	}{
-		{"no regatta", nil, flights, nil, nil, msg(common.HSCScheduleNoRegatta)},
-		{"no split", reg, hscSettings{}, nil, nil, msg(common.HSCScheduleNeedSplit)},
-		{"build error", reg, flights, nil, errors.New("bad start"), msg("bad start")},
-		{"no races", reg, flights, &hsc.Draft{}, nil, []scheduleRow{{"Races", "0"}}},
-		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil,
-			[]scheduleRow{{"Races", "2"}, {"1st race", common.HSCScheduleNeedStart}}},
+		{"no regatta", nil, flights, nil, nil, common.HSCScheduleNoRegatta, nil},
+		{"no split", reg, hscSettings{}, nil, nil, common.HSCScheduleNeedSplit, nil},
+		{"build error", reg, flights, nil, errors.New("bad start"), "bad start", nil},
+		{"no races", reg, flights, &hsc.Draft{}, nil, "", []scheduleCol{{Head: "Races", Value: "0"}}},
+		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil, "",
+			[]scheduleCol{{Head: "Races", Value: "2"}, {Head: "1st Race", Value: common.HSCScheduleNeedStart}}},
 		{"times", reg,
 			// Default 7-minute center; 9 after race 1; a 30-minute break
 			// after race 2; a break after race 4 that has no race after it.
@@ -425,30 +427,54 @@ func TestHSCScheduleRows(t *testing.T) {
 			&hsc.Draft{
 				Races: []hsc.Race{{Number: 1, Time: "08:30"}, {Number: 2, Time: "08:39"}, {Number: 3, Time: "09:16"}, {Number: 4, Time: "09:23"}},
 				Notes: hsc.Notes{UnusedTiming: []int{4, 9}},
-			}, nil,
-			[]scheduleRow{
-				{"Races", "4"},
-				{"1st race", "08:30"},
-				{"Center after #1", "9 min, race #2 at 08:39"},
-				{"Break after #2", "08:46 to 09:16 (30 min)"},
-				{"Last race", "09:23 (#4)"},
-				{"Ignored", "no race #4, 9"},
+			}, nil, "",
+			[]scheduleCol{
+				{"Races", "4", ""},
+				{"1st Race", "08:30", "#1"},
+				{"Center 1", "9 min", "after #1"},
+				{"Break 1", "08:46-09:16", "after #2, 30 min"},
+				{"Last Race", "09:23", "#4"},
+				{"Ignored", "#4, 9", "no such race"},
 			}},
-		{"break after a center change", reg,
-			hscSettings{Split: common.HSCFlights, Center: 5, Breaks: []hscGap{{After: 1, Minutes: 20}}, Centers: []hscGap{{After: 1, Minutes: 10}}},
-			&hsc.Draft{Races: []hsc.Race{{Number: 1, Time: "08:00"}, {Number: 2, Time: "08:30"}}}, nil,
-			[]scheduleRow{
-				{"Races", "2"},
-				{"1st race", "08:00"},
-				{"Break after #1", "08:10 to 08:30 (20 min)"},
-				{"Center after #1", "10 min, race #2 at 08:30"},
-				{"Last race", "08:30 (#2)"},
+		{"break and center after the same race", reg,
+			hscSettings{Split: common.HSCFlights, Center: 5, Breaks: []hscGap{{After: 2, Minutes: 15}, {After: 1, Minutes: 20}}, Centers: []hscGap{{After: 1, Minutes: 10}}},
+			&hsc.Draft{Races: []hsc.Race{{Number: 1, Time: "08:00"}, {Number: 2, Time: "08:30"}, {Number: 3, Time: "08:50"}}}, nil, "",
+			[]scheduleCol{
+				{"Races", "3", ""},
+				{"1st Race", "08:00", "#1"},
+				{"Break 1", "08:10-08:30", "after #1, 20 min"},
+				{"Center 1", "10 min", "after #1"},
+				{"Break 2", "08:35-08:50", "after #2, 15 min"},
+				{"Last Race", "08:50", "#3"},
 			}},
 	} {
-		if got := scheduleRows(c.reg, c.s, c.d, c.err); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		msg, cols := scheduleTable(c.reg, c.s, c.d, c.err)
+		if msg != c.msg || !reflect.DeepEqual(cols, c.cols) {
+			t.Errorf("%s:\n got %q %q\nwant %q %q", c.name, msg, cols, c.msg, c.cols)
 		}
 	}
+}
+
+// scheduleShown reads the schedule band as "Head=Value/Detail | ...", or
+// its message.
+func scheduleShown(v *hscView) string {
+	if len(v.schedule.Objects) != 1 {
+		return fmt.Sprintf("%d objects", len(v.schedule.Objects))
+	}
+	if l, ok := v.schedule.Objects[0].(*widget.Label); ok {
+		return l.Text
+	}
+	row := v.schedule.Objects[0].(*container.Scroll).Content.(*fyne.Container)
+	var cols []string
+	for _, o := range row.Objects {
+		col, ok := o.(*fyne.Container)
+		if !ok {
+			continue // separator
+		}
+		l := func(i int) string { return col.Objects[i].(*widget.Label).Text }
+		cols = append(cols, l(0)+"="+l(1)+"/"+l(2))
+	}
+	return strings.Join(cols, " | ")
 }
 
 // The schedule band follows the Format & Times fields as they change,
@@ -456,52 +482,54 @@ func TestHSCScheduleRows(t *testing.T) {
 func TestHSCScheduleFollowsFields(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	shown := func() string {
-		var lines []string
-		objs := v.schedule.Objects
-		for i := 0; i+1 < len(objs); i += 2 {
-			k, val := objs[i].(*widget.Label).Text, objs[i+1].(*widget.Label).Text
-			if k != "" {
-				val = k + ": " + val
-			}
-			lines = append(lines, val)
-		}
-		return strings.Join(lines, " | ")
-	}
-	if got := shown(); got != common.HSCScheduleNoRegatta {
+	if got := scheduleShown(v); got != common.HSCScheduleNoRegatta {
 		t.Errorf("before download: %q", got)
 	}
 	loadTestRegatta(t, v)
 	if v.center.Text != "7" {
 		t.Errorf("center field = %q, want the default 7", v.center.Text)
 	}
-	if got := shown(); got != common.HSCScheduleNeedSplit {
+	if got := scheduleShown(v); got != common.HSCScheduleNeedSplit {
 		t.Errorf("before flights/heats: %q", got)
 	}
 	v.split.SetSelected(common.HSCFlights)
-	if got := shown(); got != "Races: 2 | 1st race: "+common.HSCScheduleNeedStart {
+	if got := scheduleShown(v); got != "Races=2/ | 1st Race="+common.HSCScheduleNeedStart+"/" {
 		t.Errorf("before a start: %q", got)
 	}
 	v.firstStart.SetText("08:30")
-	if got := shown(); got != "Races: 2 | 1st race: 08:30 | Last race: 08:37 (#2)" {
+	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
 		t.Errorf("default center: %q", got)
 	}
 	v.center.SetText("10")
-	if got := shown(); got != "Races: 2 | 1st race: 08:30 | Last race: 08:40 (#2)" {
+	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:40/#2" {
 		t.Errorf("center 10: %q", got)
 	}
 	v.center.SetText("") // blank falls back to the default
-	if got := shown(); got != "Races: 2 | 1st race: 08:30 | Last race: 08:37 (#2)" {
+	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
 		t.Errorf("blank center: %q", got)
 	}
 	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
 	v.breaks.changed()
-	if got := shown(); got != "Races: 2 | 1st race: 08:30 | Break after #1: 08:37 to 08:57 (20 min) | Last race: 08:57 (#2)" {
+	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Break 1=08:37-08:57/after #1, 20 min | Last Race=08:57/#2" {
 		t.Errorf("with a break: %q", got)
 	}
 	v.firstStart.SetText("8:3x")
-	if got := shown(); !strings.HasPrefix(got, "The draft couldn't be built:") {
+	if got := scheduleShown(v); !strings.HasPrefix(got, "The draft couldn't be built:") {
 		t.Errorf("bad start: %q", got)
+	}
+}
+
+// Opening the HSC grows the window to hscHeight, and never shrinks one
+// already taller.
+func TestHSCWindowHeight(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	if h := r.window.Canvas().Size().Height; h < hscHeight {
+		t.Errorf("height = %v, want at least %v", h, hscHeight)
+	}
+	r.window.Resize(fyne.NewSize(1000, 950))
+	r.startHeatSheetCreator()
+	if s := r.window.Canvas().Size(); s.Height < 950 || s.Width < 1000 {
+		t.Errorf("reopened at %v, want 1000x950 kept", s)
 	}
 }
 
