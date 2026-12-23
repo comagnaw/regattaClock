@@ -216,6 +216,19 @@ the same HSC window.
      list (`schools.json`) once. **Write heat sheet…** saves a sheet in the
      standard layout. A proposed race plan (races, lanes, times, following
      the patterns in the mapping doc) is an option, not the default.
+   - *Decided (author, 2026-12-23): the HSC chooses flights or heats.* The
+     window asks, for each regatta, whether events too big for one race are
+     split into **flights** or **heats**:
+     - **Flights** are the usual early-season choice. They give crews
+       competitive practice, but produce no seeding or ranking, and there
+       are no finals after them.
+     - **Heats** feed later rounds (semi-finals and finals). That's where
+       seeds matter most, and where progressions (HSC v3) eventually come
+       in.
+
+     The draft logic already takes this as `Options.SplitLabel` ("Flight"
+     or "Heat"); the window turns it into a required choice rather than a
+     default.
    - *Decided (author, 2026-12-23): the draft is a plain `.xlsx`,* not the
      macro workbook. It's a single `Heat Sheet` worksheet of values, in the
      layout of `examples/Heat Sheet Input Examples.xlsx`, with no formulas
