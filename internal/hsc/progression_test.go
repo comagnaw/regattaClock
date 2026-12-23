@@ -26,11 +26,17 @@ func summaries(d Draft) []string {
 	return out
 }
 
-// sources is a race's lane info, lanes 1-6.
+// sources is a race's lanes 1-6 as "place race": the place written in the
+// school row and the race it comes from in the info row.
 func sources(r Race) []string {
 	var out []string
 	for lane := 1; lane <= Lanes; lane++ {
-		out = append(out, r.Lanes[lane].Info)
+		l := r.Lanes[lane]
+		if !l.Placeholder {
+			out = append(out, "not a placeholder: "+l.School)
+			continue
+		}
+		out = append(out, l.School+" "+l.Info)
 	}
 	return out
 }
@@ -62,9 +68,12 @@ func TestHeatsTwoHeatsWithPetiteFinal(t *testing.T) {
 	}
 	for _, r := range d.Races[2:] {
 		for lane := 1; lane <= Lanes; lane++ {
-			if l := r.Lanes[lane]; l.School != "" || l.EntryID != 0 || l.Rower != "" {
+			if l := r.Lanes[lane]; !l.Placeholder || l.EntryID != 0 || l.Rower != "" {
 				t.Errorf("race %d lane %d holds a boat: %+v", r.Number, lane, l)
 			}
+		}
+		if r.Boats() != 0 {
+			t.Errorf("race %d counts %d boats, want placeholders not counted", r.Number, r.Boats())
 		}
 	}
 	if len(d.Notes.SingleBoatRaces) != 0 {

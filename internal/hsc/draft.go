@@ -95,7 +95,7 @@ type Race struct {
 func (r Race) Boats() int {
 	n := 0
 	for _, l := range r.Lanes[1:] {
-		if l.School != "" {
+		if l.School != "" && !l.Placeholder {
 			n++
 		}
 	}
@@ -109,11 +109,17 @@ type Lane struct {
 	// written to the sheet yet: tracing boats back to RC after the RD edits
 	// the sheet is step 2 of the proof of concept.
 	EntryID int
-	School  string // row 1: the school
-	// Info is row 2: the seed, when there is one; in a later round, where
-	// the lane's boat will come from ("1st Heat 2").
+	// School is row 1: the school. In a later round it holds the place the
+	// boat must finish ("1st") until the RD writes in the school.
+	School string
+	// Info is row 2: the seed, when there is one. In a later round, the
+	// race the boat comes from ("Heat 2"); it stays when the RD replaces
+	// the place with the school, as RDs have written finals by hand.
 	Info  string
 	Rower string // row 3: the stroke, "I. Surname"
+	// Placeholder marks a later-round lane not yet filled: its School is a
+	// place, not a boat.
+	Placeholder bool
 }
 
 // Notes is what the HSC operator should know about a draft: things the draft
@@ -179,7 +185,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	later := func(class string, lr laterRace) Race {
 		race := Race{Class: class, Flight: lr.label, Progression: lr.progression}
 		for i, src := range lr.lanes {
-			race.Lanes[i+1].Info = src.String()
+			race.Lanes[i+1] = Lane{School: ordinal(src.place), Info: src.from(), Placeholder: true}
 		}
 		return race
 	}

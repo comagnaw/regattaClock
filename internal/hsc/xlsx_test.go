@@ -244,18 +244,26 @@ func TestWriteHeatsReadsBack(t *testing.T) {
 	}
 	for i, want := range d.Races {
 		race := got.Races[i]
+		// The app reads a placeholder's place as a school until the RD
+		// writes in the boat, so it counts every filled lane.
+		lanes := 0
+		for _, l := range want.Lanes[1:] {
+			if l.School != "" {
+				lanes++
+			}
+		}
 		if race.FlightInfo != want.Flight || race.Progression != want.Progression ||
-			race.ScheduledTime != want.Time || race.BoatCount != want.Boats() {
+			race.ScheduledTime != want.Time || race.BoatCount != lanes {
 			t.Errorf("race %d read as %q [%q] %q %d boats, want %q [%q] %q %d", want.Number,
 				race.FlightInfo, race.Progression, race.ScheduledTime, race.BoatCount,
-				want.Flight, want.Progression, want.Time, want.Boats())
+				want.Flight, want.Progression, want.Time, lanes)
 		}
 	}
-	// A later round's lanes name where its boats come from, but read as
-	// empty: no school.
+	// A later round's lanes have the place in the school row and the race
+	// it comes from under it.
 	final := got.Races[len(got.Races)-1]
-	if final.FlightInfo != "Final" || final.BoatCount != 0 || len(final.Lanes) != 0 {
-		t.Errorf("final read as %q with %d boats, lanes %v", final.FlightInfo, final.BoatCount, final.Lanes)
+	if l := final.Lanes[3]; final.FlightInfo != "Final" || l.SchoolName != "1st" || l.AdditionalInfo != "Semi Final 1" {
+		t.Errorf("final read as %q, lane 3 %+v", final.FlightInfo, l)
 	}
 	if got.Races[0].Progression != "Top 3 to Semi Final" {
 		t.Errorf("heat 1 progression = %q", got.Races[0].Progression)
