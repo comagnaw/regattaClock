@@ -588,3 +588,87 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 		}
 	}
 }
+
+// detailText is every label's text in an event split's right pane, joined.
+func detailText(s *eventSplit) string {
+	var out []string
+	var walk func(o fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Label:
+			if w.Text != "" {
+				out = append(out, w.Text)
+			}
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(s.detail.Content)
+	return strings.Join(out, " | ")
+}
+
+// The Seeds tab lists events on the left; choosing one shows its entries on
+// the right, and its seeded count follows the seeds typed.
+func TestHSCSeedsSplit(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	if got := detailText(v.seedSplit); got != common.HSCSeedsEmpty {
+		t.Errorf("before download: %q", got)
+	}
+	loadTestRegatta(t, v)
+	if n := v.seedSplit.list.Length(); n != 2 {
+		t.Fatalf("events listed = %d, want 2", n)
+	}
+	if got := detailText(v.seedSplit); !strings.HasPrefix(got, "W-Jr-1x - 3 entries, 1 scratched") || !strings.Contains(got, "A. Stone") {
+		t.Errorf("first event = %q", got)
+	}
+	v.seedSplit.list.Select(1)
+	if got := detailText(v.seedSplit); !strings.HasPrefix(got, "M-2x - 1 entry") || strings.Contains(got, "A. Stone") {
+		t.Errorf("second event = %q", got)
+	}
+	name, sub := "", ""
+	item := func() {
+		o := v.seedSplit.list.CreateItem()
+		v.seedSplit.list.UpdateItem(1, o)
+		rows := o.(*fyne.Container).Objects
+		name, sub = rows[0].(*widget.Label).Text, rows[1].(*widget.Label).Text
+	}
+	item()
+	if name != "M-2x" || sub != "1 entry, 0 seeded" {
+		t.Errorf("item = %q / %q", name, sub)
+	}
+	v.seedEntry(21).SetText("1")
+	item()
+	if sub != "1 entry, 1 seeded" {
+		t.Errorf("after a seed: %q", sub)
+	}
+}
+
+// The Draft tab lists the draft's events with their races; the event on
+// show stays chosen when the draft is rebuilt.
+func TestHSCDraftSplit(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.preview()
+	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
+		t.Fatalf("draft events = %+v", v.draftEvents)
+	}
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00 | Lane 1") || !strings.Contains(got, "A. Stone") {
+		t.Errorf("first event = %q", got)
+	}
+	v.draftSplit.list.Select(1)
+	v.preview() // rebuilt: M-2x stays on show
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:07") || !strings.Contains(got, "D. Brook") {
+		t.Errorf("after a rebuild = %q", got)
+	}
+	v.firstStart.SetText("8:xx")
+	v.preview() // no draft: nothing listed
+	if len(v.draftEvents) != 0 || v.draftSplit.list.Length() != 0 {
+		t.Errorf("events after a failed draft = %d", len(v.draftEvents))
+	}
+}

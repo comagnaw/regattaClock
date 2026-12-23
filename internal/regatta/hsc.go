@@ -62,7 +62,8 @@ type hscView struct {
 	schoolLabel *widget.Label
 
 	// Seeds tab.
-	seeds *fyne.Container
+	seedSplit *eventSplit
+	seedEvent int // the event on show, an index into regatta.Events
 
 	// Format & Times tab.
 	split      *widget.RadioGroup
@@ -74,9 +75,11 @@ type hscView struct {
 	centers    *gapRows
 
 	// Draft tab.
-	draftBand  *infoBand // races, boats and notes
-	draftRaces *widget.List
-	draft      *hsc.Draft
+	draftBand   *infoBand // races, boats and notes
+	draftSplit  *eventSplit
+	draftEvents []draftEvent // the draft's events, in race order
+	draftEvent  string       // the class on show, kept across rebuilds
+	draft       *hsc.Draft
 
 	tabs *container.AppTabs
 }
@@ -288,52 +291,80 @@ func (v *hscView) loaded(id string, reg hsc.Regatta) {
 // --- Seeds tab --------------------------------------------------------------
 
 func (v *hscView) seedsTab() fyne.CanvasObject {
-	v.seeds = container.NewVBox(text.Wrapping(common.HSCSeedsEmpty))
-	return container.NewVScroll(container.NewVBox(text.NoteWrapping(common.HSCSeedsNote), v.seeds))
-}
-
-// fillSeeds lists the downloaded regatta's events, each with its entries and
-// a seed field per racing entry.
-func (v *hscView) fillSeeds() {
-	v.seeds.RemoveAll()
-	if v.regatta == nil {
-		v.seeds.Add(text.Wrapping(common.HSCSeedsEmpty))
-		return
-	}
-	// Every event is shown open, a bold heading over its entries: no
-	// accordion. A closed accordion section is hidden, and hidden text isn't
-	// always repainted when the theme changes, so a section opened later
-	// could keep the other theme's text colour.
-	for i, ev := range v.regatta.Events {
-		scratched := 0
-		grid := container.NewGridWithColumns(3,
-			text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader))
-		for _, e := range ev.Entries {
-			school := e.School
-			if v.schoolList != nil {
-				if m := v.schoolList.Match(e.School); m.Known {
-					school = m.School
+	v.seedSplit = newEventSplit(
+		func() int {
+			if v.regatta == nil {
+				return 0
+			}
+			return len(v.regatta.Events)
+		},
+		func(i int) (string, string) {
+			ev := v.regatta.Events[i]
+			racing, seeded := 0, 0
+			for _, e := range ev.Entries {
+				if e.Scratched {
+					continue
+				}
+				racing++
+				if _, ok := v.settings.Seeds[e.ID]; ok {
+					seeded++
 				}
 			}
-			grid.Add(text.Truncating(school))
-			grid.Add(text.Truncating(e.Stroke))
-			if e.Scratched {
-				scratched++
-				grid.Add(text.Note(common.HSCScratched))
-				continue
-			}
-			grid.Add(v.seedEntry(e.ID))
-		}
-		title := fmt.Sprintf(common.HSCEventTitleFormat, ev.Class, entriesText(len(ev.Entries)))
-		if scratched > 0 {
-			title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
-		}
-		if i > 0 {
-			v.seeds.Add(widget.NewSeparator())
-		}
-		v.seeds.Add(text.BoldLabel(title))
-		v.seeds.Add(grid)
+			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
+		},
+		func(i int) { v.seedEvent = i; v.showSeedEvent() },
+	)
+	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
+	return container.NewBorder(text.NoteWrapping(common.HSCSeedsNote), nil, nil, nil, v.seedSplit.split)
+}
+
+// fillSeeds lists the downloaded regatta's events on the left and shows the
+// chosen one's entries, with a seed field each, on the right.
+func (v *hscView) fillSeeds() {
+	if v.regatta == nil {
+		v.seedSplit.list.UnselectAll()
+		v.seedSplit.list.Refresh()
+		v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
+		return
 	}
+	if v.seedEvent >= len(v.regatta.Events) {
+		v.seedEvent = 0
+	}
+	v.seedSplit.list.Refresh()
+	v.seedSplit.list.Select(v.seedEvent) // shows it
+	v.showSeedEvent()
+}
+
+// showSeedEvent fills the right pane with the chosen event's entries.
+func (v *hscView) showSeedEvent() {
+	if v.regatta == nil || v.seedEvent >= len(v.regatta.Events) {
+		return
+	}
+	ev := v.regatta.Events[v.seedEvent]
+	scratched := 0
+	grid := container.NewGridWithColumns(3,
+		text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader))
+	for _, e := range ev.Entries {
+		school := e.School
+		if v.schoolList != nil {
+			if m := v.schoolList.Match(e.School); m.Known {
+				school = m.School
+			}
+		}
+		grid.Add(text.Truncating(school))
+		grid.Add(text.Truncating(e.Stroke))
+		if e.Scratched {
+			scratched++
+			grid.Add(text.Note(common.HSCScratched))
+			continue
+		}
+		grid.Add(v.seedEntry(e.ID))
+	}
+	title := fmt.Sprintf(common.HSCEventTitleFormat, ev.Class, entriesText(len(ev.Entries)))
+	if scratched > 0 {
+		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
+	}
+	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), grid))
 }
 
 // seedEntry is one entry's seed field, saved for the regatta as it changes.
@@ -357,6 +388,7 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 			delete(v.settings.Seeds, entryID)
 		}
 		v.save()
+		v.seedSplit.list.RefreshItem(v.seedEvent) // its seeded count
 	}
 	return e
 }
@@ -585,33 +617,156 @@ func (v *hscView) save() {
 func (v *hscView) draftTab() fyne.CanvasObject {
 	v.draftBand = newInfoBand()
 	v.draftBand.show(common.HSCDraftEmpty, nil)
-	v.draftRaces = widget.NewList(
-		func() int {
-			if v.draft == nil {
-				return 0
+	v.draftSplit = newEventSplit(
+		func() int { return len(v.draftEvents) },
+		func(i int) (string, string) {
+			ev := v.draftEvents[i]
+			nums := make([]int, len(ev.races))
+			for k, r := range ev.races {
+				nums[k] = r.Number
 			}
-			return len(v.draft.Races)
+			return ev.class, fmt.Sprintf(common.HSCEventRacesFormat, racesText(len(ev.races)), raceList(nums))
 		},
-		func() fyne.CanvasObject { return text.Truncating("") },
-		func(i widget.ListItemID, o fyne.CanvasObject) {
-			if v.draft == nil || i >= len(v.draft.Races) {
-				return
-			}
-			race := v.draft.Races[i]
-			t := race.Time
-			if t == "" {
-				t = common.HSCNoTime
-			}
-			o.(*widget.Label).SetText(fmt.Sprintf(common.HSCRaceRowFormat, race.Number, t, race.Class, race.Flight, boatsText(race.Boats())))
-		},
+		func(i int) { v.draftEvent = v.draftEvents[i].class; v.showDraftEvent(i) },
 	)
 	write := widget.NewButton(common.HSCWriteButton, v.write)
 	write.Importance = widget.HighImportance
 
-	// Races, boats and notes stay pinned above the race list.
+	// Races, boats and notes stay pinned above the events and their lanes.
 	top := container.NewVBox(v.draftBand.band, container.NewHBox(write))
-	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRaces)
+	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	return v.draftBand.parent
+}
+
+// draftEvent is one event of the draft and its races, first round and
+// later rounds alike.
+type draftEvent struct {
+	class string
+	races []hsc.Race
+}
+
+// groupDraft gathers the draft's races by event, in the order each event
+// first races.
+func groupDraft(d *hsc.Draft) []draftEvent {
+	var out []draftEvent
+	at := map[string]int{}
+	for _, r := range d.Races {
+		i, ok := at[r.Class]
+		if !ok {
+			i = len(out)
+			at[r.Class] = i
+			out = append(out, draftEvent{class: r.Class})
+		}
+		out[i].races = append(out[i].races, r)
+	}
+	return out
+}
+
+// fillDraft lists the draft's events on the left, keeping the event on show
+// if the new draft still has it.
+func (v *hscView) fillDraft() {
+	v.draftEvents = nil
+	if v.draft != nil {
+		v.draftEvents = groupDraft(v.draft)
+	}
+	v.draftSplit.list.Refresh()
+	if len(v.draftEvents) == 0 {
+		v.draftSplit.list.UnselectAll()
+		v.draftSplit.show(nil)
+		return
+	}
+	sel := 0
+	for i, ev := range v.draftEvents {
+		if ev.class == v.draftEvent {
+			sel = i
+		}
+	}
+	v.draftSplit.list.Select(sel)
+	v.showDraftEvent(sel)
+}
+
+// showDraftEvent fills the right pane with an event's races, each with its
+// six lanes: school, info and rower, as the sheet has them.
+func (v *hscView) showDraftEvent(i int) {
+	if i >= len(v.draftEvents) {
+		return
+	}
+	box := container.NewVBox()
+	for k, r := range v.draftEvents[i].races {
+		if k > 0 {
+			box.Add(widget.NewSeparator())
+		}
+		t := r.Time
+		if t == "" {
+			t = common.HSCNoTime
+		}
+		box.Add(text.BoldLabel(strings.TrimSpace(fmt.Sprintf(common.HSCRaceHeadFormat, r.Number, t, r.Flight))))
+		if r.Progression != "" {
+			box.Add(text.Note(r.Progression))
+		}
+		lanes := container.NewGridWithColumns(hsc.Lanes)
+		for lane := 1; lane <= hsc.Lanes; lane++ {
+			lanes.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
+		}
+		for row := range 3 {
+			for lane := 1; lane <= hsc.Lanes; lane++ {
+				l := r.Lanes[lane]
+				switch row {
+				case 0:
+					lanes.Add(text.Truncating(l.School))
+				case 1:
+					lanes.Add(text.Truncating(l.Info))
+				default:
+					lanes.Add(text.Note(l.Rower))
+				}
+			}
+		}
+		box.Add(lanes)
+	}
+	v.draftSplit.show(box)
+}
+
+// eventSplit is a list of events on the left and the chosen one's detail on
+// the right, so a big regatta is one click per event instead of a long
+// scroll.
+type eventSplit struct {
+	list   *widget.List
+	detail *container.Scroll
+	split  *container.Split
+}
+
+// newEventSplit builds the split. item gives an event's name and a line
+// under it; selected is called when an event is chosen.
+func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
+	s := &eventSplit{}
+	s.list = widget.NewList(
+		length,
+		func() fyne.CanvasObject { return container.NewVBox(text.BoldLabel(""), text.Note("")) },
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			if i >= length() {
+				return
+			}
+			name, sub := item(i)
+			rows := o.(*fyne.Container).Objects
+			rows[0].(*widget.Label).SetText(name)
+			rows[1].(*widget.Label).SetText(sub)
+		},
+	)
+	s.list.OnSelected = func(i widget.ListItemID) { selected(i) }
+	s.detail = container.NewVScroll(text.Wrapping(common.HSCPickEvent))
+	s.split = container.NewHSplit(s.list, s.detail)
+	s.split.Offset = 0.3
+	return s
+}
+
+// show puts o in the right pane, scrolled to the top; nil empties it.
+func (s *eventSplit) show(o fyne.CanvasObject) {
+	if o == nil {
+		o = container.NewVBox()
+	}
+	s.detail.Content = o
+	s.detail.ScrollToTop()
+	s.detail.Refresh()
 }
 
 // build drafts the heat sheet from the download and the settings, or returns
@@ -660,12 +815,12 @@ func (v *hscView) preview() {
 	if err != nil {
 		v.draft = nil
 		v.draftBand.show(err.Error(), nil)
-		v.draftRaces.Refresh()
+		v.fillDraft()
 		return
 	}
 	v.draft = d
 	v.draftBand.show("", draftTable(d))
-	v.draftRaces.Refresh()
+	v.fillDraft()
 }
 
 // write builds the draft and saves it where the operator chooses.
@@ -703,6 +858,14 @@ func entriesText(n int) string {
 		return common.HSCOneEntry
 	}
 	return fmt.Sprintf(common.HSCEntriesFormat, n)
+}
+
+// racesText is "1 race" or "N races".
+func racesText(n int) string {
+	if n == 1 {
+		return common.HSCOneRace
+	}
+	return fmt.Sprintf(common.HSCRacesFormat, n)
 }
 
 // boatsText is "1 boat" or "N boats".
