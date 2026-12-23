@@ -29,6 +29,10 @@ HSC input that starts blank, not RC's `seed` (a boat letter); every entry
 can be named by its stroke; schools match through the HSC's school list once
 RC's spellings are added as aliases.
 
+**Proof-of-concept plan (2026-12-22):** the Excel heat sheet is a required
+output, and the HSC starts as a generator and reconciler for it. The plan
+for testing that, step by step, is in "Proof-of-concept plan" below.
+
 ## Decisions made (author, 2026-09-16)
 
 - **Shape:** standalone persona, not a sidecar — matches the author's
@@ -39,7 +43,9 @@ RC's spellings are added as aliases.
   [regattacentral-integration.md](../regattacentral-integration.md)'s
   matching Phase C open item, the same way.
 - **Editing UI: not decided by discussion — decided by a feasibility
-  spike.** The author floated two shapes — an in-app table/draggable-cell
+  spike.** *Superseded on 2026-12-22: the Excel heat sheet is now a
+  required output and the in-app editor an optional later step. See
+  "Proof-of-concept plan".* The author floated two shapes — an in-app table/draggable-cell
   authoring UI (Phase C's original sketch, retires Excel) vs. generating
   a formatted Excel Heat Sheet that executives keep editing by hand, with
   HSC reconciling hand-edits back against its RC-sourced record — and
@@ -111,9 +117,126 @@ writer of that file (one-writer-per-file, the same invariant every other
 persona in this codebase respects); HSC produces an *input* the RD
 applies through machinery that already exists.
 
+## Proof-of-concept plan (2026-12-22)
+
+### What changed
+
+- **The Excel heat sheet is a required output.** RC's write path still
+  doesn't work, and coaches receive the heat sheet as the spreadsheet. So
+  whatever else the HSC does, it must produce the sheet in the standard
+  layout.
+- **The HSC starts as a generator and reconciler, not an editor.** Its
+  first run downloads RC and groups the entries into events in a new
+  sheet. The RD then edits that sheet in Excel as today: moving entries,
+  merging events, setting lanes and times to meet requests.
+- **RC keeps changing during the week** as entries finalize. A later RC
+  download has to be checked against the sheet the RD has edited since,
+  not against the last download.
+- **An in-app drag-and-drop editor becomes optional.** It would edit the
+  same sheet, not replace it. The Fyne spike below stays, but moves to
+  the last step.
+
+Which workflow the HSC follows inside regattaClock is still open. These
+proofs of concept are how we find out, using the RC downloads and real
+heat sheets already captured for Polar Bear and Al Urquia (see
+[hsc-rc-data-mapping.md](../hsc-rc-data-mapping.md)).
+
+### Who owns what
+
+- **The sheet owns placement:** which race a boat is in, its lane, merged
+  events, race order and times. Once the RD has edited the sheet, nothing
+  the HSC does moves a boat.
+- **RC owns who is entered:** entries, crews, and withdrawals.
+- **The HSC owns the school list and seeds,** both HSC inputs (see the
+  mapping doc).
+
+A re-sync combines the two. That only works if every boat in the sheet
+can be traced back to its RC entry after the RD has edited it. The stroke
+name alone can't do that, because it changes when the crew changes.
+
+### Steps
+
+Each step answers one question before the next starts. Steps 1–3 are
+command-line prototypes in `cmd/hsdraft`, not a persona; the persona UI
+comes once the workflow is proven.
+
+1. **Draft: can RC become a usable first sheet?**
+   - *Build:* `hsdraft` reads an RC download, the HSC's `schools.json` and
+     an optional seeds file, and writes a sheet in the standard layout.
+     Entries are grouped into events and named by school and stroke
+     (`I. Surname`). A proposed race plan (races, lanes, times, following
+     the patterns in the mapping doc) is an option, not the default.
+   - *Test:* the app's heat sheet reader opens the draft without errors,
+     and every RC entry appears once. Compare with the real Polar Bear and
+     Al Urquia sheets.
+   - *Passes if:* the RD would rather start from the draft than from a
+     blank sheet.
+2. **Identity: can each boat still be traced to its RC entry after the RD
+   edits the sheet?** This is the step most likely to fail, and the rest
+   depend on it.
+   - *Build:* the draft carries each boat's RC entry ID, and
+     `hsdraft check` reads an edited sheet and matches every boat to an
+     entry. Candidate markers to try:
+     - an ID in a hidden column on the boat's own row, which travels when
+       the RD moves whole rows;
+     - matching on what's visible (event, school, stroke name), with the
+       ID as a hint;
+     - a hidden sheet listing the IDs. It's safest for the layout but
+       goes stale when boats move, so it can only support matching.
+
+     The standard layout and the reader must stay unchanged: the reader
+     has to read the draft exactly as it reads today's sheets.
+   - *Test:* the RD edits a draft the way they really work, in desktop
+     Excel and in Excel for the web through OneDrive. That means moving
+     and swapping boats, cut and paste, retyping a school, inserting and
+     merging races. Then run the check.
+   - *Passes if:* every boat is matched, or flagged as unknown. No boat
+     may be matched to the wrong entry.
+   - *If it fails:* fall back to matching on what's visible and flag
+     anything ambiguous, or treat that as the signal to build the in-app
+     editor (step 4), which keeps IDs itself.
+3. **Re-sync as a report: can the HSC tell the RD what changed in RC
+   since the sheet was written?**
+   - *Build:* `hsdraft diff` compares a newer RC download with the edited
+     sheet and lists:
+     - new entries that need a place;
+     - entries withdrawn in RC but still on the sheet;
+     - crew changes that change a boat's stroke name;
+     - entries RC has moved to another event.
+
+     It writes a report and changes nothing. The RD applies the changes in
+     Excel.
+   - *Test:* simulated changes to the captured downloads, as unit tests.
+     Then real data: running `rcprobe` once a week for an upcoming
+     regatta shows how entries actually change in the weeks before.
+   - *Passes if:* the RD trusts the report enough to work from it.
+   - *Later:* writing the changes into the sheet automatically (new
+     entries added to an "unplaced" area, withdrawals marked), only once
+     the report has proved reliable.
+4. **In-app editor: is drag-and-drop worth building on top of the
+   sheet?** The Fyne spike below, run on real data from step 1, and only
+   after steps 1–3. Run it sooner if step 2 fails, or if the RD finds
+   editing in Excel is the bottleneck.
+
+### Test data and privacy
+
+- RC downloads stay in the git-ignored `internal/regattacentral/testdata/`,
+  since they hold birth dates and contact details. Drafts written from
+  them contain rower names, which is fine, but they aren't committed
+  either.
+- Committed tests use small synthetic fixtures. Checks against the real
+  downloads run locally, as the mapping analysis did.
+- No birth date, email or phone number ever reaches a draft, a report or
+  a log line.
+
 ## Fyne feasibility spike — draggable table UI
 
-**Runs before, and separately from, HSC itself.** The in-app-authoring
+*Since 2026-12-22 this is step 4 of the "Proof-of-concept plan", after the
+Excel draft, identity and re-sync steps, not the first step. It edits the
+same sheet rather than replacing Excel. The rest of this section is the
+original spike design.*
+
+**Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from
 one lane/race cell to another) at the scale of a real regatta (dozens of
@@ -179,13 +302,10 @@ avoid.
 - **Dependencies:** none. The spike touches no RC client, no persona
   registry, no `regattaData`, nothing HSC v1's own data/index layer
   depends on — it can run in parallel with, before, or fully
-  independently of that work. Per the author, it should run **first**,
-  precisely so it's answered before HSC implementation reaches the point
-  of needing it. Being new source code, it still follows the project's
-  own docs-vs-source workflow — its own branch, not a direct commit —
-  and, like all new development right now, waits for `develop`'s current
-  feature-freeze to lift (see `AGENTS.md`) unless the author decides this
-  narrowly-scoped, throwaway spike is worth an explicit exception.
+  independently of that work. Since 2026-12-22 it runs after the
+  proof-of-concept steps 1–3, not first. Being new source code, it still
+  follows the project's own docs-vs-source workflow — its own branch,
+  not a direct commit.
 
 ## Progressions — heats to semis and finals (HSC v3, deferred)
 
@@ -286,8 +406,9 @@ that reads live `finish.json`.
   - **Diff, not auto-apply**: re-pulling RC (operator-triggered, not a
     background poll — the spec describes this as something the HSC
     operator does deliberately in the run-up to the regatta, not
-    continuous sync) compares the new snapshot against the last-indexed
-    copy by RC id, and surfaces what changed (an entry moved boat class,
+    continuous sync) compares the new snapshot against the heat sheet as
+    the RD has since edited it (see "Proof-of-concept plan", step 3), by
+    RC id, and surfaces what changed (an entry moved boat class,
     a participant changed, a new registration appeared) for the operator
     to review — never applies silently.
   - **Participant/waiver filtering** — filter the pulled roster by
@@ -396,10 +517,10 @@ that reads live `finish.json`.
 
 ## High-level implementation plan
 
-**Step 0, before v1 (and before HSC has any UI to speak of): the Fyne
-feasibility spike** (see above) — resolves the editing-UI fork so v1's
-later authoring-UI work (whichever path it turns out to be) starts from
-an answered question, not an open one.
+**Step 0, before v1: the proof-of-concept plan** (see above) — the Excel
+draft, identity and re-sync prototypes, then the Fyne spike only if
+they call for it. v1's steps below are built on whichever workflow those
+prototypes prove.
 
 **v1:**
 
@@ -430,17 +551,13 @@ on, gated behind an explicit operator confirm.
 
 ## Dependencies and sequencing
 
-- **The Fyne feasibility spike has zero dependencies** and, per the
-  author, should run **first** — before HSC v1's own authoring-UI work
-  reaches the point of needing an answer. It does not block v1's
-  data/index layer (RC-pull, working-copy model, diffing), which is
-  UI-agnostic and can proceed independently if sequencing works out that
-  way, but the author's stated intent is to avoid finding this out
-  mid-build, so treat the spike as the practical first step regardless.
+- **The proof-of-concept plan has no dependencies** and is the first
+  step: it needs only RC downloads already captured with `rcprobe` and
+  the HSC's `schools.json`. The Fyne spike is now its last step, run only
+  if the Excel workflow falls short.
 - **v1: no hard blocker.** Uses only already-built, already-working
   Phase A read methods — GET calls, not the write path the investigation
-  is still debugging. Can start as soon as `develop`'s feature freeze
-  lifts.
+  is still debugging.
 - **v2: hard-gated** on
   [heatsheet-rc-pivot-investigation.md](../heatsheet-rc-pivot-investigation.md)
   concluding — the same gate [publish-destinations.md](../../publish-destinations.md)'s
@@ -468,8 +585,5 @@ on, gated behind an explicit operator confirm.
   turn comes, so nobody re-invents a second, different indexing scheme
   for the same RC ids.
 
-**No architectural blocker for HSC v1.** As with the other proposals in
-this directory, the live process constraint as of this writing is
-`develop`'s feature-freeze (see `AGENTS.md`) — implementation waits for
-that to lift. HSC v2 additionally waits on the investigation, independent
-of the freeze.
+**No architectural blocker for HSC v1, and the proof-of-concept steps can
+start now.** HSC v2 still waits on the RC write-path investigation.
