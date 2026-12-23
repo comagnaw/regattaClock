@@ -73,7 +73,20 @@ type Draft struct {
 	Name  string
 	Date  time.Time
 	Races []Race
-	Notes Notes
+	// Breaks are the breaks between races, in race order, each shown on
+	// the sheet as a bar after its race.
+	Breaks []BreakBar
+	Notes  Notes
+}
+
+// BreakBar is one break between two races. Breaks after the same race are
+// one bar, their lengths added.
+type BreakBar struct {
+	After  int // the race before the break
+	Length time.Duration
+	// Start and End are 24-hour "HH:MM": when the next race would have
+	// started, and when it does. Empty without a first start.
+	Start, End string
 }
 
 // Race is one block of the heat sheet.
@@ -273,6 +286,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		}
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
+	d.Breaks = opts.breakBars(d.Races)
 
 	for name := range unknown {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
@@ -317,6 +331,30 @@ func (o Options) validate() error {
 // schedule sets each race's start from the timing options, and returns the
 // race numbers an override or break names that no gap follows, sorted. It
 // does nothing without a first start.
+// breakBars lists the breaks that fall between two of races, one per race
+// they follow, in race order. A break after a race no race follows is left
+// out (schedule notes it).
+func (o Options) breakBars(races []Race) []BreakBar {
+	length := map[int]time.Duration{}
+	for _, b := range o.Breaks {
+		if b.After >= 1 && b.After < len(races) {
+			length[b.After] += b.Length
+		}
+	}
+	var out []BreakBar
+	for n, l := range length {
+		bar := BreakBar{After: n, Length: l}
+		// Race n+1 is races[n]: the break ends at its start.
+		if end := races[n].Time; end != "" {
+			t, _ := time.Parse("15:04", end)
+			bar.Start, bar.End = t.Add(-l).Format("15:04"), end
+		}
+		out = append(out, bar)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].After < out[j].After })
+	return out
+}
+
 func (o Options) schedule(races []Race) []int {
 	if o.FirstStart == "" {
 		return nil

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -271,5 +273,89 @@ func TestWriteHeatsReadsBack(t *testing.T) {
 	// Race 6 follows the 45 minute break after race 5.
 	if t6 := got.Races[5].ScheduledTime; t6 != "09:15" {
 		t.Errorf("race 6 starts %q, want 09:15 (08:24 + 6 + 45)", t6)
+	}
+}
+
+// Breaks after the same race are one bar; a break after the last race or a
+// race the draft doesn't have gets none.
+func TestBreakBars(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 1, 100), event(2, "W-1x", 1, 200), event(3, "M-2x", 1, 300)}}
+	breaks := []Break{
+		{After: 2, Length: 10 * time.Minute}, {After: 1, Length: 30 * time.Minute},
+		{After: 2, Length: 5 * time.Minute}, {After: 3, Length: time.Hour}, {After: 9, Length: time.Hour},
+	}
+	d, err := Build(r, Options{FirstStart: "08:00", Center: 5 * time.Minute, Breaks: breaks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []BreakBar{
+		{After: 1, Length: 30 * time.Minute, Start: "08:05", End: "08:35"},
+		{After: 2, Length: 15 * time.Minute, Start: "08:40", End: "08:55"},
+	}
+	if !reflect.DeepEqual(d.Breaks, want) {
+		t.Errorf("bars = %+v, want %+v", d.Breaks, want)
+	}
+	if got := breakText(d.Breaks[0]); got != "Break  08:05 - 08:35  (30 min)" {
+		t.Errorf("text = %q", got)
+	}
+
+	// Without a first start the bars still show, with no times.
+	d, err = Build(r, Options{Breaks: breaks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Breaks) != 2 || d.Breaks[0].Start != "" || breakText(d.Breaks[0]) != "Break  (30 min)" {
+		t.Errorf("untimed bars = %+v", d.Breaks)
+	}
+}
+
+// A bar is three rows merged across the sheet, white on blue-teal, between
+// its race and the next; the races still read back, around it.
+func TestWriteBreakBar(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 1, 100), event(2, "W-1x", 1, 200)}}
+	d, err := Build(r, Options{FirstStart: "08:00", Center: 5 * time.Minute, Breaks: []Break{{After: 1, Length: 20 * time.Minute}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "draft.xlsx")
+	if err := d.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	sh := common.HeatSheetName
+
+	// Race 1 is rows 5-7, the bar 8-10, race 2 from 11.
+	merges, _ := f.GetMergeCells(sh)
+	found := false
+	for _, m := range merges {
+		if m.GetStartAxis() == "A8" && m.GetEndAxis() == "I10" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no A8:I10 bar among merges")
+	}
+	if v, _ := f.GetCellValue(sh, "A8"); v != "Break  08:05 - 08:25  (20 min)" {
+		t.Errorf("bar text = %q", v)
+	}
+	if v, _ := f.GetCellValue(sh, "A11"); v != "2" {
+		t.Errorf("A11 = %q, want race 2 after the bar", v)
+	}
+	id, _ := f.GetCellStyle(sh, "A8")
+	st, err := f.GetStyle(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Fill.Color) == 0 || !strings.EqualFold(st.Fill.Color[0], breakFill) || st.Font == nil || !strings.EqualFold(st.Font.Color, "FFFFFF") {
+		t.Errorf("bar style fill %v font %+v, want white on %s", st.Fill.Color, st.Font, breakFill)
+	}
+
+	got := writeAndRead(t, d)
+	if len(got.Races) != 2 || got.Races[1].RaceNumber != 2 || got.Races[1].ScheduledTime != "08:25" {
+		t.Errorf("read back %d races, race 2 %+v", len(got.Races), got.Races[len(got.Races)-1].ScheduledTime)
 	}
 }

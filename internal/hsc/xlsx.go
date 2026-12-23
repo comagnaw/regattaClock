@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -30,6 +31,24 @@ const (
 )
 
 var headings = []string{"#", "Time", "Race", "Lane 1", "Lane 2", "Lane 3", "Lane 4", "Lane 5", "Lane 6"}
+
+// A break is a bar after its race, as tall as a race and merged across
+// every column (so the reader, which takes a race from column A merged on
+// its own, passes over it): white on the blue-teal RDs have used.
+const (
+	breakFill         = "156082"
+	breakFormat       = "Break  %s - %s  (%d min)"
+	breakNoTimeFormat = "Break  (%d min)"
+)
+
+// breakText is the bar's wording.
+func breakText(b BreakBar) string {
+	mins := int(b.Length / time.Minute)
+	if b.Start == "" {
+		return fmt.Sprintf(breakNoTimeFormat, mins)
+	}
+	return fmt.Sprintf(breakFormat, b.Start, b.End, mins)
+}
 
 // WriteFile saves the draft as an .xlsx workbook at path.
 func (d Draft) WriteFile(path string) error {
@@ -87,9 +106,13 @@ func (d Draft) Write(w io.Writer) error {
 	}
 	try(f.SetCellStyle(sh, fmt.Sprintf("A%d", headingRow), fmt.Sprintf("%s%d", lastColumn, headingRow), st.heading))
 
-	// Races.
-	for i, r := range d.Races {
-		top := firstRaceRow + i*rowsPerRace
+	// Races, with a break bar after any race a break follows.
+	bars := map[int]BreakBar{}
+	for _, b := range d.Breaks {
+		bars[b.After] = b
+	}
+	top := firstRaceRow
+	for _, r := range d.Races {
 		bottom := top + rowsPerRace - 1
 		a, b := fmt.Sprintf("A%d", top), fmt.Sprintf("B%d", top)
 		try(f.MergeCell(sh, a, fmt.Sprintf("A%d", bottom)))
@@ -117,6 +140,15 @@ func (d Draft) Write(w io.Writer) error {
 				}
 				try(f.SetCellStyle(sh, cell, cell, st.lane[row]))
 			}
+		}
+		top += rowsPerRace
+
+		if b, ok := bars[r.Number]; ok {
+			first, last := fmt.Sprintf("A%d", top), fmt.Sprintf("%s%d", lastColumn, top+rowsPerRace-1)
+			try(f.MergeCell(sh, first, last))
+			try(f.SetCellStr(sh, first, breakText(b)))
+			try(f.SetCellStyle(sh, first, last, st.breakBar))
+			top += rowsPerRace
 		}
 	}
 	if len(errs) > 0 {
@@ -153,8 +185,8 @@ func (d Draft) Write(w io.Writer) error {
 // race's three: [0] the top row, [1] the middle, [2] the bottom, which
 // carries the line under the race.
 type styles struct {
-	title, date, heading, number, time int
-	race, lane                         [rowsPerRace]int
+	title, date, heading, number, time, breakBar int
+	race, lane                                   [rowsPerRace]int
 }
 
 func newStyles(f *excelize.File) (styles, error) {
@@ -185,6 +217,11 @@ func newStyles(f *excelize.File) (styles, error) {
 	})
 	add(&s.number, &excelize.Style{Font: &excelize.Font{Bold: true}, Alignment: center, Border: thin("left", "right", "bottom")})
 	add(&s.time, &excelize.Style{Alignment: center, Border: thin("left", "right", "bottom")})
+	add(&s.breakBar, &excelize.Style{
+		Font: &excelize.Font{Bold: true, Size: 14, Color: "FFFFFF"}, Alignment: center,
+		Border: thin("top", "bottom", "left", "right"),
+		Fill:   excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{breakFill}},
+	})
 
 	// Row by row within a race: the class bold, the flight plain, the
 	// progression italic; in a lane the school bold, the info plain, the
