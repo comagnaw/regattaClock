@@ -459,13 +459,21 @@ func (v *hscView) onSplit(sel string) {
 	v.save()
 }
 
-// enablePetite offers Petite Finals only with heats.
+// enablePetite offers Petite Finals only with heats. Flights clear the
+// choice, so going back to heats starts with it off.
 func (v *hscView) enablePetite() {
 	if v.settings.Split == common.HSCHeats {
 		v.petite.Enable()
-	} else {
-		v.petite.Disable()
+		return
 	}
+	v.settings.PetiteFinals = false
+	if v.petite.Checked {
+		handler := v.petite.OnChanged
+		v.petite.OnChanged = nil
+		v.petite.SetChecked(false)
+		v.petite.OnChanged = handler
+	}
+	v.petite.Disable()
 }
 
 func (v *hscView) onPetite(on bool) {

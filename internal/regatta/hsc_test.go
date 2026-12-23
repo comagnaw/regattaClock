@@ -485,3 +485,34 @@ func TestHSCScheduleFollowsFields(t *testing.T) {
 		t.Errorf("bad start: %q", got)
 	}
 }
+
+// Switching back to flights clears Petite Finals, on screen and saved.
+func TestHSCFlightsClearPetite(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCHeats)
+	v.petite.SetChecked(true)
+	if !loadHSCSettings(r.App.Preferences(), "999").PetiteFinals {
+		t.Fatal("petite finals not saved with heats")
+	}
+	v.split.SetSelected(common.HSCFlights)
+	if v.petite.Checked || !v.petite.Disabled() {
+		t.Errorf("with flights: checked=%v disabled=%v, want unchecked and disabled", v.petite.Checked, v.petite.Disabled())
+	}
+	if loadHSCSettings(r.App.Preferences(), "999").PetiteFinals {
+		t.Error("petite finals still saved after switching to flights")
+	}
+	v.split.SetSelected(common.HSCHeats)
+	if v.petite.Checked || v.petite.Disabled() {
+		t.Errorf("back to heats: checked=%v disabled=%v, want unchecked and enabled", v.petite.Checked, v.petite.Disabled())
+	}
+
+	// Settings saved before this fix, flights with petite on, load cleared.
+	saveHSCSettings(r.App.Preferences(), "999", hscSettings{Split: common.HSCFlights, PetiteFinals: true})
+	v.settings = loadHSCSettings(r.App.Preferences(), "999")
+	v.loadFormatFields()
+	if v.petite.Checked || v.settings.PetiteFinals {
+		t.Errorf("loaded flights with petite: checked=%v setting=%v", v.petite.Checked, v.settings.PetiteFinals)
+	}
+}
