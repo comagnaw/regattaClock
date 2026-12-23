@@ -289,6 +289,12 @@ A new **leaf** package: a thin wrapper over a cross-platform keyring library
 (e.g. `github.com/zalando/go-keyring` → macOS Keychain, Windows Credential
 Manager, freedesktop Secret Service):
 
+> **Status (2026-12-23, `poc/heat-sheet-creator` branch):** `KeyringBackend`
+> over `github.com/zalando/go-keyring` v0.2.9 is built, and the app installs it
+> at startup in `regatta.Bootstrap`. Unit tests use a fake store; the
+> real-keychain round trip runs only with `SECRETSTORE_REAL_KEYRING=1`.
+> `cmd/rcprobe` keeps its environment-variable and file backends.
+
 ```go
 func Get(service, key string) (string, error)
 func Set(service, key, value string) error
@@ -571,8 +577,9 @@ Resolve before Phase A code (confirm against a live staff account):
 - **Rate limits / quotas** — undocumented.
 - Whether an **API-Key** (vs the password grant) is viable for a
   mostly-unattended race-day service, and how it is provisioned.
-- **Keyring library** choice and the headless-Linux fallback (`RC_*` env vars
-  vs operator file).
+- **Keyring library** choice — *resolved 2026-12-23: `github.com/zalando/go-keyring`*
+  — and the headless-Linux fallback (`RC_*` env vars vs operator file), still
+  open.
 
 Phase C / later:
 

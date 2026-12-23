@@ -4,10 +4,9 @@
 // login (see internal/regattacentral); this is the codebase's first stored
 // secret.
 //
-// The intended long-term backend is the OS keyring (macOS Keychain, Windows
-// Credential Manager, freedesktop Secret Service). That library is deliberately
-// not wired yet: a secret is addressed through the Backend interface, and until
-// the keyring lands a caller configures an EnvBackend and/or a FileBackend via
+// The app installs KeyringBackend at startup: the OS credential store (macOS
+// Keychain, Windows Credential Manager, freedesktop Secret Service). Tools such
+// as cmd/rcprobe configure an EnvBackend or a FileBackend instead, via
 // SetBackend. An unconfigured store - or a backend that cannot reach its
 // underlying store, e.g. no Secret Service on a headless Linux box - returns
 // ErrUnavailable, and the caller decides how to degrade (prompt, read a config

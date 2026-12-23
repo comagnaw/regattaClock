@@ -7,11 +7,13 @@ import (
 
 	"github.com/comagnaw/regattaClock/internal/applog"
 	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/secretstore"
 	"github.com/comagnaw/regattaClock/internal/timesync"
 )
 
 // Bootstrap wires the process-wide services both binaries need - structured
-// logging (internal/applog) and the background NTP clock-offset syncer
+// logging (internal/applog), the OS credential store for secrets
+// (internal/secretstore) and the background NTP clock-offset syncer
 // (internal/timesync) - from preferences, and returns a shutdown function the
 // caller defers.
 func Bootstrap(app fyne.App) func() {
@@ -19,6 +21,11 @@ func Bootstrap(app fyne.App) func() {
 
 	applyLoggingDefault(prefs)
 	applog.Init(prefs.Bool(common.PrefLogging), prefs.Bool(common.PrefDebug))
+
+	// Secrets (the RegattaCentral sign-in) live in the OS credential store:
+	// the macOS Keychain or Windows Credential Manager. Nothing is read here;
+	// a store that can't be reached surfaces as ErrUnavailable when used.
+	secretstore.SetBackend(secretstore.NewKeyringBackend())
 
 	// The offset is measured, never applied to the system clock. PrefNTPServers
 	// overrides the public default list (blank = defaults); under smb mode the
