@@ -60,6 +60,27 @@ func (c *Client) Organizations(ctx context.Context, regattaID string) (json.RawM
 	return c.getRaw(ctx, regattaID, "", "organizations")
 }
 
+// OrganizationParticipants lists one organization's participants in the
+// regatta - the bulk download's "organization.participants" link. Read to
+// find out whether RC reports each participant's waiver status here; the
+// response may carry personal details, so captures stay git-ignored.
+func (c *Client) OrganizationParticipants(ctx context.Context, regattaID, orgID string) (json.RawMessage, error) {
+	return c.getRaw(ctx, regattaID, "", "organizations", orgID, "participants")
+}
+
+// RegattaParticipants lists the regatta's participants, if RC serves the
+// collection (the per-participant links suggest it might).
+func (c *Client) RegattaParticipants(ctx context.Context, regattaID string) (json.RawMessage, error) {
+	return c.getRaw(ctx, regattaID, "", "participants")
+}
+
+// RegattaParticipant reads one participant in the regatta - the "self" link
+// of each organization participant. Read to find out whether RC reports the
+// participant's waiver status here. May carry personal details.
+func (c *Client) RegattaParticipant(ctx context.Context, regattaID, participantID string) (json.RawMessage, error) {
+	return c.getRaw(ctx, regattaID, "", "participants", participantID)
+}
+
 // SearchOrganizations does a partial-name lookup across the RegattaCentral
 // organization database (not scoped to a regatta).
 func (c *Client) SearchOrganizations(ctx context.Context, name string) (json.RawMessage, error) {
