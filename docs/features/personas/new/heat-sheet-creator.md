@@ -216,6 +216,25 @@ the same HSC window.
      list (`schools.json`) once. **Write heat sheet…** saves a sheet in the
      standard layout. A proposed race plan (races, lanes, times, following
      the patterns in the mapping doc) is an option, not the default.
+   - *Decided (author, 2026-12-23): the draft is a plain `.xlsx`,* not the
+     macro workbook. It's a single `Heat Sheet` worksheet of values, in the
+     layout of `examples/Heat Sheet Input Examples.xlsx`, with no formulas
+     or macros. The goal is for the HSC's heat sheet to replace the macro
+     workbook over time: its formulas and macros were a way to bring order
+     to producing the regatta's artifacts, not something to carry forward.
+   - *Progress:* the draft logic is built in `internal/hsc`:
+     - RC's responses are parsed into events and entries. Event titles
+       become boat classes ("W - Jr 1x" becomes "W-Jr-1x") and the stroke
+       label becomes "I. Surname".
+     - Each event fills one race from the middle lanes out (3, 4, 2, 5, 1,
+       6). An event with more boats than lanes is split into flights dealt
+       round-robin, so seeds spread across them. Times come from a first
+       start and spacing, or are left blank.
+     - The draft's notes list what the operator should look at: unknown
+       schools, scratched entries, empty events, unused seeds and one-boat
+       races.
+     - Both captured regattas draft cleanly: every racing entry lands on the
+       sheet once and the reader reads it back. The HSC window is next.
    - *Test:* the app's heat sheet reader opens the draft without errors,
      and every RC entry appears once. Compare with the real Polar Bear and
      Al Urquia sheets. Then the HSC operator tries it from a test build.
