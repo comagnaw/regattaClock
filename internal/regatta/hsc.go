@@ -445,7 +445,7 @@ func (v *hscView) loadFormatFields() {
 	v.firstStart.OnChanged, v.center.OnChanged = nil, nil
 
 	s := v.settings
-	v.split.SetSelected(s.Split)
+	v.split.SetSelected(splitLabel(s.Split))
 	v.petite.SetChecked(s.PetiteFinals)
 	v.enablePetite()
 	v.firstStart.SetText(s.FirstStart)
@@ -475,7 +475,7 @@ func (v *hscView) refreshSchedule() {
 	var err error
 	if v.regatta != nil && v.settings.Split != "" {
 		var opts hsc.Options
-		if opts, err = v.settings.options(nil); err == nil {
+		if opts, err = settingsOptions(v.settings, nil); err == nil {
 			var built hsc.Draft
 			if built, err = hsc.Build(*v.regatta, opts); err == nil {
 				d = &built
@@ -534,7 +534,7 @@ func (b *infoBand) show(msg string, cols []bandCol) {
 }
 
 func (v *hscView) onSplit(sel string) {
-	v.settings.Split = sel
+	v.settings.Split = splitValue(sel)
 	v.enablePetite()
 	v.save()
 }
@@ -542,7 +542,7 @@ func (v *hscView) onSplit(sel string) {
 // enablePetite offers Petite Finals only with heats. Flights clear the
 // choice, so going back to heats starts with it off.
 func (v *hscView) enablePetite() {
-	if v.settings.Split == common.HSCHeats {
+	if v.settings.Split == hsc.SplitHeats {
 		v.petite.Enable()
 		return
 	}
@@ -778,7 +778,7 @@ func (v *hscView) build() (*hsc.Draft, error) {
 	if err := v.collectGaps(); err != nil {
 		return nil, err
 	}
-	opts, err := v.settings.options(v.schoolList)
+	opts, err := settingsOptions(v.settings, v.schoolList)
 	if err != nil {
 		return nil, err
 	}

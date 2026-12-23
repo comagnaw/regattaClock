@@ -3,6 +3,7 @@ package regatta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -70,29 +71,18 @@ func downloadRegatta(ctx context.Context, c hscRC, regattaID string, progress fu
 	return hsc.ParseRegatta(bulk, entries...)
 }
 
-// hscGap is a break or a center change: minutes after a race.
-type hscGap struct {
-	After   int `json:"after"`
-	Minutes int `json:"minutes"`
-}
+// hscSettings and hscGap are the draft file's settings (hsc.Settings):
+// the window edits them, and until step 2's draft file is in the window
+// they are kept in preferences under PrefHSCSettingsFormat, keyed by the RC
+// regatta id, so a later re-download keeps them.
+type (
+	hscSettings = hsc.Settings
+	hscGap      = hsc.Gap
+)
 
-// hscSettings is what the HSC decides for one regatta, saved as JSON under
-// PrefHSCSettingsFormat keyed by the RC regatta id, so a later re-download
-// keeps it. Split is "" until the HSC chooses flights or heats: the choice
-// is required, never defaulted.
 // hscDefaultCenter is the standard center, in minutes, until the HSC sets
 // one: a new regatta shows it, and a blank center field uses it.
-const hscDefaultCenter = 7
-
-type hscSettings struct {
-	Split        string      `json:"split,omitempty"` // common.HSCFlights or common.HSCHeats
-	PetiteFinals bool        `json:"petiteFinals,omitempty"`
-	FirstStart   string      `json:"firstStart,omitempty"`
-	Center       int         `json:"center,omitempty"` // minutes
-	Breaks       []hscGap    `json:"breaks,omitempty"`
-	Centers      []hscGap    `json:"centers,omitempty"`
-	Seeds        map[int]int `json:"seeds,omitempty"` // RC entry id -> seed
-}
+const hscDefaultCenter = hsc.DefaultCenter
 
 func hscSettingsKey(regattaID string) string {
 	return fmt.Sprintf(common.PrefHSCSettingsFormat, strings.TrimSpace(regattaID))
@@ -111,6 +101,9 @@ func loadHSCSettings(prefs fyne.Preferences, regattaID string) hscSettings {
 	if s.Center <= 0 {
 		s.Center = hscDefaultCenter
 	}
+	// Settings saved before the draft file stored the radio's label
+	// ("Flights", "Heats"); the file stores "flights" and "heats".
+	s.Split = strings.ToLower(s.Split)
 	return s
 }
 
@@ -127,33 +120,37 @@ func saveHSCSettings(prefs fyne.Preferences, regattaID string, s hscSettings) {
 	prefs.SetString(hscSettingsKey(regattaID), string(raw))
 }
 
-// options turns the settings into draft options. The school list is passed
-// in, already loaded; nil writes RC's names as they are.
-func (s hscSettings) options(list *schools.List) (hsc.Options, error) {
-	if s.Split == "" {
-		return hsc.Options{}, fmt.Errorf("%s", common.HSCNeedSplit)
+// settingsOptions turns the settings into draft options, with the window's
+// wording when flights or heats hasn't been chosen. The school list is
+// passed in, already loaded; nil writes RC's names as they are.
+func settingsOptions(s hscSettings, list *schools.List) (hsc.Options, error) {
+	o, err := s.Options(list)
+	if errors.Is(err, hsc.ErrNoSplit) {
+		return o, fmt.Errorf("%s", common.HSCNeedSplit)
 	}
-	o := hsc.Options{
-		Schools:    list,
-		Seeds:      s.Seeds,
-		Heats:      s.Split == common.HSCHeats,
-		FirstStart: strings.TrimSpace(s.FirstStart),
-		Center:     time.Duration(s.Center) * time.Minute,
+	return o, err
+}
+
+// splitValue and splitLabel map between the flights/heats radio's labels
+// and the values the settings store.
+func splitValue(label string) string {
+	switch label {
+	case common.HSCFlights:
+		return hsc.SplitFlights
+	case common.HSCHeats:
+		return hsc.SplitHeats
 	}
-	if s.Center <= 0 {
-		o.Center = hscDefaultCenter * time.Minute
+	return ""
+}
+
+func splitLabel(value string) string {
+	switch value {
+	case hsc.SplitFlights:
+		return common.HSCFlights
+	case hsc.SplitHeats:
+		return common.HSCHeats
 	}
-	o.PetiteFinals = o.Heats && s.PetiteFinals
-	if len(s.Centers) > 0 {
-		o.Centers = map[int]time.Duration{}
-		for _, g := range s.Centers {
-			o.Centers[g.After] = time.Duration(g.Minutes) * time.Minute
-		}
-	}
-	for _, g := range s.Breaks {
-		o.Breaks = append(o.Breaks, hsc.Break{After: g.After, Length: time.Duration(g.Minutes) * time.Minute})
-	}
-	return o, nil
+	return ""
 }
 
 // parseSeed reads a seed field: blank is no seed, otherwise a whole number
@@ -284,10 +281,7 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 	for _, r := range d.Races {
 		at[r.Number] = r.Time
 	}
-	center := s.Center
-	if center <= 0 {
-		center = hscDefaultCenter
-	}
+	center := s.CenterMinutes()
 	centerAfter := map[int]int{}
 	for _, g := range s.Centers {
 		centerAfter[g.After] = g.Minutes

@@ -91,17 +91,17 @@ type BreakBar struct {
 
 // Race is one block of the heat sheet.
 type Race struct {
-	Number int
-	Time   string // 24-hour "HH:MM", or empty
-	Class  string // boat class, e.g. "W-Jr-1x"
+	Number int    `json:"number"`
+	Time   string `json:"time,omitempty"` // 24-hour "HH:MM", or empty
+	Class  string `json:"class"`          // boat class, e.g. "W-Jr-1x"
 	// Flight is the race's round: "Flight 2", "Heat 1", "Semi Final 2",
 	// "Final", "Petite Final"; empty for an event in one race of flights.
-	Flight string
+	Flight string `json:"flight,omitempty"`
 	// Progression is the race's advance rule ("Top 3 to Final, Next 3 to
 	// Petite Final"), empty when nothing follows.
-	Progression string
+	Progression string `json:"progression,omitempty"`
 	// Lanes holds lanes 1-6 at Lanes[1] to Lanes[6]; Lanes[0] is unused.
-	Lanes [Lanes + 1]Lane
+	Lanes [Lanes + 1]Lane `json:"lanes"`
 }
 
 // Boats is the number of lanes with a boat in them: a school. A later
@@ -119,21 +119,21 @@ func (r Race) Boats() int {
 // Lane is one lane of a race. Its three fields are the lane's three rows on
 // the sheet.
 type Lane struct {
-	// EntryID is the RC entry the boat came from; 0 in a later round. Not
-	// written to the sheet yet: tracing boats back to RC after the RD edits
-	// the sheet is step 2 of the proof of concept.
-	EntryID int
+	// EntryID is the RC entry the boat came from; 0 in a later round. The
+	// draft file keeps it, so a boat is always traced to its entry; it is
+	// not written to the exported sheet.
+	EntryID int `json:"entryId,omitempty"`
 	// School is row 1: the school. In a later round it holds the place the
 	// boat must finish ("1st") until the RD writes in the school.
-	School string
+	School string `json:"school,omitempty"`
 	// Info is row 2: the seed, when there is one. In a later round, the
 	// race the boat comes from ("Heat 2"); it stays when the RD replaces
 	// the place with the school, as RDs have written finals by hand.
-	Info  string
-	Rower string // row 3: the stroke, "I. Surname"
+	Info  string `json:"info,omitempty"`
+	Rower string `json:"rower,omitempty"` // row 3: the stroke, "I. Surname"
 	// Placeholder marks a later-round lane not yet filled: its School is a
 	// place, not a boat.
-	Placeholder bool
+	Placeholder bool `json:"placeholder,omitempty"`
 }
 
 // Notes is what the HSC operator should know about a draft: things the draft
@@ -142,35 +142,35 @@ type Notes struct {
 	// UnknownSchools are RC organisation names the school list doesn't
 	// know, sorted. Each is on the sheet as RC wrote it; adding it as an
 	// alias in the school list fixes the next draft.
-	UnknownSchools []string
+	UnknownSchools []string `json:"unknownSchools,omitempty"`
 	// Scratched are entries RC marks scratched, left off the sheet.
-	Scratched []NotedEntry
+	Scratched []NotedEntry `json:"scratched,omitempty"`
 	// EmptyEvents are events with no entries left to race, left off the
 	// sheet. Boat classes, in RC's event order.
-	EmptyEvents []string
+	EmptyEvents []string `json:"emptyEvents,omitempty"`
 	// UnknownSeeds are seeded entry ids the regatta doesn't have (or has
 	// only as scratched), sorted. Their seeds were ignored.
-	UnknownSeeds []int
+	UnknownSeeds []int `json:"unknownSeeds,omitempty"`
 	// SingleBoatRaces are the numbers of first-round races with only one
 	// boat. The RD usually merges such an event into a compatible race; the
 	// draft leaves that to them.
-	SingleBoatRaces []int
+	SingleBoatRaces []int `json:"singleBoatRaces,omitempty"`
 	// BeyondProgression are events racing heats with more boats than the
 	// progression reference covers (24): their heats have no advance rule
 	// and no later rounds. Boat classes, in RC's event order.
-	BeyondProgression []string
+	BeyondProgression []string `json:"beyondProgression,omitempty"`
 	// UnusedTiming are race numbers a center override or break names that
 	// the draft doesn't have (or the last race, which nothing follows),
 	// sorted. They were ignored.
-	UnusedTiming []int
+	UnusedTiming []int `json:"unusedTiming,omitempty"`
 }
 
 // NotedEntry identifies an entry in Notes the way the sheet would show it.
 type NotedEntry struct {
-	EntryID int
-	Class   string
-	School  string
-	Stroke  string
+	EntryID int    `json:"entryId"`
+	Class   string `json:"class"`
+	School  string `json:"school"`
+	Stroke  string `json:"stroke,omitempty"`
 }
 
 // Build drafts a heat sheet from an RC regatta.
