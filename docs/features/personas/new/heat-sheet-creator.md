@@ -298,6 +298,12 @@ the same HSC window.
        races.
      - Both captured regattas draft cleanly: every racing entry lands on the
        sheet once and the reader reads it back. The HSC window is next.
+     - Heats, advance rules, later rounds and timing are built too:
+       `Options.Heats` and `Options.PetiteFinals` follow the reference
+       table, and `FirstStart`, `Center`, `Centers` (overrides) and `Breaks`
+       set the times. As a check, Al Urquia with heats and no Petite Finals
+       drafts 74 races (59 first-round, 15 later); the RD ran 72 (54
+       first-round after merging small events, 18 finals).
    - *Test:* the app's heat sheet reader opens the draft without errors,
      and every RC entry appears once. Compare with the real Polar Bear and
      Al Urquia sheets. Then the HSC operator tries it from a test build.
