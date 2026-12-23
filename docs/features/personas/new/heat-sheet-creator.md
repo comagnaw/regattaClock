@@ -478,10 +478,7 @@ flags that entry wherever it appears, until the waiver is signed.
    membership and its waiver). The waiver entrants sign when they register
    for the regatta in RC may be a different thing. Ask the RD which one
    they check, and where they look today (an RC staff screen or report).
-3. **Ask RC support** whether either waiver status is available through the
-   API for staff accounts, and under what permission. Our account may need
-   a scope it doesn't have.
-4. **If the API can't give it:** consider whether the HSC can load an RC
+3. **If the API can't give it:** consider whether the HSC can load an RC
    staff report (a CSV export) of waiver status instead. That file must be
    read only for the waiver flag and the participant ID; it may carry
    birthdates and contact details, which are never kept.
