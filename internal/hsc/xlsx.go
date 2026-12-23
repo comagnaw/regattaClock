@@ -198,7 +198,6 @@ func newStyles(f *excelize.File) (styles, error) {
 		return bs
 	}
 	center := &excelize.Alignment{Horizontal: "center", Vertical: "center"}
-	left := &excelize.Alignment{Horizontal: "left", Vertical: "center"}
 	var s styles
 	var err error
 	add := func(dst *int, st *excelize.Style) {
@@ -232,7 +231,7 @@ func newStyles(f *excelize.File) (styles, error) {
 		if row == rowsPerRace-1 {
 			sides = append(sides, "bottom")
 		}
-		add(&s.race[row], &excelize.Style{Font: fonts[row], Alignment: left, Border: thin(sides...)})
+		add(&s.race[row], &excelize.Style{Font: fonts[row], Alignment: center, Border: thin(sides...)})
 		add(&s.lane[row], &excelize.Style{Font: fonts[row], Alignment: center, Border: thin(sides...)})
 	}
 	return s, err

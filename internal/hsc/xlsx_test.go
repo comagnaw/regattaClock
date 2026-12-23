@@ -359,3 +359,30 @@ func TestWriteBreakBar(t *testing.T) {
 		t.Errorf("read back %d races, race 2 %+v", len(got.Races), got.Races[len(got.Races)-1].ScheduledTime)
 	}
 }
+
+// The race column - class, flight, progression - is centred, like the lanes.
+func TestWriteRaceColumnCentred(t *testing.T) {
+	d, err := Build(Regatta{Events: []Event{event(1, "M-1x", 1, 100)}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "draft.xlsx")
+	if err := d.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	for _, cell := range []string{"C5", "C6", "C7"} {
+		id, _ := f.GetCellStyle(common.HeatSheetName, cell)
+		st, err := f.GetStyle(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Alignment == nil || st.Alignment.Horizontal != "center" {
+			t.Errorf("%s alignment = %+v, want centred", cell, st.Alignment)
+		}
+	}
+}
