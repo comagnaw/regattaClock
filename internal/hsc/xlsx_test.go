@@ -1,0 +1,220 @@
+package hsc
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/xuri/excelize/v2"
+
+	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/reader"
+	"github.com/comagnaw/regattaClock/internal/schools"
+)
+
+// writeAndRead writes d to a temporary .xlsx and reads it back the way the
+// RD's import does.
+func writeAndRead(t *testing.T, d Draft) *reader.RegattaData {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "draft.xlsx")
+	if err := d.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reader.ReadExcelFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestWriteReadsBackThroughTheReader(t *testing.T) {
+	ev := event(1, "M-1x", 7, 100)
+	ev.Entries[0].Stroke = "E. Prentice"
+	r := Regatta{
+		Name:   "Test Spring Regatta",
+		Date:   time.Date(2026, 3, 21, 0, 0, 0, 0, time.UTC),
+		Events: []Event{ev, event(2, "W-Jr-2x", 2, 200)},
+	}
+	d, err := Build(r, Options{Seeds: map[int]int{101: 1}, FirstStart: "08:00", Spacing: 8 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := writeAndRead(t, d)
+
+	if got.Name != "Test Spring Regatta" || got.Date != "Saturday, March 21, 2026" {
+		t.Errorf("name, date = %q, %q", got.Name, got.Date)
+	}
+	if len(got.Races) != len(d.Races) {
+		t.Fatalf("races read = %d, want %d", len(got.Races), len(d.Races))
+	}
+	for i, want := range d.Races {
+		race := got.Races[i]
+		if race.RaceNumber != want.Number || race.ScheduledTime != want.Time ||
+			race.BoatClass != want.Class || race.FlightInfo != want.Flight || race.Progression != "" {
+			t.Errorf("race %d read as #%d %q %q %q %q", want.Number, race.RaceNumber, race.ScheduledTime,
+				race.BoatClass, race.FlightInfo, race.Progression)
+		}
+		if race.BoatCount != want.Boats() {
+			t.Errorf("race %d boats = %d, want %d", want.Number, race.BoatCount, want.Boats())
+		}
+		for lane := 1; lane <= Lanes; lane++ {
+			w, e := want.Lanes[lane], race.Lanes[lane]
+			if e.SchoolName != w.School || e.AdditionalInfo != w.Info || e.Athletes != w.Rower {
+				t.Errorf("race %d lane %d read as %q / %q / %q, want %q / %q / %q", want.Number, lane,
+					e.SchoolName, e.AdditionalInfo, e.Athletes, w.School, w.Info, w.Rower)
+			}
+		}
+	}
+
+	// The seed is read as data, not just text; an unseeded lane has none.
+	seeded := got.Races[0].Lanes[3]
+	if seeded.Seed == nil || *seeded.Seed != 1 || seeded.Status != reader.StatusOK {
+		t.Errorf("seeded lane = %+v, want seed 1", seeded)
+	}
+	if got.Races[0].Lanes[4].Seed != nil {
+		t.Errorf("unseeded lane read a seed")
+	}
+	if got := got.Races[0].RaceTitle(); got != "#1 08:00 M-1x Flight 1" {
+		t.Errorf("RaceTitle = %q", got)
+	}
+}
+
+func TestWriteBlankTimesAndDate(t *testing.T) {
+	d, err := Build(Regatta{Name: "Undated", Events: []Event{event(1, "W-1x", 1, 100)}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := writeAndRead(t, d)
+	if got.Date != "" || len(got.Races) != 1 || got.Races[0].ScheduledTime != "" {
+		t.Errorf("read %q, %+v", got.Date, got.Races)
+	}
+}
+
+func TestWriteSheetLayout(t *testing.T) {
+	d, err := Build(Regatta{Name: "Layout", Events: []Event{event(1, "W-1x", 2, 100)}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := d.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenReader(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	if got := f.GetSheetList(); len(got) != 1 || got[0] != common.HeatSheetName {
+		t.Errorf("sheets = %v, want only %q", got, common.HeatSheetName)
+	}
+	want := map[string]string{
+		"A1": "Layout Heat Sheet", "A4": "#", "B4": "Time", "C4": "Race", "D4": "Lane 1", "I4": "Lane 6",
+		"A5": "1", "C5": "W-1x", "F5": "Lakeside Crew", "G5": "Hillview High School", "F7": "S1. Rower",
+	}
+	for cell, v := range want {
+		if got, _ := f.GetCellValue(common.HeatSheetName, cell); got != v {
+			t.Errorf("%s = %q, want %q", cell, got, v)
+		}
+	}
+	// No formulas anywhere: the sheet is plain values.
+	rows, _ := f.GetRows(common.HeatSheetName)
+	for r := range rows {
+		for c := range rows[r] {
+			cell, _ := excelize.CoordinatesToCellName(c+1, r+1)
+			if fo, _ := f.GetCellFormula(common.HeatSheetName, cell); fo != "" {
+				t.Errorf("%s has a formula %q", cell, fo)
+			}
+		}
+	}
+}
+
+func TestWriteFileBadPath(t *testing.T) {
+	d := Draft{Name: "x"}
+	if err := d.WriteFile(filepath.Join(t.TempDir(), "missing", "draft.xlsx")); err == nil {
+		t.Error("writing into a folder that doesn't exist should be an error")
+	}
+}
+
+// TestRealCaptures drafts each RC download saved under the git-ignored
+// internal/regattacentral/testdata (bulk.json plus entries-*.json, in that
+// folder or a subfolder) and checks every entry RC has racing lands on the
+// sheet exactly once, read back through the reader. It skips where no
+// download is present, as in CI. HSC_SCHOOLS may name a schools.json to
+// match against, and HSC_DRAFT_OUT a folder to save each draft in, to open in
+// Excel. Drafts hold rower names: keep them out of the repository.
+func TestRealCaptures(t *testing.T) {
+	root := filepath.Join("..", "regattacentral", "testdata")
+	dirs, _ := filepath.Glob(filepath.Join(root, "*", "bulk.json"))
+	if _, err := os.Stat(filepath.Join(root, "bulk.json")); err == nil {
+		dirs = append(dirs, filepath.Join(root, "bulk.json"))
+	}
+	if len(dirs) == 0 {
+		t.Skip("no RC downloads in internal/regattacentral/testdata")
+	}
+	var opts Options
+	if p := os.Getenv("HSC_SCHOOLS"); p != "" {
+		list, err := schools.Load(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Schools = list
+	}
+	for _, bulk := range dirs {
+		dir := filepath.Dir(bulk)
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			r, err := LoadCapture(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := Build(r, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			racing := map[int]bool{}
+			for _, ev := range r.Events {
+				for _, e := range ev.Entries {
+					if !e.Scratched {
+						racing[e.ID] = true
+					}
+				}
+			}
+			placed := map[int]int{}
+			boats := 0
+			for _, race := range d.Races {
+				for lane := 1; lane <= Lanes; lane++ {
+					if id := race.Lanes[lane].EntryID; id != 0 {
+						placed[id]++
+						boats++
+					}
+				}
+			}
+			for id := range racing {
+				if placed[id] != 1 {
+					t.Errorf("entry %d placed %d times, want once", id, placed[id])
+				}
+			}
+			if boats != len(racing) {
+				t.Errorf("boats on the sheet = %d, RC entries racing = %d", boats, len(racing))
+			}
+			if out := os.Getenv("HSC_DRAFT_OUT"); out != "" {
+				if err := d.WriteFile(filepath.Join(out, r.Name+" draft.xlsx")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := writeAndRead(t, d)
+			read := 0
+			for _, race := range got.Races {
+				read += race.BoatCount
+			}
+			if len(got.Races) != len(d.Races) || read != boats {
+				t.Errorf("read back %d races / %d boats, wrote %d / %d", len(got.Races), read, len(d.Races), boats)
+			}
+			t.Logf("%s: %d events, %d races, %d boats; %d scratched, %d empty events, %d unknown schools, %d one-boat races",
+				r.Name, len(r.Events), len(d.Races), boats, len(d.Notes.Scratched), len(d.Notes.EmptyEvents),
+				len(d.Notes.UnknownSchools), len(d.Notes.SingleBoatRaces))
+		})
+	}
+}
