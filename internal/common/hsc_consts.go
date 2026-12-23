@@ -84,15 +84,21 @@ const (
 	HSCMinutesHint         = "minutes"
 	HSCRemove              = "Remove"
 
-	// Schedule readout on the Format & Times tab, updated as the fields change.
-	HSCScheduleLabel         = "Schedule"
+	// Schedule band pinned at the top of Format & Times, updated as the
+	// fields change: one fact per line, a label and its value.
 	HSCScheduleNoRegatta     = "Download the regatta on the RegattaCentral tab to see the schedule."
-	HSCScheduleNeedSplit     = "Choose flights or heats to see how many races there are."
-	HSCScheduleNoStartFormat = "%d races. Enter the first start to see race times."
-	HSCScheduleSpanFormat    = "%d races: race 1 at %s, the last race (#%d) at %s."
-	HSCScheduleBreakFormat   = "Break after race %d (%d min): race %d at %s, then race %d at %s."
-	HSCScheduleCenterFormat  = "Center after race %d is %d min: race %d at %s, then race %d at %s."
-	HSCScheduleIgnoredFormat = "Ignored, no such race: %s."
+	HSCScheduleNeedSplit     = "Choose flights or heats to see the schedule."
+	HSCScheduleRaces         = "Races"
+	HSCScheduleFirst         = "1st race"
+	HSCScheduleNeedStart     = "enter the first start below"
+	HSCScheduleLast          = "Last race"
+	HSCScheduleLastFormat    = "%s (#%d)"
+	HSCScheduleBreakKey      = "Break after #%d"
+	HSCScheduleBreakFormat   = "%s to %s (%d min)"
+	HSCScheduleCenterKey     = "Center after #%d"
+	HSCScheduleCenterFormat  = "%d min, race #%d at %s"
+	HSCScheduleIgnored       = "Ignored"
+	HSCScheduleIgnoredFormat = "no race #%s"
 
 	// Draft tab.
 	HSCPreviewButton      = "Preview Draft"

@@ -12,7 +12,9 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/applog"
@@ -22,6 +24,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/schools"
 	"github.com/comagnaw/regattaClock/internal/secretstore"
 	"github.com/comagnaw/regattaClock/internal/text"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // startHeatSheetCreator opens the Heat Sheet Creator's view in the main
@@ -372,12 +375,14 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.center = widget.NewEntry()
 	v.center.SetPlaceHolder(common.HSCCenterHint)
 
-	v.schedule = container.NewVBox()
+	v.schedule = container.New(layout.NewFormLayout())
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
 
-	return container.NewVScroll(container.NewVBox(
+	// The schedule band stays pinned above the scrolling fields, so it is in
+	// view whichever field is being changed.
+	return container.NewBorder(uitheme.AccentBand(v.schedule, theme.Padding()), nil, nil, nil, container.NewVScroll(container.NewVBox(
 		text.BoldLabel(common.HSCSchoolListLabel),
 		container.NewBorder(nil, nil, nil, choose, v.schoolLabel),
 		widget.NewSeparator(),
@@ -391,11 +396,9 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 			widget.NewFormItem(common.HSCCenterLabel, v.center),
 		),
 		text.NoteWrapping(common.HSCTimesNote),
-		text.BoldLabel(common.HSCScheduleLabel),
-		v.schedule,
 		v.breaks.content(),
 		v.centers.content(),
-	))
+	)))
 }
 
 // loadFormatFields shows the current regatta's settings in the tab's fields.
@@ -448,8 +451,9 @@ func (v *hscView) refreshSchedule() {
 		}
 	}
 	v.schedule.RemoveAll()
-	for _, line := range scheduleLines(v.regatta, v.settings, d, err) {
-		v.schedule.Add(text.Wrapping(line))
+	for _, row := range scheduleRows(v.regatta, v.settings, d, err) {
+		v.schedule.Add(text.BoldLabel(row.Key))
+		v.schedule.Add(text.Wrapping(row.Value))
 	}
 }
 

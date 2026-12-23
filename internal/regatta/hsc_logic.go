@@ -222,44 +222,87 @@ func draftNotes(n hsc.Notes) []string {
 	return out
 }
 
-// scheduleLines is the Format & Times tab's schedule readout: how many
-// races, the first and last start, and the starts either side of each break
-// and center change, so the HSC sees the day's shape while typing. reg is
-// nil before a download; buildErr is the error building the draft gave.
-func scheduleLines(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) []string {
+// scheduleRow is one line of the schedule band: a label and its value. A
+// row with no Key is a message on its own.
+type scheduleRow struct{ Key, Value string }
+
+// scheduleRows is the Format & Times tab's schedule band: how many races,
+// race 1's start, each break and center change in race order, the last
+// race's start, and any race numbers that matched no race - so the HSC sees
+// the day's shape while typing. reg is nil before a download; buildErr is
+// the error building the draft gave.
+func scheduleRows(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) []scheduleRow {
 	switch {
 	case reg == nil:
-		return []string{common.HSCScheduleNoRegatta}
+		return []scheduleRow{{Value: common.HSCScheduleNoRegatta}}
 	case s.Split == "":
-		return []string{common.HSCScheduleNeedSplit}
+		return []scheduleRow{{Value: common.HSCScheduleNeedSplit}}
 	case buildErr != nil:
-		return []string{buildErr.Error()}
-	case d == nil || len(d.Races) == 0:
-		return []string{fmt.Sprintf(common.HSCScheduleNoStartFormat, 0)}
+		return []scheduleRow{{Value: buildErr.Error()}}
 	}
-	n := len(d.Races)
+	n := 0
+	if d != nil {
+		n = len(d.Races)
+	}
+	out := []scheduleRow{{common.HSCScheduleRaces, strconv.Itoa(n)}}
+	if n == 0 {
+		return out
+	}
 	first, last := d.Races[0], d.Races[n-1]
 	if first.Time == "" {
-		return []string{fmt.Sprintf(common.HSCScheduleNoStartFormat, n)}
+		return append(out, scheduleRow{common.HSCScheduleFirst, common.HSCScheduleNeedStart})
 	}
+	out = append(out, scheduleRow{common.HSCScheduleFirst, first.Time})
+
 	at := map[int]string{}
 	for _, r := range d.Races {
 		at[r.Number] = r.Time
 	}
-	out := []string{fmt.Sprintf(common.HSCScheduleSpanFormat, n, first.Time, last.Number, last.Time)}
-	around := func(format string, g hscGap) {
-		if next, ok := at[g.After+1]; ok && at[g.After] != "" {
-			out = append(out, fmt.Sprintf(format, g.After, g.Minutes, g.After, at[g.After], g.After+1, next))
+	center := s.Center
+	if center <= 0 {
+		center = hscDefaultCenter
+	}
+	centerAfter := map[int]int{}
+	for _, g := range s.Centers {
+		centerAfter[g.After] = g.Minutes
+	}
+	// A break starts when the next race would have, one center after the
+	// race before it, and ends at the next race's start.
+	type event struct {
+		after int
+		row   scheduleRow
+	}
+	var events []event
+	for _, g := range s.Breaks {
+		start, next := at[g.After], at[g.After+1]
+		if start == "" || next == "" {
+			continue
+		}
+		c := center
+		if m, ok := centerAfter[g.After]; ok {
+			c = m
+		}
+		t, _ := time.Parse("15:04", start)
+		events = append(events, event{g.After, scheduleRow{
+			fmt.Sprintf(common.HSCScheduleBreakKey, g.After),
+			fmt.Sprintf(common.HSCScheduleBreakFormat, t.Add(time.Duration(c)*time.Minute).Format("15:04"), next, g.Minutes),
+		}})
+	}
+	for _, g := range s.Centers {
+		if next := at[g.After+1]; at[g.After] != "" && next != "" {
+			events = append(events, event{g.After, scheduleRow{
+				fmt.Sprintf(common.HSCScheduleCenterKey, g.After),
+				fmt.Sprintf(common.HSCScheduleCenterFormat, g.Minutes, g.After+1, next),
+			}})
 		}
 	}
-	for _, g := range sortedGaps(s.Breaks) {
-		around(common.HSCScheduleBreakFormat, g)
+	sort.SliceStable(events, func(i, j int) bool { return events[i].after < events[j].after })
+	for _, e := range events {
+		out = append(out, e.row)
 	}
-	for _, g := range sortedGaps(s.Centers) {
-		around(common.HSCScheduleCenterFormat, g)
-	}
+	out = append(out, scheduleRow{common.HSCScheduleLast, fmt.Sprintf(common.HSCScheduleLastFormat, last.Time, last.Number)})
 	if len(d.Notes.UnusedTiming) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCScheduleIgnoredFormat, nums(d.Notes.UnusedTiming)))
+		out = append(out, scheduleRow{common.HSCScheduleIgnored, fmt.Sprintf(common.HSCScheduleIgnoredFormat, nums(d.Notes.UnusedTiming))})
 	}
 	return out
 }
