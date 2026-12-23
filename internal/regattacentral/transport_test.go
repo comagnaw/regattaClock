@@ -203,6 +203,21 @@ func TestDoUsesConfiguredRegattaID(t *testing.T) {
 	}
 }
 
+func TestOrganizationParticipantsPath(t *testing.T) {
+	var path string
+	ts := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		io.WriteString(w, `{"data":[]}`)
+	})
+	c := ts.client(t, Config{})
+	if _, err := c.OrganizationParticipants(context.Background(), "123", "456"); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v4.0/regattas/123/organizations/456/participants" {
+		t.Fatalf("path = %q", path)
+	}
+}
+
 func TestUploadPutsJSONBody(t *testing.T) {
 	var (
 		method, path, ctype string

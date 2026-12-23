@@ -22,6 +22,7 @@
 //	results      <eventID> [regattaID]      GET /regattas/{id}/events/{eventID}/results
 //	active       [regattaID]                GET /regattas/{id}/races?active
 //	orgs         [regattaID]                GET /regattas/{id}/organizations
+//	org-participants <orgID> [regattaID]    GET /regattas/{id}/organizations/{orgID}/participants
 //	search-orgs  <name>                     GET /organizations?name=...
 //	search-people <lastname> <yyyy-mm-dd>   GET /participants?lastname=...&birthdate=...
 //
@@ -79,7 +80,7 @@ func run(argv []string) error {
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, "usage: rcprobe [flags] <command> [args]\n\nflags:\n")
 		fs.PrintDefaults()
-		fmt.Fprint(os.Stderr, "\ncommands: token, bulk, events, entries, lanes, results, active, orgs, search-orgs, search-people\n")
+		fmt.Fprint(os.Stderr, "\ncommands: token, bulk, events, entries, lanes, results, active, orgs, org-participants, search-orgs, search-people\n")
 	}
 	if err := fs.Parse(argv); err != nil {
 		return err
@@ -141,6 +142,15 @@ func run(argv []string) error {
 			default:
 				return client.EventResults(ctx, regatta, eventID)
 			}
+		})
+
+	case "org-participants":
+		if len(rest) == 0 {
+			return fmt.Errorf("org-participants: need an <orgID>")
+		}
+		orgID, regatta := rest[0], pick(1)
+		return fetch("org-participants-"+orgID, func() (json.RawMessage, error) {
+			return client.OrganizationParticipants(ctx, regatta, orgID)
 		})
 
 	case "search-orgs":
