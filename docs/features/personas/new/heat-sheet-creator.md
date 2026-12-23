@@ -422,6 +422,66 @@ the same HSC window.
      entries actually change in the weeks before.
    - *Passes if:* the HSC trusts it enough to export from the result.
 
+### Investigation: waiver status (author, 2026-12-23)
+
+**The need.** Before a regatta, the RD has to confirm that every participant
+in every entry has signed their waiver. The HSC should know this while it
+builds the draft: which entries have an unsigned waiver, and how many,
+against the regatta's waiver deadline.
+
+**What we know so far:**
+
+- **The deadline is in the download.** The bulk download's `deadlines[]`
+  has a `waiversDue` (epoch milliseconds), next to `lineupsDue` and
+  `paymentsDue`.
+- **Each entry lists its participants.** `entryParticipants[]` gives every
+  person on the entry by `participantId`, with a `type`: rower, coxswain
+  or coach in our captures (the schema also has drummer, spare, runner).
+  So "every participant in the entry" is known; whether coaches count
+  toward the waiver check is a question for the RD.
+- **RC's schema has a waiver flag per participant.** `Participant` has an
+  optional `governingDetails`, whose `requirements[]` each pair a
+  `complianceType` (`waiver`, `photo` or `antiDoping`) with a `compliance`
+  true/false. That's the field we'd want.
+- **But it's empty in our captures.** `governingDetails` is empty for every
+  participant in both downloads (721 in Polar Bear, 1,374 in Al Urquia).
+  The Cookbook doesn't mention waivers, and no API endpoint is named for
+  them.
+
+**To find out, in this order:**
+
+1. **Does another read return it?** Try the per-entry lineup read ("Entry's
+   Lineup" in the API guide) and the participant search for one known
+   entrant, and see whether `governingDetails` is filled there.
+2. **Is it governing-body compliance or the regatta's own waiver?**
+   `governingDetails` looks like a governing body's record (USRowing
+   membership and its waiver). The waiver entrants sign when they register
+   for the regatta in RC may be a different thing. Ask the RD which one
+   they check, and where they look today (an RC staff screen or report).
+3. **Ask RC support** whether either waiver status is available through the
+   API for staff accounts, and under what permission. Our account may need
+   a scope it doesn't have.
+4. **If the API can't give it:** consider whether the HSC can load an RC
+   staff report (a CSV export) of waiver status instead. That file must be
+   read only for the waiver flag and the participant ID; it may carry
+   birthdates and contact details, which are never kept.
+
+**What the HSC would get, once there's a source.** Not part of steps 1–4
+until the investigation finds the data:
+
+- per entry, how many of its participants have no signed waiver, shown on
+  the Seeds and Draft tabs and counted in the Draft band;
+- the regatta's waiver deadline, and a warning once it has passed with
+  waivers still missing;
+- waiver changes picked up by re-sync (step 4), like crew changes.
+
+What happens to an entry with a missing waiver (flag it, mark it on the
+sheet, or leave it off) is the RD's rule, to be decided with them.
+
+**Privacy.** Only the participant ID, the waiver flag and its type are
+kept. The participant data in the same download also carries birthdates
+(RC rounds them to January 1), which are never stored or shown.
+
 ### Test data and privacy
 
 - RC downloads stay in the git-ignored `internal/regattacentral/testdata/`,
