@@ -436,8 +436,8 @@ func TestHSCScheduleTable(t *testing.T) {
 			[]bandCol{
 				{"Races", "4", ""},
 				{"1st Race", "08:30", "#1"},
-				{"Center 1", "9 min", "after #1"},
-				{"Break 1", "08:46-09:16", "after #2, 30 min"},
+				{"Center 1", "9 min", "from #1 on"},
+				{"Break 1", "08:48-09:16", "after #2, 30 min"},
 				{"Last Race", "09:23", "#4"},
 				{"Ignored", "#4, 9", "no such race"},
 			}},
@@ -448,8 +448,8 @@ func TestHSCScheduleTable(t *testing.T) {
 				{"Races", "3", ""},
 				{"1st Race", "08:00", "#1"},
 				{"Break 1", "08:10-08:30", "after #1, 20 min"},
-				{"Center 1", "10 min", "after #1"},
-				{"Break 2", "08:35-08:50", "after #2, 15 min"},
+				{"Center 1", "10 min", "from #1 on"},
+				{"Break 2", "08:40-08:50", "after #2, 15 min"},
 				{"Last Race", "08:50", "#3"},
 			}},
 	} {

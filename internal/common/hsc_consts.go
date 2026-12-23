@@ -75,7 +75,7 @@ const (
 	HSCFirstStartHint      = "24-hour time, e.g. 08:30"
 	HSCCenterLabel         = "Standard center (minutes)"
 	HSCCenterHint          = "time between race starts; 7 if blank"
-	HSCTimesNote           = "Leave the first start blank to leave every race's time blank."
+	HSCTimesNote           = "Leave the first start blank to leave every race's time blank. A center change holds from its race to the last race, or until the next center change."
 	HSCBreaksLabel         = "Breaks"
 	HSCAddBreak            = "Add Break"
 	HSCCentersLabel        = "Center changes"
@@ -98,7 +98,7 @@ const (
 	HSCScheduleBreakDetail   = "after #%d, %d min"
 	HSCScheduleCenterFormat  = "Center %d"
 	HSCScheduleMinutesFormat = "%d min"
-	HSCScheduleCenterDetail  = "after #%d"
+	HSCScheduleCenterDetail  = "from #%d on"
 	HSCScheduleIgnored       = "Ignored"
 	HSCScheduleIgnoredDetail = "no such race"
 

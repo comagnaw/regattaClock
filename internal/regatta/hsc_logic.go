@@ -327,10 +327,13 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 			continue
 		}
 		// A break runs from when the next race would have started, one
-		// center after the race before it, to the next race's start.
-		c := center
-		if m, ok := centerAfter[g.After]; ok {
-			c = m
+		// center after the race before it, to the next race's start. The
+		// center is the last change at or before that race.
+		c, from := center, 0
+		for after, m := range centerAfter {
+			if after <= g.After && after > from {
+				c, from = m, after
+			}
 		}
 		t, _ := time.Parse("15:04", start)
 		breaks++

@@ -53,8 +53,9 @@ type Options struct {
 	// Center is the standard time between one race's start and the next.
 	// Needed with FirstStart.
 	Center time.Duration
-	// Centers overrides Center after particular races: Centers[7] is the
-	// gap between race 7's start and race 8's.
+	// Centers changes the center from a particular race on: Centers[7] is
+	// the gap between race 7's start and race 8's, and between every later
+	// pair of races until the next change.
 	Centers map[int]time.Duration
 	// Breaks add time after particular races, on top of that race's center.
 	Breaks []Break
@@ -340,14 +341,14 @@ func (o Options) schedule(races []Race) []int {
 	}
 
 	t, _ := time.Parse("15:04", strings.TrimSpace(o.FirstStart))
+	center := o.Center // a change stays in force until the next one
 	for i := range races {
 		races[i].Time = t.Format("15:04")
 		n := races[i].Number
-		c, ok := gap[n]
-		if !ok {
-			c = o.Center
+		if c, ok := gap[n]; ok {
+			center = c
 		}
-		t = t.Add(c + extra[n])
+		t = t.Add(center + extra[n])
 	}
 
 	var out []int

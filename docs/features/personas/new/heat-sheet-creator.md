@@ -271,8 +271,9 @@ the same HSC window.
        next.
      - **Breaks:** after which race, and for how long. A break's length is
        added to the gap before the next race. There can be more than one.
-     - **Center overrides:** a longer or shorter gap after particular
-       races, in place of the standard center.
+     - **Center changes:** a new center from a particular race on. It
+       holds to the last race, or until the next center change (decided by
+       the author 2026-12-23, after a first try applied it to one gap only).
 
      Every race then gets a printed start time. Without a first start, the
      times stay blank, as in the drafts so far. Because the sheet is plain
@@ -300,7 +301,7 @@ the same HSC window.
        sheet once and the reader reads it back. The HSC window is next.
      - Heats, advance rules, later rounds and timing are built too:
        `Options.Heats` and `Options.PetiteFinals` follow the reference
-       table, and `FirstStart`, `Center`, `Centers` (overrides) and `Breaks`
+       table, and `FirstStart`, `Center`, `Centers` (changes) and `Breaks`
        set the times. As a check, Al Urquia with heats and no Petite Finals
        drafts 74 races (59 first-round, 15 later); the RD ran 72 (54
        first-round after merging small events, 18 finals).
