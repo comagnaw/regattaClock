@@ -97,6 +97,9 @@ func (v *hscView) content() fyne.CanvasObject {
 	)
 	v.tabs.SetTabLocation(container.TabLocationTop)
 	v.tabs.OnSelected = func(t *container.TabItem) {
+		// A theme change repaints only the tab on show; refresh the one
+		// coming into view so its text takes the current theme's colours.
+		t.Content.Refresh()
 		if t.Text == common.HSCTabDraft {
 			v.preview()
 		}
@@ -291,9 +294,11 @@ func (v *hscView) fillSeeds() {
 		v.seeds.Add(text.Wrapping(common.HSCSeedsEmpty))
 		return
 	}
-	acc := widget.NewAccordion()
-	acc.MultiOpen = true
-	for _, ev := range v.regatta.Events {
+	// Every event is shown open, a bold heading over its entries: no
+	// accordion. A closed accordion section is hidden, and hidden text isn't
+	// always repainted when the theme changes, so a section opened later
+	// could keep the other theme's text colour.
+	for i, ev := range v.regatta.Events {
 		scratched := 0
 		grid := container.NewGridWithColumns(3,
 			text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader))
@@ -317,9 +322,12 @@ func (v *hscView) fillSeeds() {
 		if scratched > 0 {
 			title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 		}
-		acc.Append(widget.NewAccordionItem(title, grid))
+		if i > 0 {
+			v.seeds.Add(widget.NewSeparator())
+		}
+		v.seeds.Add(text.BoldLabel(title))
+		v.seeds.Add(grid)
 	}
-	v.seeds.Add(acc)
 }
 
 // seedEntry is one entry's seed field, saved for the regatta as it changes.

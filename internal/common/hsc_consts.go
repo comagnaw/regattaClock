@@ -70,7 +70,7 @@ const (
 	HSCFlights             = "Flights"
 	HSCHeats               = "Heats"
 	HSCSplitNote           = "Flights are practice racing with no ranking and nothing after them. Heats feed Semi Finals and Finals by the progression reference."
-	HSCPetiteFinals        = "Include Petite Finals (VSRC)"
+	HSCPetiteFinals        = "Include Petite Finals"
 	HSCFirstStartLabel     = "First race starts"
 	HSCFirstStartHint      = "24-hour time, e.g. 08:30"
 	HSCCenterLabel         = "Standard center (minutes)"
