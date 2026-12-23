@@ -80,6 +80,10 @@ type hscGap struct {
 // PrefHSCSettingsFormat keyed by the RC regatta id, so a later re-download
 // keeps it. Split is "" until the HSC chooses flights or heats: the choice
 // is required, never defaulted.
+// hscDefaultCenter is the standard center, in minutes, until the HSC sets
+// one: a new regatta shows it, and a blank center field uses it.
+const hscDefaultCenter = 7
+
 type hscSettings struct {
 	Split        string      `json:"split,omitempty"` // common.HSCFlights or common.HSCHeats
 	PetiteFinals bool        `json:"petiteFinals,omitempty"`
@@ -103,6 +107,9 @@ func loadHSCSettings(prefs fyne.Preferences, regattaID string) hscSettings {
 	}
 	if s.Seeds == nil {
 		s.Seeds = map[int]int{}
+	}
+	if s.Center <= 0 {
+		s.Center = hscDefaultCenter
 	}
 	return s
 }
@@ -132,6 +139,9 @@ func (s hscSettings) options(list *schools.List) (hsc.Options, error) {
 		Heats:      s.Split == common.HSCHeats,
 		FirstStart: strings.TrimSpace(s.FirstStart),
 		Center:     time.Duration(s.Center) * time.Minute,
+	}
+	if s.Center <= 0 {
+		o.Center = hscDefaultCenter * time.Minute
 	}
 	o.PetiteFinals = o.Heats && s.PetiteFinals
 	if len(s.Centers) > 0 {
@@ -176,16 +186,18 @@ func parseGap(label, after, minutes string) (g hscGap, ok bool, err error) {
 	return g, true, nil
 }
 
+// nums lists race numbers as "3, 7, 12".
+func nums(ns []int) string {
+	s := make([]string, len(ns))
+	for i, v := range ns {
+		s[i] = strconv.Itoa(v)
+	}
+	return strings.Join(s, ", ")
+}
+
 // draftNotes turns a draft's notes into the lines the Draft tab shows.
 func draftNotes(n hsc.Notes) []string {
 	var out []string
-	nums := func(ns []int) string {
-		s := make([]string, len(ns))
-		for i, v := range ns {
-			s[i] = strconv.Itoa(v)
-		}
-		return strings.Join(s, ", ")
-	}
 	if len(n.UnknownSchools) > 0 {
 		out = append(out, fmt.Sprintf(common.HSCNoteUnknownSchools, strings.Join(n.UnknownSchools, ", ")))
 	}
@@ -206,6 +218,48 @@ func draftNotes(n hsc.Notes) []string {
 	}
 	if len(n.UnusedTiming) > 0 {
 		out = append(out, fmt.Sprintf(common.HSCNoteUnusedTiming, nums(n.UnusedTiming)))
+	}
+	return out
+}
+
+// scheduleLines is the Format & Times tab's schedule readout: how many
+// races, the first and last start, and the starts either side of each break
+// and center change, so the HSC sees the day's shape while typing. reg is
+// nil before a download; buildErr is the error building the draft gave.
+func scheduleLines(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) []string {
+	switch {
+	case reg == nil:
+		return []string{common.HSCScheduleNoRegatta}
+	case s.Split == "":
+		return []string{common.HSCScheduleNeedSplit}
+	case buildErr != nil:
+		return []string{buildErr.Error()}
+	case d == nil || len(d.Races) == 0:
+		return []string{fmt.Sprintf(common.HSCScheduleNoStartFormat, 0)}
+	}
+	n := len(d.Races)
+	first, last := d.Races[0], d.Races[n-1]
+	if first.Time == "" {
+		return []string{fmt.Sprintf(common.HSCScheduleNoStartFormat, n)}
+	}
+	at := map[int]string{}
+	for _, r := range d.Races {
+		at[r.Number] = r.Time
+	}
+	out := []string{fmt.Sprintf(common.HSCScheduleSpanFormat, n, first.Time, last.Number, last.Time)}
+	around := func(format string, g hscGap) {
+		if next, ok := at[g.After+1]; ok && at[g.After] != "" {
+			out = append(out, fmt.Sprintf(format, g.After, g.Minutes, g.After, at[g.After], g.After+1, next))
+		}
+	}
+	for _, g := range sortedGaps(s.Breaks) {
+		around(common.HSCScheduleBreakFormat, g)
+	}
+	for _, g := range sortedGaps(s.Centers) {
+		around(common.HSCScheduleCenterFormat, g)
+	}
+	if len(d.Notes.UnusedTiming) > 0 {
+		out = append(out, fmt.Sprintf(common.HSCScheduleIgnoredFormat, nums(d.Notes.UnusedTiming)))
 	}
 	return out
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/hsc"
@@ -89,7 +90,7 @@ func TestDownloadRegattaFailure(t *testing.T) {
 
 func TestHSCSettingsRoundTrip(t *testing.T) {
 	prefs := test.NewTempApp(t).Preferences()
-	if s := loadHSCSettings(prefs, "999"); s.Split != "" || len(s.Seeds) != 0 || s.Seeds == nil {
+	if s := loadHSCSettings(prefs, "999"); s.Split != "" || len(s.Seeds) != 0 || s.Seeds == nil || s.Center != hscDefaultCenter {
 		t.Errorf("fresh settings = %+v", s)
 	}
 	want := hscSettings{
@@ -396,5 +397,91 @@ func TestHSCPersonaRouting(t *testing.T) {
 func TestHSCCountsText(t *testing.T) {
 	if entriesText(1) != "1 entry" || entriesText(3) != "3 entries" || boatsText(1) != "1 boat" || boatsText(0) != "0 boats" {
 		t.Errorf("%q %q %q %q", entriesText(1), entriesText(3), boatsText(1), boatsText(0))
+	}
+}
+
+func TestHSCScheduleLines(t *testing.T) {
+	reg := &hsc.Regatta{}
+	flights := hscSettings{Split: common.HSCFlights}
+	for _, c := range []struct {
+		name string
+		reg  *hsc.Regatta
+		s    hscSettings
+		d    *hsc.Draft
+		err  error
+		want []string
+	}{
+		{"no regatta", nil, flights, nil, nil, []string{common.HSCScheduleNoRegatta}},
+		{"no split", reg, hscSettings{}, nil, nil, []string{common.HSCScheduleNeedSplit}},
+		{"build error", reg, flights, nil, errors.New("bad start"), []string{"bad start"}},
+		{"no races", reg, flights, &hsc.Draft{}, nil, []string{"0 races. Enter the first start to see race times."}},
+		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil,
+			[]string{"2 races. Enter the first start to see race times."}},
+		{"times", reg,
+			hscSettings{Split: common.HSCFlights, Breaks: []hscGap{{After: 4, Minutes: 5}, {After: 2, Minutes: 30}}, Centers: []hscGap{{After: 1, Minutes: 9}}},
+			&hsc.Draft{
+				Races: []hsc.Race{{Number: 1, Time: "08:30"}, {Number: 2, Time: "08:39"}, {Number: 3, Time: "09:16"}, {Number: 4, Time: "09:23"}},
+				Notes: hsc.Notes{UnusedTiming: []int{4, 9}},
+			}, nil,
+			[]string{
+				"4 races: race 1 at 08:30, the last race (#4) at 09:23.",
+				"Break after race 2 (30 min): race 2 at 08:39, then race 3 at 09:16.",
+				"Center after race 1 is 9 min: race 1 at 08:30, then race 2 at 08:39.",
+				"Ignored, no such race: 4, 9.",
+			}},
+	} {
+		if got := scheduleLines(c.reg, c.s, c.d, c.err); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The schedule readout follows the Format & Times fields as they change,
+// starting from the default 7-minute center.
+func TestHSCScheduleFollowsFields(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	shown := func() string {
+		var lines []string
+		for _, o := range v.schedule.Objects {
+			lines = append(lines, o.(*widget.Label).Text)
+		}
+		return strings.Join(lines, "\n")
+	}
+	if got := shown(); got != common.HSCScheduleNoRegatta {
+		t.Errorf("before download: %q", got)
+	}
+	loadTestRegatta(t, v)
+	if v.center.Text != "7" {
+		t.Errorf("center field = %q, want the default 7", v.center.Text)
+	}
+	if got := shown(); got != common.HSCScheduleNeedSplit {
+		t.Errorf("before flights/heats: %q", got)
+	}
+	v.split.SetSelected(common.HSCFlights)
+	if got := shown(); got != "2 races. Enter the first start to see race times." {
+		t.Errorf("before a start: %q", got)
+	}
+	v.firstStart.SetText("08:30")
+	if got := shown(); got != "2 races: race 1 at 08:30, the last race (#2) at 08:37." {
+		t.Errorf("default center: %q", got)
+	}
+	v.center.SetText("10")
+	if got := shown(); got != "2 races: race 1 at 08:30, the last race (#2) at 08:40." {
+		t.Errorf("center 10: %q", got)
+	}
+	v.center.SetText("") // blank falls back to the default
+	if got := shown(); got != "2 races: race 1 at 08:30, the last race (#2) at 08:37." {
+		t.Errorf("blank center: %q", got)
+	}
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	want := "2 races: race 1 at 08:30, the last race (#2) at 08:57.\nBreak after race 1 (20 min): race 1 at 08:30, then race 2 at 08:57."
+	if got := shown(); got != want {
+		t.Errorf("with a break: %q", got)
+	}
+	v.firstStart.SetText("8:3x")
+	if got := shown(); !strings.HasPrefix(got, "The draft couldn't be built:") {
+		t.Errorf("bad start: %q", got)
 	}
 }

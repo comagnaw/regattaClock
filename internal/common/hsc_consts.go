@@ -74,7 +74,7 @@ const (
 	HSCFirstStartLabel     = "First race starts"
 	HSCFirstStartHint      = "24-hour time, e.g. 08:30"
 	HSCCenterLabel         = "Standard center (minutes)"
-	HSCCenterHint          = "time between race starts, e.g. 5"
+	HSCCenterHint          = "time between race starts; 7 if blank"
 	HSCTimesNote           = "Leave the first start blank to leave every race's time blank."
 	HSCBreaksLabel         = "Breaks"
 	HSCAddBreak            = "Add Break"
@@ -83,6 +83,16 @@ const (
 	HSCAfterRaceHint       = "after race #"
 	HSCMinutesHint         = "minutes"
 	HSCRemove              = "Remove"
+
+	// Schedule readout on the Format & Times tab, updated as the fields change.
+	HSCScheduleLabel         = "Schedule"
+	HSCScheduleNoRegatta     = "Download the regatta on the RegattaCentral tab to see the schedule."
+	HSCScheduleNeedSplit     = "Choose flights or heats to see how many races there are."
+	HSCScheduleNoStartFormat = "%d races. Enter the first start to see race times."
+	HSCScheduleSpanFormat    = "%d races: race 1 at %s, the last race (#%d) at %s."
+	HSCScheduleBreakFormat   = "Break after race %d (%d min): race %d at %s, then race %d at %s."
+	HSCScheduleCenterFormat  = "Center after race %d is %d min: race %d at %s, then race %d at %s."
+	HSCScheduleIgnoredFormat = "Ignored, no such race: %s."
 
 	// Draft tab.
 	HSCPreviewButton      = "Preview Draft"

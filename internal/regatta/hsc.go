@@ -64,6 +64,7 @@ type hscView struct {
 	petite     *widget.Check
 	firstStart *widget.Entry
 	center     *widget.Entry
+	schedule   *fyne.Container // the live schedule readout
 	breaks     *gapRows
 	centers    *gapRows
 
@@ -277,6 +278,7 @@ func (v *hscView) loaded(id string, reg hsc.Regatta) {
 		reg.Name, events, entries, scratched, time.Now().Format("15:04")))
 	v.fillSeeds()
 	v.draft = nil
+	v.refreshSchedule()
 }
 
 // --- Seeds tab --------------------------------------------------------------
@@ -370,6 +372,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.center = widget.NewEntry()
 	v.center.SetPlaceHolder(common.HSCCenterHint)
 
+	v.schedule = container.NewVBox()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
@@ -388,6 +391,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 			widget.NewFormItem(common.HSCCenterLabel, v.center),
 		),
 		text.NoteWrapping(common.HSCTimesNote),
+		text.BoldLabel(common.HSCScheduleLabel),
+		v.schedule,
 		v.breaks.content(),
 		v.centers.content(),
 	))
@@ -419,6 +424,33 @@ func (v *hscView) loadFormatFields() {
 	v.petite.OnChanged = v.onPetite
 	v.firstStart.OnChanged = v.onFirstStart
 	v.center.OnChanged = v.onCenter
+	v.refreshSchedule()
+}
+
+// refreshSchedule rebuilds the schedule readout from the current settings.
+// It builds the draft each time; even a large regatta builds in well under
+// a millisecond, so every keystroke can afford it.
+func (v *hscView) refreshSchedule() {
+	if v.schedule == nil {
+		return
+	}
+	var d *hsc.Draft
+	var err error
+	if v.regatta != nil && v.settings.Split != "" {
+		var opts hsc.Options
+		if opts, err = v.settings.options(nil); err == nil {
+			var built hsc.Draft
+			if built, err = hsc.Build(*v.regatta, opts); err == nil {
+				d = &built
+			} else {
+				err = fmt.Errorf(common.HSCDraftFailedFormat, err)
+			}
+		}
+	}
+	v.schedule.RemoveAll()
+	for _, line := range scheduleLines(v.regatta, v.settings, d, err) {
+		v.schedule.Add(text.Wrapping(line))
+	}
 }
 
 func (v *hscView) onSplit(sel string) {
@@ -489,6 +521,7 @@ func (v *hscView) chooseSchoolList() {
 func (v *hscView) save() {
 	saveHSCSettings(v.prefs, v.regattaKey, v.settings)
 	v.draft = nil
+	v.refreshSchedule()
 }
 
 // --- Draft tab --------------------------------------------------------------
