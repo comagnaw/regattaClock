@@ -186,8 +186,8 @@ RC's `abbreviation` is not usable instead: several are codes no one prints
   middle out. Exhibition marks and late withdrawals are HSC-operator edits
   too.
 
-Step 2 is a command-line prototype that writes such a draft in the standard
-layout, checked by reading it back through `internal/reader`; step 3 decides
-where the HSC lives (its own persona or an RD action) and whether the plan is
-edited in Excel or in the app. See
-[new/heat-sheet-creator.md](new/heat-sheet-creator.md).
+What comes next is the proof-of-concept plan in
+[new/heat-sheet-creator.md](new/heat-sheet-creator.md): an HSC window in the
+app that writes such a draft in the standard layout (checked by reading it
+back through `internal/reader`), then keeps it in step with RC as the RD
+edits the sheet. That work happens on the `poc/heat-sheet-creator` branch.

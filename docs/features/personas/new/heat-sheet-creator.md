@@ -30,8 +30,10 @@ can be named by its stroke; schools match through the HSC's school list once
 RC's spellings are added as aliases.
 
 **Proof-of-concept plan (2026-12-22):** the Excel heat sheet is a required
-output, and the HSC starts as a generator and reconciler for it. The plan
-for testing that, step by step, is in "Proof-of-concept plan" below.
+output, and the HSC starts as a generator and reconciler for it, built in
+the app from the first step. The work happens on the
+`poc/heat-sheet-creator` branch and stays off `develop` until it is proven.
+See "Proof-of-concept plan" below.
 
 ## Decisions made (author, 2026-09-16)
 
@@ -154,29 +156,66 @@ A re-sync combines the two. That only works if every boat in the sheet
 can be traced back to its RC entry after the RD has edited it. The stroke
 name alone can't do that, because it changes when the crew changes.
 
+### Where the work happens
+
+- **On the `poc/heat-sheet-creator` branch, not `develop`.** The branch was
+  cut from `develop` on 2026-12-23. Every HSC pull request targets it, this
+  plan included. Nothing from it goes to `develop` until the author decides
+  the proof of concept is production ready; merging it is a separate
+  discussion at that point.
+- **The branch stays current.** `develop` is merged into it from time to
+  time (with a merge commit), so the eventual merge back doesn't arrive as
+  one large conflict.
+- **CI covers it.** `test.yml` on the branch also runs for pull requests
+  into `poc/**`.
+- **Staff try it from test builds, not releases.** Releases are cut from
+  `main`, so the proof of concept never ships in one. Instead,
+  `gh workflow run release.yml --ref poc/heat-sheet-creator` builds the
+  macOS and Windows installers as run artifacts, without tagging or
+  publishing anything, for the RD and HSC operator to try.
+
+### Staff use the app, not a command line
+
+Regatta staff won't run command-line tools or set environment variables,
+so the proof of concept is an **HSC window in regattaClock from step 1**
+onward, with buttons, file pickers and dialogs.
+
+- **The logic lives in a package** (`internal/hsc`: draft, check, diff),
+  covered by unit tests. The window only calls it. A small command-line
+  harness may exist to run the logic against captured downloads during
+  development; it's never something staff use.
+- **RC sign-in needs a screen.** Today the RC client reads its sign-in
+  only from environment variables or a secrets file (that's how `rcprobe`
+  works). The HSC window needs a sign-in dialog that saves the credentials
+  through `internal/secretstore`, so they're entered once. This is part of
+  step 1.
+- **The HSC is a persona on the PoC branch:** its own picker entry, so
+  trying it doesn't disturb the other personas.
+
 ### Steps
 
-Each step answers one question before the next starts. Steps 1–3 are
-command-line prototypes in `cmd/hsdraft`, not a persona; the persona UI
-comes once the workflow is proven.
+Each step answers one question before the next starts, and each adds to
+the same HSC window.
 
 1. **Draft: can RC become a usable first sheet?**
-   - *Build:* `hsdraft` reads an RC download, the HSC's `schools.json` and
-     an optional seeds file, and writes a sheet in the standard layout.
-     Entries are grouped into events and named by school and stroke
-     (`I. Surname`). A proposed race plan (races, lanes, times, following
+   - *Build:* in the HSC window, the operator signs in to RC, picks the
+     regatta, and presses **Download from RC**. The entries appear grouped
+     by event, named by school and stroke (`I. Surname`), with a seed
+     field per entry that starts blank. The operator chooses the school
+     list (`schools.json`) once. **Write heat sheet…** saves a sheet in the
+     standard layout. A proposed race plan (races, lanes, times, following
      the patterns in the mapping doc) is an option, not the default.
    - *Test:* the app's heat sheet reader opens the draft without errors,
      and every RC entry appears once. Compare with the real Polar Bear and
-     Al Urquia sheets.
+     Al Urquia sheets. Then the HSC operator tries it from a test build.
    - *Passes if:* the RD would rather start from the draft than from a
-     blank sheet.
+     blank sheet, and the operator can produce it without help.
 2. **Identity: can each boat still be traced to its RC entry after the RD
    edits the sheet?** This is the step most likely to fail, and the rest
    depend on it.
-   - *Build:* the draft carries each boat's RC entry ID, and
-     `hsdraft check` reads an edited sheet and matches every boat to an
-     entry. Candidate markers to try:
+   - *Build:* the draft carries each boat's RC entry ID. **Check heat
+     sheet…** opens an edited sheet and lists every boat as matched to its
+     entry, or as unknown. Candidate markers to try:
      - an ID in a hidden column on the boat's own row, which travels when
        the RD moves whole rows;
      - matching on what's visible (event, school, stroke name), with the
@@ -189,26 +228,26 @@ comes once the workflow is proven.
    - *Test:* the RD edits a draft the way they really work, in desktop
      Excel and in Excel for the web through OneDrive. That means moving
      and swapping boats, cut and paste, retyping a school, inserting and
-     merging races. Then run the check.
+     merging races. Then they check it in the window.
    - *Passes if:* every boat is matched, or flagged as unknown. No boat
      may be matched to the wrong entry.
    - *If it fails:* fall back to matching on what's visible and flag
      anything ambiguous, or treat that as the signal to build the in-app
      editor (step 4), which keeps IDs itself.
-3. **Re-sync as a report: can the HSC tell the RD what changed in RC
-   since the sheet was written?**
-   - *Build:* `hsdraft diff` compares a newer RC download with the edited
-     sheet and lists:
+3. **Re-sync report: can the HSC tell the RD what changed in RC since the
+   sheet was written?**
+   - *Build:* **Check RC for changes** downloads RC again and compares it
+     with the edited sheet. The window lists:
      - new entries that need a place;
      - entries withdrawn in RC but still on the sheet;
      - crew changes that change a boat's stroke name;
      - entries RC has moved to another event.
 
-     It writes a report and changes nothing. The RD applies the changes in
-     Excel.
+     It changes nothing; the report can be printed or saved for the RD,
+     who applies the changes in Excel.
    - *Test:* simulated changes to the captured downloads, as unit tests.
-     Then real data: running `rcprobe` once a week for an upcoming
-     regatta shows how entries actually change in the weeks before.
+     Then real data: downloading an upcoming regatta once a week shows how
+     entries actually change in the weeks before.
    - *Passes if:* the RD trusts the report enough to work from it.
    - *Later:* writing the changes into the sheet automatically (new
      entries added to an "unplaced" area, withdrawals marked), only once
