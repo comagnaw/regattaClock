@@ -65,20 +65,18 @@ type hscView struct {
 	seeds *fyne.Container
 
 	// Format & Times tab.
-	split        *widget.RadioGroup
-	petite       *widget.Check
-	firstStart   *widget.Entry
-	center       *widget.Entry
-	schedule     *fyne.Container   // the live schedule readout
-	scheduleBand fyne.CanvasObject // the band around it, forcing its palette
-	breaks       *gapRows
-	centers      *gapRows
+	split      *widget.RadioGroup
+	petite     *widget.Check
+	firstStart *widget.Entry
+	center     *widget.Entry
+	schedule   *infoBand // the live schedule band
+	breaks     *gapRows
+	centers    *gapRows
 
 	// Draft tab.
-	draftSummary *widget.Label
-	draftNotes   *fyne.Container
-	draftRaces   *widget.List
-	draft        *hsc.Draft
+	draftBand  *infoBand // races, boats and notes
+	draftRaces *widget.List
+	draft      *hsc.Draft
 
 	tabs *container.AppTabs
 }
@@ -378,15 +376,14 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.center = widget.NewEntry()
 	v.center.SetPlaceHolder(common.HSCCenterHint)
 
-	v.schedule = container.NewStack()
+	v.schedule = newInfoBand()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
 
 	// The schedule band stays pinned above the scrolling fields, so it is in
 	// view whichever field is being changed.
-	v.scheduleBand = uitheme.AccentBand(v.schedule, theme.Padding())
-	return container.NewBorder(v.scheduleBand, nil, nil, nil, container.NewVScroll(container.NewVBox(
+	v.schedule.parent = container.NewBorder(v.schedule.band, nil, nil, nil, container.NewVScroll(container.NewVBox(
 		text.BoldLabel(common.HSCSchoolListLabel),
 		container.NewBorder(nil, nil, nil, choose, v.schoolLabel),
 		widget.NewSeparator(),
@@ -403,6 +400,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		v.breaks.content(),
 		v.centers.content(),
 	)))
+	return v.schedule.parent
 }
 
 // loadFormatFields shows the current regatta's settings in the tab's fields.
@@ -454,19 +452,45 @@ func (v *hscView) refreshSchedule() {
 			}
 		}
 	}
-	v.schedule.RemoveAll()
+	v.schedule.show(scheduleTable(v.regatta, v.settings, d, err))
+}
+
+// infoBand is a pinned blue band at the top of a tab: either a message, or
+// a table of three rows - heading, value, detail - with one column per
+// fact. More facts widen it, scrolling sideways past the window, rather
+// than make it taller.
+type infoBand struct {
+	box    *fyne.Container
+	band   fyne.CanvasObject // the AccentBand around box, forcing its palette
+	parent *fyne.Container   // the tab layout holding band, re-laid out when it changes height
+	msg    string            // what's shown, for tests
+	cols   []bandCol
+}
+
+func newInfoBand() *infoBand {
+	b := &infoBand{box: container.NewStack()}
+	b.band = uitheme.AccentBand(b.box, theme.Padding())
+	return b
+}
+
+// show replaces the band's content with msg, or with cols when msg is "".
+func (b *infoBand) show(msg string, cols []bandCol) {
+	b.msg, b.cols = msg, cols
+	b.box.RemoveAll()
 	// The band forces its light-on-blue palette only on what it holds when
-	// it is refreshed, so refresh it once the new labels are in.
-	if v.scheduleBand != nil {
-		defer v.scheduleBand.Refresh()
-	}
-	msg, cols := scheduleTable(v.regatta, v.settings, d, err)
+	// it is refreshed, so refresh it once the new labels are in; and its
+	// height changes between a message and the table, so the tab around it
+	// has to lay out again.
+	defer func() {
+		b.band.Refresh()
+		if b.parent != nil {
+			b.parent.Refresh()
+		}
+	}()
 	if msg != "" {
-		v.schedule.Add(text.Wrapping(msg))
+		b.box.Add(text.Wrapping(msg))
 		return
 	}
-	// Three rows - heading, value, detail - one column per fact, side by
-	// side; a day with many breaks scrolls sideways rather than growing.
 	row := container.NewHBox()
 	for i, c := range cols {
 		if i > 0 {
@@ -474,7 +498,7 @@ func (v *hscView) refreshSchedule() {
 		}
 		row.Add(container.NewVBox(text.BoldLabel(c.Head), widget.NewLabel(c.Value), text.Note(c.Detail)))
 	}
-	v.schedule.Add(container.NewHScroll(row))
+	b.box.Add(container.NewHScroll(row))
 }
 
 func (v *hscView) onSplit(sel string) {
@@ -559,8 +583,8 @@ func (v *hscView) save() {
 // --- Draft tab --------------------------------------------------------------
 
 func (v *hscView) draftTab() fyne.CanvasObject {
-	v.draftSummary = text.Wrapping(common.HSCDraftEmpty)
-	v.draftNotes = container.NewVBox()
+	v.draftBand = newInfoBand()
+	v.draftBand.show(common.HSCDraftEmpty, nil)
 	v.draftRaces = widget.NewList(
 		func() int {
 			if v.draft == nil {
@@ -585,13 +609,10 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	write := widget.NewButton(common.HSCWriteButton, v.write)
 	write.Importance = widget.HighImportance
 
-	// The notes scroll above the race list, so a long note wraps to the
-	// window's width and never runs under the list.
-	notes := container.NewVScroll(container.NewVBox(text.BoldLabel(common.HSCNotesTitle), v.draftNotes))
-	split := container.NewVSplit(notes, v.draftRaces)
-	split.Offset = 0.3
-	top := container.NewVBox(container.NewHBox(preview, write), v.draftSummary)
-	return container.NewBorder(top, nil, nil, nil, split)
+	// Races, boats and notes stay pinned above the race list.
+	top := container.NewVBox(v.draftBand.band, container.NewHBox(preview, write))
+	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRaces)
+	return v.draftBand.parent
 }
 
 // build drafts the heat sheet from the download and the settings, or returns
@@ -634,27 +655,15 @@ func (v *hscView) collectGaps() error {
 
 // preview builds the draft and shows its race list and notes.
 func (v *hscView) preview() {
-	v.draftNotes.RemoveAll()
 	d, err := v.build()
 	if err != nil {
 		v.draft = nil
-		v.draftSummary.SetText(err.Error())
+		v.draftBand.show(err.Error(), nil)
 		v.draftRaces.Refresh()
 		return
 	}
 	v.draft = d
-	boats := 0
-	for _, r := range d.Races {
-		boats += r.Boats()
-	}
-	v.draftSummary.SetText(fmt.Sprintf(common.HSCDraftSummaryFormat, len(d.Races), boats))
-	notes := draftNotes(d.Notes)
-	if len(notes) == 0 {
-		notes = []string{common.HSCNoNotes}
-	}
-	for _, n := range notes {
-		v.draftNotes.Add(text.Wrapping(n))
-	}
+	v.draftBand.show("", draftTable(d))
 	v.draftRaces.Refresh()
 }
 

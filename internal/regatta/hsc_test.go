@@ -168,25 +168,30 @@ func TestParseGap(t *testing.T) {
 	}
 }
 
-func TestDraftNotes(t *testing.T) {
-	if got := draftNotes(hsc.Notes{}); len(got) != 0 {
-		t.Errorf("no notes = %v", got)
+func TestDraftTable(t *testing.T) {
+	two := []hsc.Race{{Lanes: [7]hsc.Lane{1: {School: "A"}, 2: {School: "B"}}}, {Lanes: [7]hsc.Lane{3: {School: "C"}}}}
+	got := draftTable(&hsc.Draft{Races: two})
+	want := []bandCol{{Head: "Races", Value: "2"}, {Head: "Boats", Value: "3"}, {Head: "Notes", Value: "none"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("no notes = %q", got)
 	}
-	got := draftNotes(hsc.Notes{
-		UnknownSchools: []string{"A", "B"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
+	got = draftTable(&hsc.Draft{Races: two, Notes: hsc.Notes{
+		UnknownSchools: []string{"A", "B", "C", "D", "E"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
 		UnknownSeeds: []int{5}, SingleBoatRaces: []int{1, 4}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
-	})
-	want := []string{
-		fmt.Sprintf(common.HSCNoteUnknownSchools, "A, B"),
-		fmt.Sprintf(common.HSCNoteScratched, 2),
-		fmt.Sprintf(common.HSCNoteEmptyEvents, "W-8+"),
-		fmt.Sprintf(common.HSCNoteUnknownSeeds, 1),
-		fmt.Sprintf(common.HSCNoteSingleBoat, "1, 4"),
-		fmt.Sprintf(common.HSCNoteBeyond, "M-1x"),
-		fmt.Sprintf(common.HSCNoteUnusedTiming, "99"),
+	}})
+	want = []bandCol{
+		{Head: "Races", Value: "2"},
+		{Head: "Boats", Value: "3"},
+		{"Not in School List", "5", "A, B, C +2 more"},
+		{"Scratched", "2", "left off"},
+		{"No Entries", "1", "W-8+"},
+		{"Old Seeds", "1", "ignored"},
+		{"One-Boat Races", "2", "#1, #4"},
+		{"Over 24 Entries", "1", "M-1x"},
+		{"Timing Ignored", "1", "#99"},
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("notes =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Errorf("notes =\n%q\nwant\n%q", got, want)
 	}
 }
 
@@ -296,8 +301,8 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 
 	// No format chosen: the preview says so.
 	v.preview()
-	if v.draft != nil || v.draftSummary.Text != common.HSCNeedSplit {
-		t.Errorf("preview without a format: %q", v.draftSummary.Text)
+	if v.draft != nil || v.draftBand.msg != common.HSCNeedSplit {
+		t.Errorf("preview without a format: %q", v.draftBand.msg)
 	}
 
 	v.split.SetSelected(common.HSCFlights)
@@ -309,10 +314,10 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	v.breaks.addRow(hscGap{After: 1, Minutes: 30})
 	v.preview()
 	if v.draft == nil {
-		t.Fatalf("preview failed: %q", v.draftSummary.Text)
+		t.Fatalf("preview failed: %q", v.draftBand.msg)
 	}
-	if v.draftSummary.Text != fmt.Sprintf(common.HSCDraftSummaryFormat, 2, 3) {
-		t.Errorf("summary = %q", v.draftSummary.Text)
+	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 2 || c[0].Value != "2" || c[1].Value != "3" {
+		t.Errorf("band = %q %q, want 2 races, 3 boats", v.draftBand.msg, c)
 	}
 	if got := []string{v.draft.Races[0].Time, v.draft.Races[1].Time}; !reflect.DeepEqual(got, []string{"08:00", "08:37"}) {
 		t.Errorf("times = %v, want the break after race 1", got)
@@ -348,13 +353,13 @@ func TestHSCBadBreakStopsThePreview(t *testing.T) {
 	v.breaks.list[0].after.SetText("2")
 	v.breaks.list[0].minutes.SetText("soon")
 	v.preview()
-	if v.draft != nil || !strings.HasPrefix(v.draftSummary.Text, common.HSCBreaksLabel+": ") {
-		t.Errorf("preview with a bad break: %q", v.draftSummary.Text)
+	if v.draft != nil || !strings.HasPrefix(v.draftBand.msg, common.HSCBreaksLabel+": ") {
+		t.Errorf("preview with a bad break: %q", v.draftBand.msg)
 	}
 	v.breaks.remove(v.breaks.list[0].row)
 	v.preview()
 	if v.draft == nil {
-		t.Errorf("preview after removing the bad break: %q", v.draftSummary.Text)
+		t.Errorf("preview after removing the bad break: %q", v.draftBand.msg)
 	}
 }
 
@@ -370,7 +375,7 @@ func TestHSCSchoolListNamesSchools(t *testing.T) {
 	v.split.SetSelected(common.HSCFlights)
 	v.preview()
 	if v.draft == nil {
-		t.Fatal(v.draftSummary.Text)
+		t.Fatal(v.draftBand.msg)
 	}
 	if got := v.draft.Races[0].Lanes[3].School; got != "Lakeside" {
 		t.Errorf("school = %q, want the list's name", got)
@@ -412,14 +417,14 @@ func TestHSCScheduleTable(t *testing.T) {
 		d    *hsc.Draft
 		err  error
 		msg  string
-		cols []scheduleCol
+		cols []bandCol
 	}{
 		{"no regatta", nil, flights, nil, nil, common.HSCScheduleNoRegatta, nil},
 		{"no split", reg, hscSettings{}, nil, nil, common.HSCScheduleNeedSplit, nil},
 		{"build error", reg, flights, nil, errors.New("bad start"), "bad start", nil},
-		{"no races", reg, flights, &hsc.Draft{}, nil, "", []scheduleCol{{Head: "Races", Value: "0"}}},
+		{"no races", reg, flights, &hsc.Draft{}, nil, "", []bandCol{{Head: "Races", Value: "0"}}},
 		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil, "",
-			[]scheduleCol{{Head: "Races", Value: "2"}, {Head: "1st Race", Value: common.HSCScheduleNeedStart}}},
+			[]bandCol{{Head: "Races", Value: "2"}, {Head: "1st Race", Value: common.HSCScheduleNeedStart}}},
 		{"times", reg,
 			// Default 7-minute center; 9 after race 1; a 30-minute break
 			// after race 2; a break after race 4 that has no race after it.
@@ -428,7 +433,7 @@ func TestHSCScheduleTable(t *testing.T) {
 				Races: []hsc.Race{{Number: 1, Time: "08:30"}, {Number: 2, Time: "08:39"}, {Number: 3, Time: "09:16"}, {Number: 4, Time: "09:23"}},
 				Notes: hsc.Notes{UnusedTiming: []int{4, 9}},
 			}, nil, "",
-			[]scheduleCol{
+			[]bandCol{
 				{"Races", "4", ""},
 				{"1st Race", "08:30", "#1"},
 				{"Center 1", "9 min", "after #1"},
@@ -439,7 +444,7 @@ func TestHSCScheduleTable(t *testing.T) {
 		{"break and center after the same race", reg,
 			hscSettings{Split: common.HSCFlights, Center: 5, Breaks: []hscGap{{After: 2, Minutes: 15}, {After: 1, Minutes: 20}}, Centers: []hscGap{{After: 1, Minutes: 10}}},
 			&hsc.Draft{Races: []hsc.Race{{Number: 1, Time: "08:00"}, {Number: 2, Time: "08:30"}, {Number: 3, Time: "08:50"}}}, nil, "",
-			[]scheduleCol{
+			[]bandCol{
 				{"Races", "3", ""},
 				{"1st Race", "08:00", "#1"},
 				{"Break 1", "08:10-08:30", "after #1, 20 min"},
@@ -455,16 +460,16 @@ func TestHSCScheduleTable(t *testing.T) {
 	}
 }
 
-// scheduleShown reads the schedule band as "Head=Value/Detail | ...", or
+// bandShown reads an info band's widgets as "Head=Value/Detail | ...", or
 // its message.
-func scheduleShown(v *hscView) string {
-	if len(v.schedule.Objects) != 1 {
-		return fmt.Sprintf("%d objects", len(v.schedule.Objects))
+func bandShown(b *infoBand) string {
+	if len(b.box.Objects) != 1 {
+		return fmt.Sprintf("%d objects", len(b.box.Objects))
 	}
-	if l, ok := v.schedule.Objects[0].(*widget.Label); ok {
+	if l, ok := b.box.Objects[0].(*widget.Label); ok {
 		return l.Text
 	}
-	row := v.schedule.Objects[0].(*container.Scroll).Content.(*fyne.Container)
+	row := b.box.Objects[0].(*container.Scroll).Content.(*fyne.Container)
 	var cols []string
 	for _, o := range row.Objects {
 		col, ok := o.(*fyne.Container)
@@ -482,39 +487,39 @@ func scheduleShown(v *hscView) string {
 func TestHSCScheduleFollowsFields(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if got := scheduleShown(v); got != common.HSCScheduleNoRegatta {
+	if got := bandShown(v.schedule); got != common.HSCScheduleNoRegatta {
 		t.Errorf("before download: %q", got)
 	}
 	loadTestRegatta(t, v)
 	if v.center.Text != "7" {
 		t.Errorf("center field = %q, want the default 7", v.center.Text)
 	}
-	if got := scheduleShown(v); got != common.HSCScheduleNeedSplit {
+	if got := bandShown(v.schedule); got != common.HSCScheduleNeedSplit {
 		t.Errorf("before flights/heats: %q", got)
 	}
 	v.split.SetSelected(common.HSCFlights)
-	if got := scheduleShown(v); got != "Races=2/ | 1st Race="+common.HSCScheduleNeedStart+"/" {
+	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race="+common.HSCScheduleNeedStart+"/" {
 		t.Errorf("before a start: %q", got)
 	}
 	v.firstStart.SetText("08:30")
-	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
+	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
 		t.Errorf("default center: %q", got)
 	}
 	v.center.SetText("10")
-	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:40/#2" {
+	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:40/#2" {
 		t.Errorf("center 10: %q", got)
 	}
 	v.center.SetText("") // blank falls back to the default
-	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
+	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
 		t.Errorf("blank center: %q", got)
 	}
 	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
 	v.breaks.changed()
-	if got := scheduleShown(v); got != "Races=2/ | 1st Race=08:30/#1 | Break 1=08:37-08:57/after #1, 20 min | Last Race=08:57/#2" {
+	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Break 1=08:37-08:57/after #1, 20 min | Last Race=08:57/#2" {
 		t.Errorf("with a break: %q", got)
 	}
 	v.firstStart.SetText("8:3x")
-	if got := scheduleShown(v); !strings.HasPrefix(got, "The draft couldn't be built:") {
+	if got := bandShown(v.schedule); !strings.HasPrefix(got, "The draft couldn't be built:") {
 		t.Errorf("bad start: %q", got)
 	}
 }
@@ -561,5 +566,25 @@ func TestHSCFlightsClearPetite(t *testing.T) {
 	v.loadFormatFields()
 	if v.petite.Checked || v.settings.PetiteFinals {
 		t.Errorf("loaded flights with petite: checked=%v setting=%v", v.petite.Checked, v.settings.PetiteFinals)
+	}
+}
+
+// A band that changes from a one-line message to the three-row table gets
+// the height the table needs: the tab around it lays out again.
+func TestHSCBandsLayOutAfterChange(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.tabs.SelectIndex(3)
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.preview()
+	for name, b := range map[string]*infoBand{"draft": v.draftBand, "schedule": v.schedule} {
+		if len(b.cols) == 0 {
+			t.Fatalf("%s band shows %q, want the table", name, b.msg)
+		}
+		if got, want := b.band.Size().Height, b.band.MinSize().Height; got < want {
+			t.Errorf("%s band is %v high, want at least %v", name, got, want)
+		}
 	}
 }

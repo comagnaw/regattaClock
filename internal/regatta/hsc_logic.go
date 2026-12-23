@@ -195,36 +195,61 @@ func nums(ns []int) string {
 	return strings.Join(s, ", ")
 }
 
-// draftNotes turns a draft's notes into the lines the Draft tab shows.
-func draftNotes(n hsc.Notes) []string {
-	var out []string
-	if len(n.UnknownSchools) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteUnknownSchools, strings.Join(n.UnknownSchools, ", ")))
+// shortList joins up to max items, then says how many more there are, so a
+// band column stays narrow.
+func shortList(items []string, max int) string {
+	if len(items) <= max {
+		return strings.Join(items, ", ")
 	}
-	if len(n.Scratched) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteScratched, len(n.Scratched)))
-	}
-	if len(n.EmptyEvents) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteEmptyEvents, strings.Join(n.EmptyEvents, ", ")))
-	}
-	if len(n.UnknownSeeds) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteUnknownSeeds, len(n.UnknownSeeds)))
-	}
-	if len(n.SingleBoatRaces) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteSingleBoat, nums(n.SingleBoatRaces)))
-	}
-	if len(n.BeyondProgression) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteBeyond, strings.Join(n.BeyondProgression, ", ")))
-	}
-	if len(n.UnusedTiming) > 0 {
-		out = append(out, fmt.Sprintf(common.HSCNoteUnusedTiming, nums(n.UnusedTiming)))
-	}
-	return out
+	return fmt.Sprintf(common.HSCMoreFormat, strings.Join(items[:max], ", "), len(items)-max)
 }
 
-// scheduleCol is one column of the schedule band: a heading, its value,
-// and a smaller detail line (may be empty).
-type scheduleCol struct{ Head, Value, Detail string }
+// raceList is race numbers as "#1, #4", shortened like shortList.
+func raceList(ns []int) string {
+	s := make([]string, len(ns))
+	for i, n := range ns {
+		s[i] = fmt.Sprintf(common.HSCScheduleRaceFormat, n)
+	}
+	return shortList(s, bandListMax)
+}
+
+// bandListMax is how many names or races a band column lists before
+// "+N more".
+const bandListMax = 3
+
+// draftTable is the Draft tab's band: Races, Boats, then a column for each
+// kind of note the draft has - how many, and which.
+func draftTable(d *hsc.Draft) []bandCol {
+	boats := 0
+	for _, r := range d.Races {
+		boats += r.Boats()
+	}
+	cols := []bandCol{
+		{Head: common.HSCScheduleRaces, Value: strconv.Itoa(len(d.Races))},
+		{Head: common.HSCDraftBoats, Value: strconv.Itoa(boats)},
+	}
+	n := d.Notes
+	add := func(head string, count int, detail string) {
+		if count > 0 {
+			cols = append(cols, bandCol{head, strconv.Itoa(count), detail})
+		}
+	}
+	add(common.HSCNoteUnknownSchools, len(n.UnknownSchools), shortList(n.UnknownSchools, bandListMax))
+	add(common.HSCNoteScratched, len(n.Scratched), common.HSCNoteLeftOff)
+	add(common.HSCNoteEmptyEvents, len(n.EmptyEvents), shortList(n.EmptyEvents, bandListMax))
+	add(common.HSCNoteUnknownSeeds, len(n.UnknownSeeds), common.HSCNoteIgnored)
+	add(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), raceList(n.SingleBoatRaces))
+	add(common.HSCNoteBeyond, len(n.BeyondProgression), shortList(n.BeyondProgression, bandListMax))
+	add(common.HSCNoteUnusedTiming, len(n.UnusedTiming), raceList(n.UnusedTiming))
+	if len(cols) == 2 {
+		cols = append(cols, bandCol{Head: common.HSCNotesTitle, Value: common.HSCNoNotes})
+	}
+	return cols
+}
+
+// bandCol is one column of an info band: a heading, its value, and a
+// smaller detail line (may be empty).
+type bandCol struct{ Head, Value, Detail string }
 
 // scheduleTable is the Format & Times tab's schedule band: Races, 1st Race,
 // each Break and Center change in race order, Last Race, and Ignored for
@@ -232,7 +257,7 @@ type scheduleCol struct{ Head, Value, Detail string }
 // rather than make it taller. Before a draft can be built it returns just a
 // message saying what's needed. reg is nil before a download; buildErr is
 // the error building the draft gave.
-func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) (msg string, cols []scheduleCol) {
+func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) (msg string, cols []bandCol) {
 	switch {
 	case reg == nil:
 		return common.HSCScheduleNoRegatta, nil
@@ -245,15 +270,15 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 	if d != nil {
 		n = len(d.Races)
 	}
-	cols = []scheduleCol{{Head: common.HSCScheduleRaces, Value: strconv.Itoa(n)}}
+	cols = []bandCol{{Head: common.HSCScheduleRaces, Value: strconv.Itoa(n)}}
 	if n == 0 {
 		return "", cols
 	}
 	first, last := d.Races[0], d.Races[n-1]
 	if first.Time == "" {
-		return "", append(cols, scheduleCol{Head: common.HSCScheduleFirst, Value: common.HSCScheduleNeedStart})
+		return "", append(cols, bandCol{Head: common.HSCScheduleFirst, Value: common.HSCScheduleNeedStart})
 	}
-	cols = append(cols, scheduleCol{common.HSCScheduleFirst, first.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, first.Number)})
+	cols = append(cols, bandCol{common.HSCScheduleFirst, first.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, first.Number)})
 
 	at := map[int]string{}
 	for _, r := range d.Races {
@@ -294,7 +319,7 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 		}
 		if !g.isBreak {
 			centers++
-			cols = append(cols, scheduleCol{
+			cols = append(cols, bandCol{
 				fmt.Sprintf(common.HSCScheduleCenterFormat, centers),
 				fmt.Sprintf(common.HSCScheduleMinutesFormat, g.Minutes),
 				fmt.Sprintf(common.HSCScheduleCenterDetail, g.After),
@@ -309,15 +334,15 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 		}
 		t, _ := time.Parse("15:04", start)
 		breaks++
-		cols = append(cols, scheduleCol{
+		cols = append(cols, bandCol{
 			fmt.Sprintf(common.HSCScheduleBreakFormat, breaks),
 			fmt.Sprintf(common.HSCScheduleSpanFormat, t.Add(time.Duration(c)*time.Minute).Format("15:04"), next),
 			fmt.Sprintf(common.HSCScheduleBreakDetail, g.After, g.Minutes),
 		})
 	}
-	cols = append(cols, scheduleCol{common.HSCScheduleLast, last.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, last.Number)})
+	cols = append(cols, bandCol{common.HSCScheduleLast, last.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, last.Number)})
 	if len(d.Notes.UnusedTiming) > 0 {
-		cols = append(cols, scheduleCol{common.HSCScheduleIgnored, "#" + nums(d.Notes.UnusedTiming), common.HSCScheduleIgnoredDetail})
+		cols = append(cols, bandCol{common.HSCScheduleIgnored, "#" + nums(d.Notes.UnusedTiming), common.HSCScheduleIgnoredDetail})
 	}
 	return "", cols
 }
