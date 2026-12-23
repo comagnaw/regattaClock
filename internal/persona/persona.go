@@ -26,6 +26,9 @@ const (
 	RoleFinish   Role = "finish"
 	RoleAwards   Role = "awards"
 	RoleStreamer Role = "streamer"
+	// RoleHeatSheet is the Heat Sheet Creator: it builds a heat sheet from a
+	// RegattaCentral download and never touches the regattaData tree.
+	RoleHeatSheet Role = "heatsheet"
 
 	TeamExecutive Team = "executive"
 	TeamPrimary   Team = "primary"
@@ -90,13 +93,23 @@ var StreamerDefinition = Definition{
 	ID: "stm", Role: RoleStreamer, Team: TeamExecutive, Label: "Streamer", Challenge: "rc-stm", File: "",
 }
 
-// All returns every persona - the timer registry plus the director, Awards and
-// Streamer - as a fresh slice the caller may reorder or filter without
-// affecting the package state.
+// HeatSheetDefinition is the Heat Sheet Creator (HSC), an Executive-team
+// persona that drafts a heat sheet from a RegattaCentral download and saves it
+// wherever the operator chooses. It binds no regattaData folder and writes
+// none of the shared files, so File is empty and Session.WritePath has no
+// branch for it. A proof of concept: docs/features/personas/new/
+// heat-sheet-creator.md.
+var HeatSheetDefinition = Definition{
+	ID: "hsc", Role: RoleHeatSheet, Team: TeamExecutive, Label: "Heat Sheet Creator", Challenge: "rc-hsc", File: "",
+}
+
+// All returns every persona - the timer registry plus the director, Awards,
+// Streamer and the Heat Sheet Creator - as a fresh slice the caller may
+// reorder or filter without affecting the package state.
 func All() []Definition {
-	out := make([]Definition, 0, len(Registry)+3)
+	out := make([]Definition, 0, len(Registry)+4)
 	out = append(out, Registry...)
-	out = append(out, DirectorDefinition, AwardsDefinition, StreamerDefinition)
+	out = append(out, DirectorDefinition, AwardsDefinition, StreamerDefinition, HeatSheetDefinition)
 	return out
 }
 
@@ -157,7 +170,8 @@ func (s Session) FinishPath() string {
 
 // WritePath is the single file this persona is allowed to write: its team's
 // start.json for a start timer, its team's finish.json for a finish timer, and
-// the schedule for the director. A read-only role (Awards, Streamer) has no write
+// the schedule for the director. A read-only role (Awards, Streamer) - or one
+// outside the regattaData tree (the Heat Sheet Creator) - has no write
 // path at all - "" is a safety net, not something normal operation should
 // ever exercise, since a read-only persona's own code must never call
 // store.Save*.

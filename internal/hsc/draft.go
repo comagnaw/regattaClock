@@ -53,8 +53,9 @@ type Options struct {
 	// Center is the standard time between one race's start and the next.
 	// Needed with FirstStart.
 	Center time.Duration
-	// Centers overrides Center after particular races: Centers[7] is the
-	// gap between race 7's start and race 8's.
+	// Centers changes the center from a particular race on: Centers[7] is
+	// the gap between race 7's start and race 8's, and between every later
+	// pair of races until the next change.
 	Centers map[int]time.Duration
 	// Breaks add time after particular races, on top of that race's center.
 	Breaks []Break
@@ -72,7 +73,20 @@ type Draft struct {
 	Name  string
 	Date  time.Time
 	Races []Race
-	Notes Notes
+	// Breaks are the breaks between races, in race order, each shown on
+	// the sheet as a bar after its race.
+	Breaks []BreakBar
+	Notes  Notes
+}
+
+// BreakBar is one break between two races. Breaks after the same race are
+// one bar, their lengths added.
+type BreakBar struct {
+	After  int // the race before the break
+	Length time.Duration
+	// Start and End are 24-hour "HH:MM": when the next race would have
+	// started, and when it does. Empty without a first start.
+	Start, End string
 }
 
 // Race is one block of the heat sheet.
@@ -95,7 +109,7 @@ type Race struct {
 func (r Race) Boats() int {
 	n := 0
 	for _, l := range r.Lanes[1:] {
-		if l.School != "" {
+		if l.School != "" && !l.Placeholder {
 			n++
 		}
 	}
@@ -109,11 +123,17 @@ type Lane struct {
 	// written to the sheet yet: tracing boats back to RC after the RD edits
 	// the sheet is step 2 of the proof of concept.
 	EntryID int
-	School  string // row 1: the school
-	// Info is row 2: the seed, when there is one; in a later round, where
-	// the lane's boat will come from ("1st Heat 2").
+	// School is row 1: the school. In a later round it holds the place the
+	// boat must finish ("1st") until the RD writes in the school.
+	School string
+	// Info is row 2: the seed, when there is one. In a later round, the
+	// race the boat comes from ("Heat 2"); it stays when the RD replaces
+	// the place with the school, as RDs have written finals by hand.
 	Info  string
 	Rower string // row 3: the stroke, "I. Surname"
+	// Placeholder marks a later-round lane not yet filled: its School is a
+	// place, not a boat.
+	Placeholder bool
 }
 
 // Notes is what the HSC operator should know about a draft: things the draft
@@ -179,7 +199,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	later := func(class string, lr laterRace) Race {
 		race := Race{Class: class, Flight: lr.label, Progression: lr.progression}
 		for i, src := range lr.lanes {
-			race.Lanes[i+1].Info = src.String()
+			race.Lanes[i+1] = Lane{School: ordinal(src.place), Info: src.from(), Placeholder: true}
 		}
 		return race
 	}
@@ -266,6 +286,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		}
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
+	d.Breaks = opts.breakBars(d.Races)
 
 	for name := range unknown {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
@@ -310,6 +331,30 @@ func (o Options) validate() error {
 // schedule sets each race's start from the timing options, and returns the
 // race numbers an override or break names that no gap follows, sorted. It
 // does nothing without a first start.
+// breakBars lists the breaks that fall between two of races, one per race
+// they follow, in race order. A break after a race no race follows is left
+// out (schedule notes it).
+func (o Options) breakBars(races []Race) []BreakBar {
+	length := map[int]time.Duration{}
+	for _, b := range o.Breaks {
+		if b.After >= 1 && b.After < len(races) {
+			length[b.After] += b.Length
+		}
+	}
+	var out []BreakBar
+	for n, l := range length {
+		bar := BreakBar{After: n, Length: l}
+		// Race n+1 is races[n]: the break ends at its start.
+		if end := races[n].Time; end != "" {
+			t, _ := time.Parse("15:04", end)
+			bar.Start, bar.End = t.Add(-l).Format("15:04"), end
+		}
+		out = append(out, bar)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].After < out[j].After })
+	return out
+}
+
 func (o Options) schedule(races []Race) []int {
 	if o.FirstStart == "" {
 		return nil
@@ -334,14 +379,14 @@ func (o Options) schedule(races []Race) []int {
 	}
 
 	t, _ := time.Parse("15:04", strings.TrimSpace(o.FirstStart))
+	center := o.Center // a change stays in force until the next one
 	for i := range races {
 		races[i].Time = t.Format("15:04")
 		n := races[i].Number
-		c, ok := gap[n]
-		if !ok {
-			c = o.Center
+		if c, ok := gap[n]; ok {
+			center = c
 		}
-		t = t.Add(c + extra[n])
+		t = t.Add(center + extra[n])
 	}
 
 	var out []int

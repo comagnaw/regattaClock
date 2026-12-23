@@ -62,6 +62,9 @@ func (r *Regatta) showPersonaPicker() {
 		widget.NewButton(persona.AwardsDefinition.Label, func() {
 			r.promptPersonaChallenge(persona.AwardsDefinition)
 		}),
+		widget.NewButton(persona.HeatSheetDefinition.Label, func() {
+			r.promptPersonaChallenge(persona.HeatSheetDefinition)
+		}),
 		placeholderButton(common.PersonaDeveloperLabel),
 	)
 
@@ -153,6 +156,12 @@ func (r *Regatta) onPersonaChosen(def persona.Definition, challengeInput string)
 		// Excel view; the picker's separate "Resume" shortcut is the only path
 		// that reopens the previous regatta.
 		r.startDirectorSetup()
+		return
+	}
+	if def.Role == persona.RoleHeatSheet {
+		// No regattaData folder: the HSC works from RegattaCentral and
+		// saves its heat sheet wherever the operator chooses.
+		r.startHeatSheetCreator()
 		return
 	}
 	r.startPersonaDirectory(def, r.showPersonaPicker)

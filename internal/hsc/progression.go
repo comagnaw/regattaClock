@@ -32,7 +32,12 @@ type source struct {
 }
 
 func (s source) String() string {
-	return fmt.Sprintf("%s %s %d", ordinal(s.place), s.round, s.race)
+	return ordinal(s.place) + " " + s.from()
+}
+
+// from is the race the boat comes from: "Heat 2".
+func (s source) from() string {
+	return fmt.Sprintf("%s %d", s.round, s.race)
 }
 
 // ordinal writes 1 as "1st", 2 as "2nd", and so on.

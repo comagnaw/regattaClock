@@ -65,6 +65,16 @@ func NoteCenter(t string) *widget.Label {
 	return l
 }
 
+// NoteWrapping - a Note that word-wraps instead of clipping, for an aside long
+// enough to run past the edge of a narrow window. Place it where its width is
+// set by its container (a VBox in a scroll), not in a Border's top, where a
+// wrapping label's height can be measured before its width is known.
+func NoteWrapping(t string) *widget.Label {
+	l := Note(t)
+	l.Wrapping = fyne.TextWrapWord
+	return l
+}
+
 // Wrapping - a widget.Label that word-wraps instead of clipping, for banner and
 // message text that can run long. The caller may still set Importance.
 func Wrapping(t string) *widget.Label {

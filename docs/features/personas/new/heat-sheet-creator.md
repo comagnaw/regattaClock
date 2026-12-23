@@ -271,8 +271,9 @@ the same HSC window.
        next.
      - **Breaks:** after which race, and for how long. A break's length is
        added to the gap before the next race. There can be more than one.
-     - **Center overrides:** a longer or shorter gap after particular
-       races, in place of the standard center.
+     - **Center changes:** a new center from a particular race on. It
+       holds to the last race, or until the next center change (decided by
+       the author 2026-12-23, after a first try applied it to one gap only).
 
      Every race then gets a printed start time. Without a first start, the
      times stay blank, as in the drafts so far. Because the sheet is plain
@@ -300,10 +301,25 @@ the same HSC window.
        sheet once and the reader reads it back. The HSC window is next.
      - Heats, advance rules, later rounds and timing are built too:
        `Options.Heats` and `Options.PetiteFinals` follow the reference
-       table, and `FirstStart`, `Center`, `Centers` (overrides) and `Breaks`
+       table, and `FirstStart`, `Center`, `Centers` (changes) and `Breaks`
        set the times. As a check, Al Urquia with heats and no Petite Finals
        drafts 74 races (59 first-round, 15 later); the RD ran 72 (54
        first-round after merging small events, 18 finals).
+     - The window is built (on the PoC branch only). **Heat Sheet
+       Creator** is on the picker's Admins tab (challenge `rc-hsc`), and a
+       computer can be pinned to it. It opens straight into its own view,
+       with no regattaData folder, in four tabs:
+       1. *RegattaCentral:* sign in (kept in the OS credential store), enter
+          the regatta ID, download.
+       2. *Seeds:* each event's entries with a seed field.
+       3. *Format & Times:* the school list, flights or heats (required),
+          Petite Finals, first start, standard center, breaks and center
+          changes.
+       4. *Draft:* a preview of the race list and notes, then **Write Heat
+          Sheet…**.
+
+       Settings and seeds are kept per RC regatta ID, so downloading again
+       keeps them. Ready for a test build and the HSC operator's first try.
    - *Test:* the app's heat sheet reader opens the draft without errors,
      and every RC entry appears once. Compare with the real Polar Bear and
      Al Urquia sheets. Then the HSC operator tries it from a test build.

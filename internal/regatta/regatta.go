@@ -41,6 +41,9 @@ const (
 	modeUnset mode = iota
 	modeDirector
 	modeTimer
+	// modeHeatSheet - the Heat Sheet Creator's view (hsc.go): no regatta
+	// folder, no loader items on the menu.
+	modeHeatSheet
 )
 
 // Regatta represents the main application
@@ -48,6 +51,10 @@ type Regatta struct {
 
 	// window - main app window
 	window fyne.Window
+
+	// heatSheet - the Heat Sheet Creator's view while that persona is open
+	// (hsc.go), else nil.
+	heatSheet *hscView
 
 	// App - the fyne.App passed by main into New
 	App fyne.App

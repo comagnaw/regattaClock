@@ -6,7 +6,7 @@ import (
 )
 
 func TestRegistryIsWellFormed(t *testing.T) {
-	roles := map[Role]bool{RoleDirector: true, RoleStart: true, RoleFinish: true, RoleAwards: true, RoleStreamer: true}
+	roles := map[Role]bool{RoleDirector: true, RoleStart: true, RoleFinish: true, RoleAwards: true, RoleStreamer: true, RoleHeatSheet: true}
 	teams := map[Team]bool{TeamExecutive: true, TeamPrimary: true, TeamSecondary: true}
 
 	seenID := map[string]bool{}
@@ -40,7 +40,7 @@ func TestRegistryIsWellFormed(t *testing.T) {
 		// is exempt from the collision check rather than forced into it.
 		s := Session{Definition: d, Root: "/root"}
 		wp := s.WritePath()
-		if d.Role == RoleAwards || d.Role == RoleStreamer {
+		if d.Role == RoleAwards || d.Role == RoleStreamer || d.Role == RoleHeatSheet {
 			if wp != "" {
 				t.Errorf("%s: WritePath = %q, want \"\" for a read-only role", d.ID, wp)
 			}
@@ -59,7 +59,7 @@ func TestRegistryIsWellFormed(t *testing.T) {
 			if d.Team != TeamExecutive {
 				t.Errorf("director team = %q, want executive", d.Team)
 			}
-		case RoleAwards, RoleStreamer:
+		case RoleAwards, RoleStreamer, RoleHeatSheet:
 			if d.File != "" {
 				t.Errorf("%s File should be empty, got %q", d.ID, d.File)
 			}
@@ -147,6 +147,9 @@ func TestByID(t *testing.T) {
 	if d, ok := ByID("awd"); !ok || d.Role != RoleAwards {
 		t.Errorf("ByID(awd) = %+v, %v", d, ok)
 	}
+	if d, ok := ByID("hsc"); !ok || d.Role != RoleHeatSheet || d.Challenge != "rc-hsc" || d.Team != TeamExecutive {
+		t.Errorf("ByID(hsc) = %+v, %v", d, ok)
+	}
 	if d, ok := ByID("stm"); !ok || d.Role != RoleStreamer {
 		t.Errorf("ByID(stm) = %+v, %v", d, ok)
 	}
@@ -157,10 +160,10 @@ func TestByID(t *testing.T) {
 
 func TestAllReturnsACopy(t *testing.T) {
 	a := All()
-	if len(a) != len(Registry)+3 {
-		t.Fatalf("All() len = %d, want %d", len(a), len(Registry)+3)
+	if len(a) != len(Registry)+4 {
+		t.Fatalf("All() len = %d, want %d", len(a), len(Registry)+4)
 	}
-	tail := []string{"rd", "awd", "stm"}
+	tail := []string{"rd", "awd", "stm", "hsc"}
 	for i, want := range tail {
 		if got := a[len(Registry)+i].ID; got != want {
 			t.Errorf("All()[%d] = %q, want %q", len(Registry)+i, got, want)
