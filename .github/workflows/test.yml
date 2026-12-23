@@ -5,6 +5,9 @@ on:
     branches:
       - main
       - develop
+      # Proof-of-concept branches (e.g. poc/heat-sheet-creator) collect
+      # their own PRs before anything goes to develop.
+      - 'poc/**'
   push:
     branches:
       - develop
