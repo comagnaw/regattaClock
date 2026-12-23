@@ -13,13 +13,14 @@ import (
 // Lanes is the number of lanes a heat sheet race has.
 const Lanes = 6
 
-// laneOrder is the order boats fill a race's lanes: from the middle out, so
-// the best seed takes lane 3, the next lane 4, then 2, 5, 1 and 6. This is the
-// pattern the RD's own seeded heat sheets follow (hsc-rc-data-mapping.md).
+// laneOrder is the order boats fill a first-round race's lanes: from the
+// middle out, so the best seed takes lane 3, the next lane 4, then 2, 5, 1
+// and 6. This is the pattern the RD's own seeded heat sheets follow
+// (hsc-rc-data-mapping.md).
 var laneOrder = [Lanes]int{3, 4, 2, 5, 1, 6}
 
 // Options shape a draft. The zero value is valid: RC's school names as
-// written, no seeds, no start times, split events labelled "Flight".
+// written, no seeds, flights, and no start times.
 type Options struct {
 	// Schools is the HSC's school list. An RC name it knows (by name or
 	// alias) is written as the list's school name; one it doesn't know is
@@ -32,19 +33,41 @@ type Options struct {
 	// without one is placed after every seeded entry in its event.
 	Seeds map[int]int
 
-	// FirstStart is the first race's start, 24-hour "HH:MM". Empty leaves
-	// every race's time blank for the RD to fill in.
-	FirstStart string
-	// Spacing is the time between race starts. Needed with FirstStart.
-	Spacing time.Duration
+	// Heats chooses how an event with more boats than lanes is split, a
+	// choice the HSC makes per regatta:
+	//
+	//   - false, flights ("Flight 1", "Flight 2"): practice racing with no
+	//     ranking and nothing after it, usual early in the season;
+	//   - true, heats ("Heat 1", ...) feeding later rounds by the progression
+	//     reference: each heat prints its advance rule, and the Semi Final,
+	//     Final and Petite Final races are added as placeholders. An event
+	//     of six or fewer boats races a straight "Final".
+	Heats bool
+	// PetiteFinals adds a Petite Final for the next boats after those that
+	// reach the Final. Only with Heats; the reference marks it VSRC-only.
+	PetiteFinals bool
 
-	// SplitLabel names the races of an event with more boats than lanes:
-	// "Flight" gives "Flight 1", "Flight 2". Empty means "Flight".
-	SplitLabel string
+	// FirstStart is the first race's start, 24-hour "HH:MM". Empty leaves
+	// every race's time blank, and the rest of the timing is unused.
+	FirstStart string
+	// Center is the standard time between one race's start and the next.
+	// Needed with FirstStart.
+	Center time.Duration
+	// Centers overrides Center after particular races: Centers[7] is the
+	// gap between race 7's start and race 8's.
+	Centers map[int]time.Duration
+	// Breaks add time after particular races, on top of that race's center.
+	Breaks []Break
 }
 
-// Draft is a heat sheet built from RC: one or more races per event, in RC's
-// event order, numbered from 1.
+// Break is a pause in racing after a race.
+type Break struct {
+	After  int           // the race number the break follows
+	Length time.Duration // added to the gap before the next race
+}
+
+// Draft is a heat sheet built from RC: the first round in RC's event order,
+// then any later rounds, numbered from 1.
 type Draft struct {
 	Name  string
 	Date  time.Time
@@ -57,36 +80,41 @@ type Race struct {
 	Number int
 	Time   string // 24-hour "HH:MM", or empty
 	Class  string // boat class, e.g. "W-Jr-1x"
-	Flight string // "Flight 2" for a split event, else empty
+	// Flight is the race's round: "Flight 2", "Heat 1", "Semi Final 2",
+	// "Final", "Petite Final"; empty for an event in one race of flights.
+	Flight string
+	// Progression is the race's advance rule ("Top 3 to Final, Next 3 to
+	// Petite Final"), empty when nothing follows.
+	Progression string
 	// Lanes holds lanes 1-6 at Lanes[1] to Lanes[6]; Lanes[0] is unused.
 	Lanes [Lanes + 1]Lane
 }
 
-// Boats is the number of lanes with a boat in them.
+// Boats is the number of lanes with a boat in them: a school. A later
+// round's lane that only names where its boat will come from is empty.
 func (r Race) Boats() int {
 	n := 0
 	for _, l := range r.Lanes[1:] {
-		if !l.Empty() {
+		if l.School != "" {
 			n++
 		}
 	}
 	return n
 }
 
-// Lane is one boat in a race. Its three fields are the lane's three rows on
+// Lane is one lane of a race. Its three fields are the lane's three rows on
 // the sheet.
 type Lane struct {
-	// EntryID is the RC entry the boat came from. Not written to the sheet
-	// yet: tracing boats back to RC after the RD edits the sheet is step 2
-	// of the proof of concept.
+	// EntryID is the RC entry the boat came from; 0 in a later round. Not
+	// written to the sheet yet: tracing boats back to RC after the RD edits
+	// the sheet is step 2 of the proof of concept.
 	EntryID int
 	School  string // row 1: the school
-	Info    string // row 2: the seed, when there is one
-	Rower   string // row 3: the stroke, "I. Surname"
+	// Info is row 2: the seed, when there is one; in a later round, where
+	// the lane's boat will come from ("1st Heat 2").
+	Info  string
+	Rower string // row 3: the stroke, "I. Surname"
 }
-
-// Empty reports whether no boat is in the lane.
-func (l Lane) Empty() bool { return l.School == "" && l.Info == "" && l.Rower == "" }
 
 // Notes is what the HSC operator should know about a draft: things the draft
 // left out or couldn't resolve. None of it stops a draft being written.
@@ -103,10 +131,18 @@ type Notes struct {
 	// UnknownSeeds are seeded entry ids the regatta doesn't have (or has
 	// only as scratched), sorted. Their seeds were ignored.
 	UnknownSeeds []int
-	// SingleBoatRaces are the numbers of races with only one boat. The RD
-	// usually merges such an event into a compatible race; the draft leaves
-	// that to them.
+	// SingleBoatRaces are the numbers of first-round races with only one
+	// boat. The RD usually merges such an event into a compatible race; the
+	// draft leaves that to them.
 	SingleBoatRaces []int
+	// BeyondProgression are events racing heats with more boats than the
+	// progression reference covers (24): their heats have no advance rule
+	// and no later rounds. Boat classes, in RC's event order.
+	BeyondProgression []string
+	// UnusedTiming are race numbers a center override or break names that
+	// the draft doesn't have (or the last race, which nothing follows),
+	// sorted. They were ignored.
+	UnusedTiming []int
 }
 
 // NotedEntry identifies an entry in Notes the way the sheet would show it.
@@ -119,20 +155,8 @@ type NotedEntry struct {
 
 // Build drafts a heat sheet from an RC regatta.
 func Build(r Regatta, opts Options) (Draft, error) {
-	var start time.Time
-	if opts.FirstStart != "" {
-		t, err := time.Parse("15:04", strings.TrimSpace(opts.FirstStart))
-		if err != nil {
-			return Draft{}, fmt.Errorf("hsc: first start %q is not a 24-hour HH:MM time", opts.FirstStart)
-		}
-		if opts.Spacing <= 0 {
-			return Draft{}, fmt.Errorf("hsc: a first start needs a spacing between races")
-		}
-		start = t
-	}
-	label := opts.SplitLabel
-	if label == "" {
-		label = "Flight"
+	if err := opts.validate(); err != nil {
+		return Draft{}, err
 	}
 
 	d := Draft{Name: r.Name, Date: r.Date}
@@ -147,6 +171,17 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		}
 		unknown[rcName] = true
 		return rcName
+	}
+
+	// Later rounds follow the whole first round: every event's semi-finals,
+	// then every event's finals, in event order - the order Al Urquia ran.
+	var semis, finals []Race
+	later := func(class string, lr laterRace) Race {
+		race := Race{Class: class, Flight: lr.label, Progression: lr.progression}
+		for i, src := range lr.lanes {
+			race.Lanes[i+1].Info = src.String()
+		}
+		return race
 	}
 
 	for _, ev := range r.Events {
@@ -179,12 +214,26 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			}
 			return false
 		})
+
 		races := (len(racing) + Lanes - 1) / Lanes
 		block := make([]Race, races)
+		p, progresses := plan{}, false
+		if opts.Heats {
+			p, progresses = progressionFor(len(racing), opts.PetiteFinals)
+			if len(racing) > maxProgression {
+				d.Notes.BeyondProgression = append(d.Notes.BeyondProgression, ev.Class)
+			}
+		}
 		for i := range block {
 			block[i].Class = ev.Class
-			if races > 1 {
-				block[i].Flight = fmt.Sprintf("%s %d", label, i+1)
+			switch {
+			case opts.Heats && races == 1:
+				block[i].Flight = roundFinal
+			case opts.Heats:
+				block[i].Flight = fmt.Sprintf("%s %d", roundHeat, i+1)
+				block[i].Progression = p.heatRule
+			case races > 1:
+				block[i].Flight = fmt.Sprintf("Flight %d", i+1)
 			}
 		}
 		for i, e := range racing {
@@ -196,17 +245,27 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			block[i%races].Lanes[laneOrder[i/races]] = lane
 		}
 		d.Races = append(d.Races, block...)
+
+		if progresses {
+			for _, lr := range p.semis {
+				semis = append(semis, later(ev.Class, lr))
+			}
+			for _, lr := range p.finals {
+				finals = append(finals, later(ev.Class, lr))
+			}
+		}
 	}
 
+	firstRound := len(d.Races)
+	d.Races = append(d.Races, semis...)
+	d.Races = append(d.Races, finals...)
 	for i := range d.Races {
 		d.Races[i].Number = i + 1
-		if !start.IsZero() {
-			d.Races[i].Time = start.Add(time.Duration(i) * opts.Spacing).Format("15:04")
-		}
-		if d.Races[i].Boats() == 1 {
+		if i < firstRound && d.Races[i].Boats() == 1 {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, d.Races[i].Number)
 		}
 	}
+	d.Notes.UnusedTiming = opts.schedule(d.Races)
 
 	for name := range unknown {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
@@ -219,4 +278,76 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	}
 	sort.Ints(d.Notes.UnknownSeeds)
 	return d, nil
+}
+
+// validate checks the options a draft can't be built without.
+func (o Options) validate() error {
+	if o.PetiteFinals && !o.Heats {
+		return fmt.Errorf("hsc: petite finals need heats; flights have no later rounds")
+	}
+	if o.FirstStart == "" {
+		return nil
+	}
+	if _, err := time.Parse("15:04", strings.TrimSpace(o.FirstStart)); err != nil {
+		return fmt.Errorf("hsc: first start %q is not a 24-hour HH:MM time", o.FirstStart)
+	}
+	if o.Center <= 0 {
+		return fmt.Errorf("hsc: a first start needs a center: the time between race starts")
+	}
+	for race, c := range o.Centers {
+		if c <= 0 {
+			return fmt.Errorf("hsc: the center after race %d must be more than zero", race)
+		}
+	}
+	for _, b := range o.Breaks {
+		if b.Length <= 0 {
+			return fmt.Errorf("hsc: the break after race %d needs a length", b.After)
+		}
+	}
+	return nil
+}
+
+// schedule sets each race's start from the timing options, and returns the
+// race numbers an override or break names that no gap follows, sorted. It
+// does nothing without a first start.
+func (o Options) schedule(races []Race) []int {
+	if o.FirstStart == "" {
+		return nil
+	}
+	gap := map[int]time.Duration{} // after race n
+	unused := map[int]bool{}
+	valid := func(n int) bool { return n >= 1 && n < len(races) }
+	for n, c := range o.Centers {
+		if !valid(n) {
+			unused[n] = true
+			continue
+		}
+		gap[n] = c
+	}
+	extra := map[int]time.Duration{}
+	for _, b := range o.Breaks {
+		if !valid(b.After) {
+			unused[b.After] = true
+			continue
+		}
+		extra[b.After] += b.Length
+	}
+
+	t, _ := time.Parse("15:04", strings.TrimSpace(o.FirstStart))
+	for i := range races {
+		races[i].Time = t.Format("15:04")
+		n := races[i].Number
+		c, ok := gap[n]
+		if !ok {
+			c = o.Center
+		}
+		t = t.Add(c + extra[n])
+	}
+
+	var out []int
+	for n := range unused {
+		out = append(out, n)
+	}
+	sort.Ints(out)
+	return out
 }

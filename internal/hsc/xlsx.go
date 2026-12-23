@@ -101,8 +101,7 @@ func (d Draft) Write(w io.Writer) error {
 		try(f.SetCellStyle(sh, a, fmt.Sprintf("A%d", bottom), st.number))
 		try(f.SetCellStyle(sh, b, fmt.Sprintf("B%d", bottom), st.time))
 
-		// The progression row stays blank: advancement is the RD's call.
-		for row, v := range [rowsPerRace]string{r.Class, r.Flight, ""} {
+		for row, v := range [rowsPerRace]string{r.Class, r.Flight, r.Progression} {
 			cell := fmt.Sprintf("C%d", top+row)
 			if v != "" {
 				try(f.SetCellStr(sh, cell, v))

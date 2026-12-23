@@ -37,7 +37,7 @@ func TestWriteReadsBackThroughTheReader(t *testing.T) {
 		Date:   time.Date(2026, 3, 21, 0, 0, 0, 0, time.UTC),
 		Events: []Event{ev, event(2, "W-Jr-2x", 2, 200)},
 	}
-	d, err := Build(r, Options{Seeds: map[int]int{101: 1}, FirstStart: "08:00", Spacing: 8 * time.Minute})
+	d, err := Build(r, Options{Seeds: map[int]int{101: 1}, FirstStart: "08:00", Center: 8 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,6 +169,18 @@ func TestRealCaptures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			heats := opts
+			heats.Heats, heats.PetiteFinals = true, true
+			hd, err := Build(r, heats)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if back := writeAndRead(t, hd); len(back.Races) != len(hd.Races) {
+				t.Errorf("heats draft: read back %d races, wrote %d", len(back.Races), len(hd.Races))
+			}
+			t.Logf("%s with heats: %d races, %d beyond the progression reference", r.Name, len(hd.Races),
+				len(hd.Notes.BeyondProgression))
+
 			d, err := Build(r, opts)
 			if err != nil {
 				t.Fatal(err)
@@ -216,5 +228,40 @@ func TestRealCaptures(t *testing.T) {
 				r.Name, len(r.Events), len(d.Races), boats, len(d.Notes.Scratched), len(d.Notes.EmptyEvents),
 				len(d.Notes.UnknownSchools), len(d.Notes.SingleBoatRaces))
 		})
+	}
+}
+
+func TestWriteHeatsReadsBack(t *testing.T) {
+	r := Regatta{Name: "Heats Day", Events: []Event{event(1, "M-8+", 20, 100), event(2, "W-1x", 4, 200)}}
+	d, err := Build(r, Options{Heats: true, PetiteFinals: true, FirstStart: "08:00", Center: 6 * time.Minute,
+		Breaks: []Break{{After: 5, Length: 45 * time.Minute}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := writeAndRead(t, d)
+	if len(got.Races) != len(d.Races) {
+		t.Fatalf("races read = %d, want %d", len(got.Races), len(d.Races))
+	}
+	for i, want := range d.Races {
+		race := got.Races[i]
+		if race.FlightInfo != want.Flight || race.Progression != want.Progression ||
+			race.ScheduledTime != want.Time || race.BoatCount != want.Boats() {
+			t.Errorf("race %d read as %q [%q] %q %d boats, want %q [%q] %q %d", want.Number,
+				race.FlightInfo, race.Progression, race.ScheduledTime, race.BoatCount,
+				want.Flight, want.Progression, want.Time, want.Boats())
+		}
+	}
+	// A later round's lanes name where its boats come from, but read as
+	// empty: no school.
+	final := got.Races[len(got.Races)-1]
+	if final.FlightInfo != "Final" || final.BoatCount != 0 || len(final.Lanes) != 0 {
+		t.Errorf("final read as %q with %d boats, lanes %v", final.FlightInfo, final.BoatCount, final.Lanes)
+	}
+	if got.Races[0].Progression != "Top 3 to Semi Final" {
+		t.Errorf("heat 1 progression = %q", got.Races[0].Progression)
+	}
+	// Race 6 follows the 45 minute break after race 5.
+	if t6 := got.Races[5].ScheduledTime; t6 != "09:15" {
+		t.Errorf("race 6 starts %q, want 09:15 (08:24 + 6 + 45)", t6)
 	}
 }

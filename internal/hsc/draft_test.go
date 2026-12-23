@@ -83,17 +83,17 @@ func TestBuildSplitsALargeEventIntoFlights(t *testing.T) {
 	}
 }
 
-func TestBuildSplitLabel(t *testing.T) {
-	d, err := Build(Regatta{Events: []Event{event(1, "M-1x", 13, 100)}}, Options{SplitLabel: "Heat"})
+func TestBuildFlightsHaveNoLaterRounds(t *testing.T) {
+	d, err := Build(Regatta{Events: []Event{event(1, "M-1x", 13, 100)}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got []string
 	for _, r := range d.Races {
-		got = append(got, fmt.Sprintf("%s:%d", r.Flight, r.Boats()))
+		got = append(got, fmt.Sprintf("%s:%d:%s", r.Flight, r.Boats(), r.Progression))
 	}
-	if want := []string{"Heat 1:5", "Heat 2:4", "Heat 3:4"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("heats = %v, want %v", got, want)
+	if want := []string{"Flight 1:5:", "Flight 2:4:", "Flight 3:4:"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("flights = %v, want %v", got, want)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestBuildSpreadsSeedsAcrossFlights(t *testing.T) {
 
 func TestBuildTimes(t *testing.T) {
 	r := Regatta{Events: []Event{event(1, "W-1x", 2, 100), event(2, "M-1x", 2, 200), event(3, "W-2x", 1, 300)}}
-	d, err := Build(r, Options{FirstStart: "08:55", Spacing: 7 * time.Minute})
+	d, err := Build(r, Options{FirstStart: "08:55", Center: 7 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestBuildTimes(t *testing.T) {
 
 func TestBuildRejectsBadTimes(t *testing.T) {
 	r := Regatta{Events: []Event{event(1, "W-1x", 1, 100)}}
-	if _, err := Build(r, Options{FirstStart: "9am", Spacing: time.Minute}); err == nil {
+	if _, err := Build(r, Options{FirstStart: "9am", Center: time.Minute}); err == nil {
 		t.Error("a first start that isn't HH:MM should be an error")
 	}
 	if _, err := Build(r, Options{FirstStart: "09:00"}); err == nil {
