@@ -929,7 +929,7 @@ func (v *hscView) showDraftEvent(i int) {
 				case 0:
 					lanes.Add(text.Truncating(l.School))
 				case 1:
-					lanes.Add(text.Truncating(l.Info))
+					lanes.Add(text.Truncating(l.InfoText()))
 				default:
 					lanes.Add(text.Note(l.Rower))
 				}

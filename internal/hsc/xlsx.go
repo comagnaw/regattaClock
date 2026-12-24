@@ -133,7 +133,7 @@ func (d Draft) Write(w io.Writer) error {
 		}
 		for lane := 1; lane <= Lanes; lane++ {
 			l := r.Lanes[lane]
-			for row, v := range []string{l.School, l.Info, l.Rower} {
+			for row, v := range []string{l.School, l.InfoText(), l.Rower} {
 				cell, _ := excelize.CoordinatesToCellName(laneColumnOne+lane-1, top+row)
 				if v != "" {
 					try(f.SetCellStr(sh, cell, v))

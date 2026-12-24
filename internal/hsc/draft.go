@@ -76,7 +76,10 @@ type Draft struct {
 	// Breaks are the breaks between races, in race order, each shown on
 	// the sheet as a bar after its race.
 	Breaks []BreakBar
-	Notes  Notes
+	// Unplaced are boats taken out of their races and not placed again; the
+	// sheet doesn't show them.
+	Unplaced []Lane
+	Notes    Notes
 }
 
 // BreakBar is one break between two races. Breaks after the same race are
@@ -109,7 +112,7 @@ type Race struct {
 func (r Race) Boats() int {
 	n := 0
 	for _, l := range r.Lanes[1:] {
-		if l.School != "" && !l.Placeholder {
+		if l.School != "" && !l.Placeholder && !l.Scratched {
 			n++
 		}
 	}
@@ -131,10 +134,38 @@ type Lane struct {
 	// the place with the school, as RDs have written finals by hand.
 	Info  string `json:"info,omitempty"`
 	Rower string `json:"rower,omitempty"` // row 3: the stroke, "I. Surname"
+	// Exhibition marks a boat racing for exhibition, not for a place: the
+	// sheet adds "Exhibition" to its info row, which the app reads as EXH.
+	Exhibition bool `json:"exhibition,omitempty"`
+	// Scratched marks a boat the HSC has scratched after placing it: the
+	// sheet's info row reads "SCRATCHED", which the app reads as a scratch.
+	// It keeps its lane and doesn't count as a boat.
+	Scratched bool `json:"scratched,omitempty"`
 	// Placeholder marks a later-round lane not yet filled: its School is a
 	// place, not a boat.
 	Placeholder bool `json:"placeholder,omitempty"`
 }
+
+// InfoText is the lane's info row as the sheet prints it: the info, with
+// "Exhibition" after it for an exhibition boat; just "SCRATCHED" for a
+// scratched one.
+func (l Lane) InfoText() string {
+	switch {
+	case l.Scratched:
+		return scratchedWord
+	case l.Exhibition && l.Info != "":
+		return l.Info + " " + exhibitionWord
+	case l.Exhibition:
+		return exhibitionWord
+	}
+	return l.Info
+}
+
+// The words the app's heat sheet reader takes as a lane's status.
+const (
+	exhibitionWord = "Exhibition"
+	scratchedWord  = "SCRATCHED"
+)
 
 // Notes is what the HSC operator should know about a draft: things the draft
 // left out or couldn't resolve. None of it stops a draft being written.

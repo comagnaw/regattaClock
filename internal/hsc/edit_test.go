@@ -1,0 +1,314 @@
+package hsc
+
+import (
+	"errors"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/comagnaw/regattaClock/internal/reader"
+)
+
+// builtFile is fileRegatta built with flights:
+//
+//	race 1  M-1x Flight 1  lanes 3,4,2,5 = 101,103,105,107
+//	race 2  M-1x Flight 2  lanes 3,4,2,5 = 102,104,106,108
+//	race 3  W-1x           lanes 3,4,2   = 201,202,203
+//	race 4  M-2x           lane  3       = 301
+func builtFile(t *testing.T) *File {
+	t.Helper()
+	f := NewFile("999", fileRegatta(), fileTime)
+	f.Settings.Split = SplitFlights
+	f.Settings.FirstStart = "08:00"
+	if err := f.Build(nil, fileTime); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func entryAt(f *File, race, lane int) int { return f.Placed.Races[race-1].Lanes[lane].EntryID }
+
+func checkClean(t *testing.T, f *File) {
+	t.Helper()
+	if twice, missing := f.Check(); len(twice) != 0 || len(missing) != 0 {
+		t.Errorf("check: twice %v, missing %v", twice, missing)
+	}
+}
+
+func TestEditsNeedABuiltDraft(t *testing.T) {
+	f := NewFile("999", fileRegatta(), fileTime)
+	for name, err := range map[string]error{
+		"move":      f.MoveBoat(Spot{1, 3}, Spot{1, 1}),
+		"unplace":   f.Unplace(Spot{1, 3}),
+		"place":     f.Place(0, Spot{1, 1}),
+		"info":      f.SetInfo(Spot{1, 3}, "x"),
+		"exh":       f.SetExhibition(Spot{1, 3}, true),
+		"label":     f.SetRaceLabel(1, "a", "b", "c"),
+		"remove":    f.RemoveRace(1),
+		"move race": f.MoveRace(1, 2),
+		"merge":     f.MergeRaces(1, 2),
+	} {
+		if !errors.Is(err, ErrNotBuilt) {
+			t.Errorf("%s: err = %v, want ErrNotBuilt", name, err)
+		}
+	}
+	if _, err := f.AddRace(0, "a", ""); !errors.Is(err, ErrNotBuilt) {
+		t.Errorf("add race: %v", err)
+	}
+	if twice, missing := f.Check(); twice != nil || missing != nil {
+		t.Error("check on an unbuilt draft")
+	}
+}
+
+func TestMoveAndSwapBoats(t *testing.T) {
+	f := builtFile(t)
+	if got := []int{entryAt(f, 1, 3), entryAt(f, 3, 2), entryAt(f, 4, 3)}; !reflect.DeepEqual(got, []int{101, 203, 301}) {
+		t.Fatalf("layout = %v; builtFile's comment is out of date", got)
+	}
+	// Into an empty lane.
+	if err := f.MoveBoat(Spot{1, 3}, Spot{1, 1}); err != nil {
+		t.Fatal(err)
+	}
+	if entryAt(f, 1, 1) != 101 || !f.Placed.Races[0].Lanes[3].empty() {
+		t.Errorf("move: lane 1 = %d, lane 3 = %+v", entryAt(f, 1, 1), f.Placed.Races[0].Lanes[3])
+	}
+	// Onto a boat: they swap, across races.
+	if err := f.MoveBoat(Spot{1, 1}, Spot{3, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if entryAt(f, 1, 1) != 201 || entryAt(f, 3, 3) != 101 {
+		t.Errorf("swap: %d, %d", entryAt(f, 1, 1), entryAt(f, 3, 3))
+	}
+	checkClean(t, f)
+	for _, bad := range [][2]Spot{{{1, 3}, {1, 1}}, {{9, 1}, {1, 1}}, {{1, 1}, {1, 7}}, {{1, 1}, {0, 1}}} {
+		if err := f.MoveBoat(bad[0], bad[1]); err == nil {
+			t.Errorf("move %v -> %v allowed", bad[0], bad[1])
+		}
+	}
+}
+
+func TestUnplaceAndPlace(t *testing.T) {
+	f := builtFile(t)
+	if err := f.Unplace(Spot{4, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Placed.Unplaced) != 1 || f.Placed.Unplaced[0].EntryID != 301 || f.Placed.Races[3].Boats() != 0 {
+		t.Fatalf("unplaced = %+v", f.Placed.Unplaced)
+	}
+	d, err := f.Draft(nil)
+	if err != nil || len(d.Unplaced) != 1 {
+		t.Errorf("draft unplaced = %+v, %v", d.Unplaced, err)
+	}
+	checkClean(t, f)
+	if err := f.Place(0, Spot{3, 3}); err == nil {
+		t.Error("placed onto a boat")
+	}
+	if err := f.Place(5, Spot{3, 6}); err == nil {
+		t.Error("placed a boat that isn't unplaced")
+	}
+	if err := f.Place(0, Spot{3, 6}); err != nil {
+		t.Fatal(err)
+	}
+	if entryAt(f, 3, 6) != 301 || len(f.Placed.Unplaced) != 0 {
+		t.Errorf("placed: lane 6 = %d, unplaced %d", entryAt(f, 3, 6), len(f.Placed.Unplaced))
+	}
+	if err := f.Unplace(Spot{4, 3}); err == nil {
+		t.Error("unplaced an empty lane")
+	}
+	checkClean(t, f)
+}
+
+// A placeholder can be cleared but isn't kept as an unplaced boat.
+func TestUnplacePlaceholder(t *testing.T) {
+	f := NewFile("999", Regatta{Events: []Event{event(1, "M-8+", 8, 100)}}, fileTime)
+	f.Settings.Split = SplitHeats
+	if err := f.Build(nil, fileTime); err != nil {
+		t.Fatal(err)
+	}
+	final := len(f.Placed.Races)
+	if err := f.SetExhibition(Spot{final, 3}, true); err == nil {
+		t.Error("a placeholder marked exhibition")
+	}
+	if err := f.Unplace(Spot{final, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Placed.Unplaced) != 0 || !f.Placed.Races[final-1].Lanes[3].empty() {
+		t.Errorf("placeholder kept: %+v", f.Placed.Unplaced)
+	}
+}
+
+// Exhibition and scratched boats are written in the words the app's reader
+// takes as EXH and a scratch; a scratched boat isn't counted.
+func TestExhibitionAndScratched(t *testing.T) {
+	f := builtFile(t)
+	if err := f.SetInfo(Spot{1, 4}, " 2 "); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetExhibition(Spot{1, 4}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetExhibition(Spot{1, 3}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetScratched(Spot{1, 2}, true); err != nil {
+		t.Fatal(err)
+	}
+	r := f.Placed.Races[0]
+	if got := []string{r.Lanes[4].InfoText(), r.Lanes[3].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"2 Exhibition", "Exhibition", "SCRATCHED"}) {
+		t.Errorf("info rows = %q", got)
+	}
+	if r.Boats() != 3 {
+		t.Errorf("boats = %d, want 3 (the scratched boat not counted)", r.Boats())
+	}
+	if err := f.SetInfo(Spot{1, 6}, "x"); err == nil {
+		t.Error("info on an empty lane")
+	}
+
+	got := writeAndRead(t, mustDraft(t, f)).Races[0].Lanes
+	if got[4].Status != reader.StatusExhibition || got[3].Status != reader.StatusExhibition || got[2].Status != reader.StatusScratched {
+		t.Errorf("read back statuses: 4=%q 3=%q 2=%q", got[4].Status, got[3].Status, got[2].Status)
+	}
+	if got[4].Seed == nil || *got[4].Seed != 2 {
+		t.Errorf("seed lost beside Exhibition: %v", got[4].Seed)
+	}
+
+	if err := f.SetExhibition(Spot{1, 4}, false); err != nil {
+		t.Fatal(err)
+	}
+	if f.Placed.Races[0].Lanes[4].InfoText() != "2" {
+		t.Errorf("exhibition not cleared: %q", f.Placed.Races[0].Lanes[4].InfoText())
+	}
+}
+
+// Adding and removing races keeps breaks and center changes between the
+// same races; moving a race leaves them where they are.
+func TestRaceOrderEdits(t *testing.T) {
+	f := builtFile(t)
+	f.Settings.Breaks = []Gap{{After: 1, Minutes: 30}, {After: 3, Minutes: 15}}
+	f.Settings.Centers = []Gap{{After: 2, Minutes: 9}}
+
+	n, err := f.AddRace(2, "W-2x", "")
+	if err != nil || n != 3 {
+		t.Fatalf("add = %d, %v", n, err)
+	}
+	if len(f.Placed.Races) != 5 || f.Placed.Races[2].Class != "W-2x" || f.Placed.Races[4].Number != 5 || entryAt(f, 4, 3) != 201 {
+		t.Errorf("after add: %d races, race 3 %q", len(f.Placed.Races), f.Placed.Races[2].Class)
+	}
+	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{1, 30}, {4, 15}}) || !reflect.DeepEqual(f.Settings.Centers, []Gap{{2, 9}}) {
+		t.Errorf("gaps after add: breaks %v centers %v", f.Settings.Breaks, f.Settings.Centers)
+	}
+
+	if err := f.RemoveRace(4); err == nil {
+		t.Error("removed a race with boats")
+	}
+	if err := f.RemoveRace(3); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Placed.Races) != 4 || !reflect.DeepEqual(f.Settings.Breaks, []Gap{{1, 30}, {3, 15}}) {
+		t.Errorf("after remove: %d races, breaks %v", len(f.Placed.Races), f.Settings.Breaks)
+	}
+
+	if err := f.MoveRace(4, 1); err != nil {
+		t.Fatal(err)
+	}
+	if entryAt(f, 1, 3) != 301 || entryAt(f, 2, 3) != 101 || f.Placed.Races[0].Number != 1 {
+		t.Errorf("after move: race 1 lane 3 = %d", entryAt(f, 1, 3))
+	}
+	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{1, 30}, {3, 15}}) {
+		t.Errorf("a move shifted breaks: %v", f.Settings.Breaks)
+	}
+	if err := f.MoveRace(1, 9); err == nil {
+		t.Error("moved a race past the end")
+	}
+	if err := f.SetRaceLabel(1, " M-2x ", " Final ", ""); err != nil || f.Placed.Races[0].Flight != "Final" {
+		t.Errorf("label = %+v, %v", f.Placed.Races[0], err)
+	}
+	checkClean(t, f)
+
+	// Removing the first race drops a break after it.
+	f.Settings.Breaks = []Gap{{After: 1, Minutes: 5}}
+	if err := f.Unplace(Spot{1, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.RemoveRace(1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Settings.Breaks) != 0 {
+		t.Errorf("break after a removed first race kept: %v", f.Settings.Breaks)
+	}
+}
+
+func TestMergeRaces(t *testing.T) {
+	f := builtFile(t)
+	f.Settings.Breaks = []Gap{{After: 4, Minutes: 10}}
+	if err := f.MergeRaces(3, 4); err != nil {
+		t.Fatal(err)
+	}
+	r := f.Placed.Races[2]
+	if len(f.Placed.Races) != 3 || r.Class != "W-1x & M-2x" || r.Boats() != 4 || r.Lanes[5].EntryID != 301 {
+		t.Errorf("merged race = %+v", r)
+	}
+	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{3, 10}}) {
+		t.Errorf("break after the merged-away race = %v", f.Settings.Breaks)
+	}
+	if err := f.MergeRaces(1, 2); err == nil {
+		t.Error("merged 4 boats into a race with 2 free lanes")
+	}
+	if err := f.MergeRaces(1, 1); err == nil {
+		t.Error("merged a race with itself")
+	}
+	checkClean(t, f)
+}
+
+// Check finds what no edit can cause: a boat twice, or a racing entry gone.
+func TestCheck(t *testing.T) {
+	f := builtFile(t)
+	checkClean(t, f)
+	f.Placed.Races[3].Lanes[1] = f.Placed.Races[0].Lanes[3] // 101 twice
+	f.Placed.Races[2].Lanes[2] = Lane{}                      // 203 gone
+	twice, missing := f.Check()
+	if !reflect.DeepEqual(twice, []int{101}) || !reflect.DeepEqual(missing, []int{203}) {
+		t.Errorf("check = twice %v, missing %v", twice, missing)
+	}
+}
+
+// Edits survive a save and reopen.
+func TestEditsSaved(t *testing.T) {
+	f := builtFile(t)
+	_ = f.SetExhibition(Spot{1, 3}, true)
+	_ = f.Unplace(Spot{4, 3})
+	_ = f.MergeRaces(1, 2)
+	path := filepath.Join(t.TempDir(), "d.hsc.json")
+	if err := f.SaveFile(path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Placed, f.Placed) {
+		t.Errorf("placement after reopening differs")
+	}
+}
+
+func TestMergeClasses(t *testing.T) {
+	for _, c := range []struct {
+		in   []string
+		want string
+	}{
+		{[]string{"M-2-4+", "M-Jr-4+"}, "M-2/Jr-4+"},
+		{[]string{"M-Jr-4+", "M-2-4+"}, "M-2/Jr-4+"},
+		{[]string{"W-Fr-8+", "W-LT-8+", "W-Jr-8+"}, "W-Jr/Fr/LT-8+"},
+		{[]string{"M-1x", "W-1x"}, "W-1x & M-1x"},
+		{[]string{"M-2x", "M-1x"}, "M-1x & M-2x"},
+		{[]string{"W-1x & M-1x", "W-2x"}, "W-1x & W-2x & M-1x"},
+		{[]string{"M-2/Jr-4+", "M-1-4+"}, "M-1/2/Jr-4+"},
+		{[]string{"M-1x", "M-Jr-1x"}, "M-1x & M-Jr-1x"},
+		{[]string{"M-1x", "M-1x"}, "M-1x"},
+		{[]string{"Mixed race", "W-1x"}, "W-1x & Mixed race"},
+	} {
+		if got := MergeClasses(c.in...); got != c.want {
+			t.Errorf("MergeClasses(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

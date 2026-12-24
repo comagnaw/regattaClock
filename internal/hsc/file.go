@@ -50,7 +50,10 @@ type File struct {
 type Placement struct {
 	Built time.Time `json:"built"`
 	Races []Race    `json:"races"`
-	Notes Notes     `json:"notes"`
+	// Unplaced are boats taken out of their races, waiting to be placed
+	// again; they keep their RC entry ids.
+	Unplaced []Lane `json:"unplaced,omitempty"`
+	Notes    Notes  `json:"notes"`
 }
 
 // Export is one heat sheet written from the draft: its version number, when,
@@ -131,6 +134,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		return Draft{}, err
 	}
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
+	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
 	d.Races = append([]Race(nil), f.Placed.Races...)
 	d.Notes.SingleBoatRaces = nil
 	for i := range d.Races {
