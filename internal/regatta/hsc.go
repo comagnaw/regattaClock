@@ -896,6 +896,9 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 		v.draftView.SetSelected(common.HSCViewByEvent)
 	}
 	v.draftView.OnChanged = v.onDraftView
+	// The events list needs only a class name's width: give the lanes the
+	// rest, as bold school names are wide.
+	v.draftSplit.split.Offset = draftListShare
 	v.draftRunPane = v.newRunningList()
 	v.draftGoto = widget.NewEntry()
 	v.draftGoto.SetPlaceHolder(common.HSCGotoRacePlaceholder)
@@ -938,6 +941,9 @@ func groupDraft(d *hsc.Draft) []draftEvent {
 	}
 	return out
 }
+
+// draftListShare is the Draft tab's events list share of the width.
+const draftListShare = 0.22
 
 // gotoFieldWidth fits "Go to race #".
 const gotoFieldWidth = 130
@@ -1112,7 +1118,7 @@ func cell(o fyne.CanvasObject) (fyne.CanvasObject, *canvas.Rectangle) {
 func laneHeadings() fyne.CanvasObject {
 	heads := container.NewGridWithColumns(hsc.Lanes)
 	for lane := 1; lane <= hsc.Lanes; lane++ {
-		box, _ := cell(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
+		box, _ := cell(text.BoldLabelCenter(fmt.Sprintf(common.HSCLaneFormat, lane)))
 		heads.Add(box)
 	}
 	return laneInset(heads)
@@ -1123,9 +1129,11 @@ func newRaceCard() *raceCard {
 	lanes := container.NewGridWithColumns(hsc.Lanes)
 	for row := range 3 {
 		for lane := range hsc.Lanes {
-			l := text.Truncating("")
+			// Centred and bold, so a lane reads at a glance; the rower row
+			// is also italic, as on the sheet.
+			l := text.BoldTruncatingCenter("")
 			if row == 2 {
-				l = text.Note("")
+				l = text.BoldItalicTruncatingCenter("")
 			}
 			c.cells[row][lane] = l
 			box, line := cell(l)

@@ -49,6 +49,24 @@ func TruncatingCenter(t string) *widget.Label {
 	return l
 }
 
+// BoldTruncatingCenter - a TruncatingCenter label in bold, for the values
+// of a dense grid that must read at a glance (the Heat Sheet Creator's lane
+// cells).
+func BoldTruncatingCenter(t string) *widget.Label {
+	l := TruncatingCenter(t)
+	l.TextStyle = fyne.TextStyle{Bold: true}
+	return l
+}
+
+// BoldItalicTruncatingCenter - a BoldTruncatingCenter label also in italic,
+// for a grid row that should read as secondary to the bold rows above it
+// while staying as legible (a lane's rower names).
+func BoldItalicTruncatingCenter(t string) *widget.Label {
+	l := TruncatingCenter(t)
+	l.TextStyle = fyne.TextStyle{Bold: true, Italic: true}
+	return l
+}
+
 // Note - a leading italic widget.Label, for a small explanatory aside beneath a
 // control or view (widget.Label is already leading-aligned by default).
 func Note(t string) *widget.Label {
