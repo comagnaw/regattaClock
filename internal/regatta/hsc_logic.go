@@ -362,6 +362,55 @@ func raceChoices(races []hsc.Race, n int) (titles []string, nums []int, first in
 	return titles, nums, first
 }
 
+// fillChoices lists the races before race n that a later round can fill
+// from - heats and semi-finals, and races of n's class - titled as the
+// running list titles them. ticked are those to start ticked: n's class's
+// semi-finals, or else its heats.
+func fillChoices(races []hsc.Race, n int) (titles []string, nums []int, ticked []string) {
+	if n < 1 || n > len(races) {
+		return nil, nil, nil
+	}
+	class := races[n-1].Class
+	round := func(r hsc.Race, prefix string) bool {
+		return strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Flight)), strings.ToLower(prefix))
+	}
+	var semis, heats []string
+	for _, r := range races[:n-1] {
+		if r.Class != class && !round(r, "Heat") && !round(r, "Semi") {
+			continue
+		}
+		name, _ := rowText(draftRow{race: &r})
+		title := strings.TrimSpace(name + "   " + r.Flight)
+		titles = append(titles, title)
+		nums = append(nums, r.Number)
+		switch {
+		case r.Class == class && round(r, "Semi"):
+			semis = append(semis, title)
+		case r.Class == class && round(r, "Heat"):
+			heats = append(heats, title)
+		}
+	}
+	if len(semis) > 0 {
+		return titles, nums, semis
+	}
+	return titles, nums, heats
+}
+
+// earlierChoices lists the races before race n for a dropdown, titled as
+// raceChoices titles them, starting on the race just before n.
+func earlierChoices(races []hsc.Race, n int) (titles []string, nums []int, first int) {
+	t, ns, f := raceChoices(races, n)
+	for i, m := range ns {
+		if m < n {
+			titles, nums = append(titles, t[i]), append(nums, m)
+		}
+	}
+	if f >= len(nums) {
+		f = len(nums) - 1
+	}
+	return titles, nums, max(f, 0)
+}
+
 // draftRow is one line of the Draft tab's race-order view: a race, or the
 // break bar after one.
 type draftRow struct {

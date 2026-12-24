@@ -22,15 +22,17 @@ import (
 
 // editBar is the row of edits above the running list.
 type editBar struct {
-	root   *fyne.Container
-	what   *widget.Label // what is chosen
-	note   *widget.Label // in By event: where editing happens
-	race   []*widget.Button
-	lane   []*widget.Button
-	place  *widget.Button
-	up     *widget.Button
-	down   *widget.Button
-	remove *widget.Button
+	root  *fyne.Container
+	what  *widget.Label // what is chosen
+	note  *widget.Label // in By event: where editing happens
+	race  []*widget.Button
+	lane  []*widget.Button
+	place *widget.Button
+	// placeholder writes a later round's placeholder in an empty lane.
+	placeholder *widget.Button
+	up          *widget.Button
+	down        *widget.Button
+	remove      *widget.Button
 }
 
 func (v *hscView) newEditBar() *editBar {
@@ -45,8 +47,10 @@ func (v *hscView) newEditBar() *editBar {
 		widget.NewButton(common.HSCMergeInto, func() { v.withRace(v.mergeInto) }),
 		e.remove,
 		widget.NewButton(common.HSCRedeal, func() { v.withRace(v.redeal) }),
+		widget.NewButton(common.HSCFillFromHeats, func() { v.withRace(v.fillFromHeats) }),
 	}
 	e.place = widget.NewButton(common.HSCPlace, func() { v.withRace(v.placeBoat) })
+	e.placeholder = widget.NewButton(common.HSCSetPlaceholder, func() { v.withRace(v.setPlaceholder) })
 	e.lane = []*widget.Button{
 		widget.NewButton(common.HSCMoveBoat, func() { v.withRace(v.moveBoat) }),
 		widget.NewButton(common.HSCUnplace, func() { v.withRace(v.unplaceBoat) }),
@@ -60,6 +64,7 @@ func (v *hscView) newEditBar() *editBar {
 		laneButtons.Add(b)
 	}
 	laneButtons.Add(e.place)
+	laneButtons.Add(e.placeholder)
 	// What is chosen takes the width the crew buttons leave, clipping if
 	// it must, so it never runs under them.
 	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
@@ -122,6 +127,8 @@ func (v *hscView) refreshEditBar() {
 	}
 	enable(e.place, race != nil && lane != 0 && race.Lanes[lane].School == "" &&
 		v.draft != nil && len(v.draft.Unplaced) > 0)
+	enable(e.placeholder, race != nil && lane != 0 && race.Number > 1 &&
+		(race.Lanes[lane].School == "" || race.Lanes[lane].Placeholder))
 }
 
 // chosen is the race and lane chosen in the running list, as drawn.
@@ -377,6 +384,89 @@ func (v *hscView) placeBoat(n int) {
 
 func (v *hscView) doPlace(i int, at hsc.Spot) {
 	v.applyEdit(func(f *hsc.File) error { return f.Place(i, at) }, at.Race, at.Lane)
+}
+
+// fillFromHeats fills the chosen race's lanes with progression
+// placeholders from the earlier races the HSC ticks: the event's heats (or
+// semi-finals) start ticked.
+func (v *hscView) fillFromHeats(n int) {
+	if v.draft == nil {
+		return
+	}
+	titles, nums, ticked := fillChoices(v.draft.Races, n)
+	if len(nums) == 0 {
+		dialog.ShowInformation(common.HSCFillFromHeats, common.HSCFillNoSources, v.r.window)
+		return
+	}
+	group := widget.NewCheckGroup(titles, nil)
+	group.SetSelected(ticked)
+	scroll := container.NewVScroll(group)
+	scroll.SetMinSize(fyne.NewSize(0, min(float32(len(titles)), 8)*40))
+	v.form(common.HSCFillFromHeats, []*widget.FormItem{
+		widget.NewFormItem("", text.NoteWrapping(common.HSCFillFromNote)),
+		widget.NewFormItem(common.HSCFillFromLabel, scroll),
+	}, func() {
+		var from []int
+		for i, t := range titles {
+			for _, s := range group.Selected {
+				if s == t {
+					from = append(from, nums[i])
+				}
+			}
+		}
+		v.doFill(n, from)
+	})
+}
+
+func (v *hscView) doFill(n int, from []int) {
+	v.applyEdit(func(f *hsc.File) error { return f.FillFromRaces(n, from) }, n, 0)
+}
+
+// setPlaceholder writes one placeholder in the chosen empty lane: the place
+// to finish, and the earlier race, picked from dropdowns.
+func (v *hscView) setPlaceholder(n int) {
+	lane := v.draftLane
+	if v.draft == nil || lane == 0 {
+		return
+	}
+	titles, nums, first := earlierChoices(v.draft.Races, n)
+	if len(nums) == 0 {
+		dialog.ShowInformation(common.HSCSetPlaceholder, common.HSCPlaceholderNeedsFrom, v.r.window)
+		return
+	}
+	places := make([]string, hsc.Lanes)
+	for i := range places {
+		places[i] = placeName(i + 1)
+	}
+	place, from := widget.NewSelect(places, nil), widget.NewSelect(titles, nil)
+	place.SetSelectedIndex(0)
+	from.SetSelectedIndex(first)
+	if cur := v.draft.Races[n-1].Lanes[lane]; cur.Placeholder {
+		place.SetSelected(cur.School)
+	}
+	v.form(common.HSCSetPlaceholder, []*widget.FormItem{
+		widget.NewFormItem(common.HSCPlaceholderPlace, place),
+		widget.NewFormItem(common.HSCPlaceholderFrom, from),
+	}, func() {
+		v.doSetPlaceholder(hsc.Spot{Race: n, Lane: lane}, place.SelectedIndex()+1, nums[from.SelectedIndex()])
+	})
+}
+
+func (v *hscView) doSetPlaceholder(at hsc.Spot, place, from int) {
+	v.applyEdit(func(f *hsc.File) error { return f.SetPlaceholder(at, place, from) }, at.Race, at.Lane)
+}
+
+// placeName is a finishing place as the sheet prints it: "1st".
+func placeName(n int) string {
+	switch n {
+	case 1:
+		return "1st"
+	case 2:
+		return "2nd"
+	case 3:
+		return "3rd"
+	}
+	return fmt.Sprintf("%dth", n)
 }
 
 // eventOf is the class of the RC event an entry belongs to.

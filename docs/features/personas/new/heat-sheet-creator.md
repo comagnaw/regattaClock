@@ -460,10 +460,26 @@ the same HSC window.
      crew's cell chooses that crew; an edit bar acts on the choice:
      - race: **Move Up / Down**, **Add Race After…**, **Relabel…**,
        **Merge Into…** (the chosen race into the one named), **Remove Race…** (only without crews), **Re-deal
-       Event…**;
-     - crew: **Move / Swap…** (to a race and lane), **Unplace**, and
-       **Place…** an unplaced crew in an empty lane. Unplaced crews are
-       counted in the Draft band.
+       Event…**, **Fill From Heats…**;
+     - crew: **Move / Swap…** (to a race and lane), **Unplace**,
+       **Place…** an unplaced crew in an empty lane, and **Set
+       Placeholder…**. Unplaced crews are counted in the Draft band.
+
+     For an event split by hand (author, 2026-12-24): **Fill From Heats…**
+     fills the chosen Final or Petite Final with progression placeholders
+     from the earlier races the HSC ticks (the event's heats, or its
+     semi-finals, start ticked). It uses the same reference patterns
+     Build does: 2 heats or 2 semi-finals advance 3 each, 3 heats advance
+     2 each, and a Petite Final takes the places after the Final's. The
+     ticked races' advance rule is overwritten to match ("Top 3 to Final",
+     with ", Next 3 to Petite Final" once a Petite Final is filled too);
+     **Relabel…** changes it afterwards. 1 race, or 4 or more, is refused,
+     since 4 heats need semi-finals. Filling again replaces the
+     placeholders; a crew in the race refuses it. **Set Placeholder…**
+     writes one empty lane by hand, a place (1st–6th) from an earlier race,
+     for what the patterns don't cover. A placeholder names its race by its
+     round as labelled at the time ("Heat 2"), so relabel the heats before
+     filling.
 
      An edit on a draft that isn't built offers to build it first. After
      an edit the draft is saved, and the race (and crew) stay chosen and
