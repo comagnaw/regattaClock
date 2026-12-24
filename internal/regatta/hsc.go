@@ -1129,11 +1129,11 @@ func newRaceCard() *raceCard {
 	lanes := container.NewGridWithColumns(hsc.Lanes)
 	for row := range 3 {
 		for lane := range hsc.Lanes {
-			// Centred and bold, so a lane reads at a glance; the rower row
-			// is also italic, as on the sheet.
+			// Centred, school and info bold so a lane reads at a glance;
+			// the rower row plain italic, as on the sheet.
 			l := text.BoldTruncatingCenter("")
 			if row == 2 {
-				l = text.BoldItalicTruncatingCenter("")
+				l = text.NoteTruncatingCenter("")
 			}
 			c.cells[row][lane] = l
 			box, line := cell(l)

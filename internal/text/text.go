@@ -58,12 +58,12 @@ func BoldTruncatingCenter(t string) *widget.Label {
 	return l
 }
 
-// BoldItalicTruncatingCenter - a BoldTruncatingCenter label also in italic,
-// for a grid row that should read as secondary to the bold rows above it
-// while staying as legible (a lane's rower names).
-func BoldItalicTruncatingCenter(t string) *widget.Label {
+// NoteTruncatingCenter - a centred italic label that clips with an
+// ellipsis, for a grid row that reads as secondary to bold rows above it
+// (a lane's rower names).
+func NoteTruncatingCenter(t string) *widget.Label {
 	l := TruncatingCenter(t)
-	l.TextStyle = fyne.TextStyle{Bold: true, Italic: true}
+	l.TextStyle = fyne.TextStyle{Italic: true}
 	return l
 }
 

@@ -45,7 +45,7 @@ func TestTruncatingLabels(t *testing.T) {
 		{"TruncatingTrailing", TruncatingTrailing("x"), fyne.TextAlignTrailing},
 		{"TruncatingCenter", TruncatingCenter("x"), fyne.TextAlignCenter},
 		{"BoldTruncatingCenter", BoldTruncatingCenter("x"), fyne.TextAlignCenter},
-		{"BoldItalicTruncatingCenter", BoldItalicTruncatingCenter("x"), fyne.TextAlignCenter},
+		{"NoteTruncatingCenter", NoteTruncatingCenter("x"), fyne.TextAlignCenter},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -69,8 +69,8 @@ func TestBoldTruncatingCenterStyles(t *testing.T) {
 	if s := BoldTruncatingCenter("x").TextStyle; !s.Bold || s.Italic {
 		t.Errorf("BoldTruncatingCenter style = %+v, want bold only", s)
 	}
-	if s := BoldItalicTruncatingCenter("x").TextStyle; !s.Bold || !s.Italic {
-		t.Errorf("BoldItalicTruncatingCenter style = %+v, want bold and italic", s)
+	if s := NoteTruncatingCenter("x").TextStyle; s.Bold || !s.Italic {
+		t.Errorf("NoteTruncatingCenter style = %+v, want italic only", s)
 	}
 }
 
