@@ -92,6 +92,10 @@ type hscView struct {
 	draftSplit    *eventSplit
 	draftEvents   []draftEvent // the draft's events, in race order
 	draftEvent    string       // the class on show, kept across rebuilds
+	draftView     *widget.RadioGroup
+	draftByRace   bool       // the race-order view, not grouped by event
+	draftRows     []draftRow // the race-order view's lines
+	draftRaceNum  int        // the race on show in the race-order view
 	draft         *hsc.Draft
 
 	tabs *container.AppTabs
@@ -864,8 +868,16 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.draftBand = newInfoBand()
 	v.draftBand.show(common.HSCDraftEmpty, nil)
 	v.draftSplit = newEventSplit(
-		func() int { return len(v.draftEvents) },
+		func() int {
+			if v.draftByRace {
+				return len(v.draftRows)
+			}
+			return len(v.draftEvents)
+		},
 		func(i int) (string, string) {
+			if v.draftByRace {
+				return rowText(v.draftRows[i])
+			}
 			ev := v.draftEvents[i]
 			nums := make([]int, len(ev.races))
 			for k, r := range ev.races {
@@ -873,8 +885,18 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 			}
 			return ev.class, fmt.Sprintf(common.HSCEventRacesFormat, racesText(len(ev.races)), raceList(nums))
 		},
-		func(i int) { v.draftEvent = v.draftEvents[i].class; v.showDraftEvent(i) },
+		v.draftSelected,
 	)
+	// By event or by race; the choice is remembered.
+	v.draftView = widget.NewRadioGroup([]string{common.HSCViewByEvent, common.HSCViewByRace}, nil)
+	v.draftView.Horizontal = true
+	v.draftByRace = v.prefs.String(common.PrefHSCDraftView) == common.HSCViewByRace
+	if v.draftByRace {
+		v.draftView.SetSelected(common.HSCViewByRace)
+	} else {
+		v.draftView.SetSelected(common.HSCViewByEvent)
+	}
+	v.draftView.OnChanged = v.onDraftView
 	v.buildButton = widget.NewButton(common.HSCBuildButton, v.buildDraft)
 	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
@@ -882,7 +904,8 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.applyPlaced()
 
 	// Races, boats and notes stay pinned above the events and their lanes.
-	top := container.NewVBox(v.draftBand.band, container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton))
+	top := container.NewVBox(v.draftBand.band,
+		container.NewBorder(nil, nil, nil, v.draftView, container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	return v.draftBand.parent
 }
@@ -911,68 +934,115 @@ func groupDraft(d *hsc.Draft) []draftEvent {
 	return out
 }
 
-// fillDraft lists the draft's events on the left, keeping the event on show
-// if the new draft still has it.
+// fillDraft lists the draft on the left - its events, or its races in
+// running order - keeping what was on show if the new draft still has it.
 func (v *hscView) fillDraft() {
-	v.draftEvents = nil
+	v.draftEvents, v.draftRows = nil, nil
 	if v.draft != nil {
 		v.draftEvents = groupDraft(v.draft)
+		v.draftRows = raceOrderRows(v.draft)
 	}
 	v.draftSplit.list.Refresh()
-	if len(v.draftEvents) == 0 {
+	n := len(v.draftEvents)
+	if v.draftByRace {
+		n = len(v.draftRows)
+	}
+	if n == 0 {
 		v.draftSplit.list.UnselectAll()
 		v.draftSplit.show(nil)
 		return
 	}
 	sel := 0
-	for i, ev := range v.draftEvents {
-		if ev.class == v.draftEvent {
-			sel = i
+	if v.draftByRace {
+		for i, row := range v.draftRows {
+			if row.race != nil && row.race.Number == v.draftRaceNum {
+				sel = i
+			}
+		}
+	} else {
+		for i, ev := range v.draftEvents {
+			if ev.class == v.draftEvent {
+				sel = i
+			}
 		}
 	}
 	v.draftSplit.list.Select(sel)
-	v.showDraftEvent(sel)
+	v.draftSelected(sel)
 }
 
-// showDraftEvent fills the right pane with an event's races, each with its
-// six lanes: school, info and rower, as the sheet has them.
-func (v *hscView) showDraftEvent(i int) {
+// draftSelected shows line i of the list: an event's races, a race, or a
+// break. The event and race on show follow each other, so switching views
+// keeps the place.
+func (v *hscView) draftSelected(i int) {
+	if v.draftByRace {
+		if i >= len(v.draftRows) {
+			return
+		}
+		row := v.draftRows[i]
+		if row.bar != nil {
+			name, sub := rowText(row)
+			v.draftSplit.show(container.NewVBox(text.BoldLabel(name), text.Note(sub)))
+			return
+		}
+		v.draftRaceNum, v.draftEvent = row.race.Number, row.race.Class
+		v.draftSplit.show(raceDetail(*row.race))
+		return
+	}
 	if i >= len(v.draftEvents) {
 		return
 	}
+	ev := v.draftEvents[i]
+	v.draftEvent = ev.class
+	if len(ev.races) > 0 {
+		v.draftRaceNum = ev.races[0].Number
+	}
 	box := container.NewVBox()
-	for k, r := range v.draftEvents[i].races {
+	for k, r := range ev.races {
 		if k > 0 {
 			box.Add(widget.NewSeparator())
 		}
-		t := r.Time
-		if t == "" {
-			t = common.HSCNoTime
-		}
-		box.Add(text.BoldLabel(strings.TrimSpace(fmt.Sprintf(common.HSCRaceHeadFormat, r.Number, t, r.Flight))))
-		if r.Progression != "" {
-			box.Add(text.Note(r.Progression))
-		}
-		lanes := container.NewGridWithColumns(hsc.Lanes)
-		for lane := 1; lane <= hsc.Lanes; lane++ {
-			lanes.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
-		}
-		for row := range 3 {
-			for lane := 1; lane <= hsc.Lanes; lane++ {
-				l := r.Lanes[lane]
-				switch row {
-				case 0:
-					lanes.Add(text.Truncating(l.School))
-				case 1:
-					lanes.Add(text.Truncating(l.InfoText()))
-				default:
-					lanes.Add(text.Note(l.Rower))
-				}
-			}
-		}
-		box.Add(lanes)
+		box.Add(raceDetail(r))
 	}
 	v.draftSplit.show(box)
+}
+
+// onDraftView switches between the event and race-order views.
+func (v *hscView) onDraftView(sel string) {
+	v.draftByRace = sel == common.HSCViewByRace
+	v.prefs.SetString(common.PrefHSCDraftView, sel)
+	v.fillDraft()
+}
+
+// raceDetail is one race as the sheet has it: its number, time, class and
+// round, its advance rule, and six lanes of school, info and rower.
+func raceDetail(r hsc.Race) fyne.CanvasObject {
+	t := r.Time
+	if t == "" {
+		t = common.HSCNoTime
+	}
+	box := container.NewVBox(text.BoldLabel(strings.TrimSpace(fmt.Sprintf(common.HSCRaceHeadFormat, r.Number, t, r.Class+"   "+r.Flight))))
+	if r.Progression != "" {
+		box.Add(text.Note(r.Progression))
+	}
+	lanes := container.NewGridWithColumns(hsc.Lanes)
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		lanes.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
+	}
+	for row := range 3 {
+		for lane := 1; lane <= hsc.Lanes; lane++ {
+			l := r.Lanes[lane]
+			switch row {
+			case 0:
+				lanes.Add(text.Truncating(l.School))
+			case 1:
+				lanes.Add(text.Truncating(l.InfoText()))
+			default:
+				lanes.Add(text.Note(l.Rower))
+			}
+		}
+	}
+	box.Add(lanes)
+	return box
 }
 
 // eventSplit is a list of events on the left and the chosen one's detail on

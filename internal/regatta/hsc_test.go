@@ -672,12 +672,12 @@ func TestHSCDraftSplit(t *testing.T) {
 	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
 		t.Fatalf("draft events = %+v", v.draftEvents)
 	}
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00 | Lane 1") || !strings.Contains(got, "A. Stone") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00   W-Jr-1x | Lane 1") || !strings.Contains(got, "A. Stone") {
 		t.Errorf("first event = %q", got)
 	}
 	v.draftSplit.list.Select(1)
 	v.preview() // rebuilt: M-2x stays on show
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:07") || !strings.Contains(got, "D. Brook") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:07   M-2x") || !strings.Contains(got, "D. Brook") {
 		t.Errorf("after a rebuild = %q", got)
 	}
 	v.firstStart.SetText("8:xx")
@@ -867,5 +867,78 @@ func TestHSCDownloadNeedsFolder(t *testing.T) {
 	v.download()
 	if v.downloadStatus.Text != common.HSCNeedDraftsFolder {
 		t.Errorf("status = %q", v.downloadStatus.Text)
+	}
+}
+
+func TestRaceOrderRows(t *testing.T) {
+	if raceOrderRows(nil) != nil {
+		t.Error("rows without a draft")
+	}
+	d := &hsc.Draft{
+		Races: []hsc.Race{
+			{Number: 1, Time: "08:00", Class: "M-1x", Flight: "Heat 1", Lanes: [hsc.Lanes + 1]hsc.Lane{3: {School: "A"}, 4: {School: "B"}}},
+			{Number: 2, Class: "W-1x"},
+		},
+		Breaks: []hsc.BreakBar{{After: 1, Length: 30 * time.Minute, Start: "08:07", End: "08:37"}},
+	}
+	rows := raceOrderRows(d)
+	if len(rows) != 3 || rows[0].race.Number != 1 || rows[1].bar == nil || rows[2].race.Number != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	for i, want := range [][2]string{
+		{"#1   08:00   M-1x", "Heat 1 · 2 boats"},
+		{"Break   08:07 - 08:37", "30 min"},
+		{"#2   --:--   W-1x", "0 boats"},
+	} {
+		if name, sub := rowText(rows[i]); name != want[0] || sub != want[1] {
+			t.Errorf("row %d = %q / %q, want %q / %q", i, name, sub, want[0], want[1])
+		}
+	}
+	if name, _ := rowText(draftRow{bar: &hsc.BreakBar{Length: time.Hour}}); name != "Break" {
+		t.Errorf("untimed break = %q", name)
+	}
+}
+
+// The race-order view lists every race in running order with its breaks;
+// switching views keeps the place, and the choice is remembered.
+func TestHSCDraftByRace(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	v.tabs.SelectIndex(3)
+
+	// By event, on M-2x; switch to by race: race 2 (M-2x's) is on show.
+	v.draftSplit.list.Select(1)
+	v.draftView.SetSelected(common.HSCViewByRace)
+	if v.draftSplit.list.Length() != 3 { // race 1, the break, race 2
+		t.Fatalf("race-order lines = %d, want 3", v.draftSplit.list.Length())
+	}
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:27   M-2x") {
+		t.Errorf("race on show after switching = %q", got)
+	}
+	v.draftSplit.list.Select(1)
+	if got := detailText(v.draftSplit); got != "Break   08:07 - 08:27 | 20 min" {
+		t.Errorf("break on show = %q", got)
+	}
+	v.draftSplit.list.Select(0)
+	if r.App.Preferences().String(common.PrefHSCDraftView) != common.HSCViewByRace {
+		t.Error("view not remembered")
+	}
+
+	// Back by event: race 1's event is on show.
+	v.draftView.SetSelected(common.HSCViewByEvent)
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00   W-Jr-1x") {
+		t.Errorf("event on show after switching back = %q", got)
+	}
+
+	// Reopened, the window comes back in the view last used.
+	v.draftView.SetSelected(common.HSCViewByRace)
+	r.startHeatSheetCreator()
+	if w := r.heatSheet; !w.draftByRace || w.draftView.Selected != common.HSCViewByRace {
+		t.Error("reopened in the other view")
 	}
 }

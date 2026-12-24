@@ -433,11 +433,29 @@ the same HSC window.
      it. Every edit keeps the RC entry IDs, and the draft is checked as it
      changes: no entry placed twice, and every racing entry either placed
      or listed as unplaced.
+
+     *Decided (author, 2026-12-24): the Draft tab has two views,* **By
+     event** (races grouped by boat class, as built in step 1) and **By
+     race** (every race in running order, with the break bars between
+     them). At the final coaches' meeting the RD walks through the day in
+     race order, and a request to move a race (a hot dock, below) is made
+     there, so 3b starts with the race-order view, then the race edits,
+     then the lane edits.
    - *Test:* rebuild a real past regatta (Al Urquia) from its RC download
      until it matches the sheet the RD actually ran, noting anything that
      can't be done in the app.
    - *Passes if:* Al Urquia's real sheet can be reproduced, and the HSC
      finds it no slower than Excel.
+   - *Later (author, 2026-12-24): hot-dock warnings.* A **hot dock** is an
+     athlete racing in two events close together, who has to get off one
+     boat and into another. Coaches raise these at the final coaches'
+     meeting, and the fix is to move a race. The app could flag them
+     first: RC's download lists every participant on every entry by
+     participant ID (`entryParticipants`), so if the draft keeps those IDs
+     (IDs only, no names or birthdates), it can warn when the same athlete
+     is in two races less than a set number of minutes apart, for example
+     "Race 14 → 16: 2 athletes, 7 min apart". After 3b, or alongside
+     re-sync (step 4), which reads the same participant data.
 4. **Re-sync: can the HSC bring a new RC download into the draft?**
    - *Build:* **Check RC for changes** downloads RC again and compares it
      with the draft's last download, entry ID by entry ID:

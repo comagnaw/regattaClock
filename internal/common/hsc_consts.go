@@ -14,6 +14,7 @@ const (
 	PrefHSCSchoolsPath    = "HSC.SchoolsPath"
 	PrefHSCDraftsFolder   = "HSC.DraftsFolder"
 	PrefHSCDraftPath      = "HSC.DraftPath"
+	PrefHSCDraftView      = "HSC.DraftView" // the Draft tab's view: HSCViewByEvent or HSCViewByRace
 	PrefHSCSettingsFormat = "HSC.Settings.%s"
 
 	HSCTitle = "Heat Sheet Creator"
@@ -133,6 +134,13 @@ const (
 	HSCFormatPlacedNote = "The draft is built, so flights or heats and Petite Finals no longer change it; the times still do. To change the format, rebuild the draft on the Draft tab."
 
 	// Draft tab.
+	HSCViewByEvent        = "By event"
+	HSCViewByRace         = "By race"
+	HSCRaceItemFormat     = "#%d   %s   %s" // number, time, class
+	HSCRaceItemSubFormat  = "%s · %s"       // round, boats
+	HSCBreakItem          = "Break"
+	HSCBreakItemFormat    = "Break   %s - %s"
+	HSCBreakMinutesFormat = "%d min"
 	HSCBuildButton        = "Build Draft"
 	HSCRebuildButton      = "Rebuild Draft..."
 	HSCRebuildTitle       = "Rebuild the Draft?"
