@@ -604,6 +604,9 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 	}
 }
 
+// laneHeads is the lane headings row that starts the By event pane.
+const laneHeads = "Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 | "
+
 // detailText is every label's text in an event split's right pane, joined.
 func detailText(s *eventSplit) string {
 	var out []string
@@ -673,12 +676,12 @@ func TestHSCDraftSplit(t *testing.T) {
 	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
 		t.Fatalf("draft events = %+v", v.draftEvents)
 	}
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00   W-Jr-1x | Lane 1") || !strings.Contains(got, "A. Stone") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") || !strings.Contains(got, "A. Stone") {
 		t.Errorf("first event = %q", got)
 	}
 	v.draftSplit.list.Select(1)
 	v.preview() // rebuilt: M-2x stays on show
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:07   M-2x") || !strings.Contains(got, "D. Brook") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#2   08:07   M-2x") || !strings.Contains(got, "D. Brook") {
 		t.Errorf("after a rebuild = %q", got)
 	}
 	v.firstStart.SetText("8:xx")
@@ -978,7 +981,7 @@ func TestHSCDraftByRace(t *testing.T) {
 		t.Fatal("by event doesn't show the event's races")
 	}
 	v.draftGoto.OnSubmitted("1")
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00   W-Jr-1x") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") {
 		t.Errorf("go to race 1 by event = %q", got)
 	}
 

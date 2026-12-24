@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -988,11 +989,8 @@ func (v *hscView) draftSelected(i int) {
 		v.scrollToRace(v.draftRaceNum)
 		return
 	}
-	box := container.NewVBox()
-	for k, r := range ev.races {
-		if k > 0 {
-			box.Add(widget.NewSeparator())
-		}
+	box := container.NewVBox(laneHeadings())
+	for _, r := range ev.races {
 		box.Add(raceDetail(r))
 	}
 	v.draftSplit.show(box)
@@ -1020,8 +1018,8 @@ func (v *hscView) gotoRace(t string) {
 		// By event: scroll the event's races to race n.
 		if box, ok := v.draftSplit.detail.Content.(*fyne.Container); ok {
 			for k, r := range ev.races {
-				if r.Number == n && 2*k < len(box.Objects) {
-					v.draftSplit.detail.ScrollToOffset(box.Objects[2*k].Position()) // races alternate with separators
+				if r.Number == n && k+1 < len(box.Objects) {
+					v.draftSplit.detail.ScrollToOffset(box.Objects[k+1].Position()) // after the lane headings
 				}
 			}
 		}
@@ -1058,6 +1056,8 @@ type raceCard struct {
 	head   *widget.Label
 	prog   *widget.Label
 	cells  [3][hsc.Lanes]*widget.Label
+	lines  []*canvas.Rectangle // the cell borders
+	headBg *canvas.Rectangle   // the heading's band
 	bar    fyne.CanvasObject
 	barTxt *widget.Label
 }
@@ -1086,13 +1086,36 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 		}
 	}
 	// Lane headings once, above the list, lined up with the cards' lanes.
+	return container.NewBorder(laneHeadings(), nil, nil, nil, v.draftRunning)
+}
+
+// laneMargin keeps Lane 1 and Lane 6 off the card's edges.
+func laneMargin() float32 { return 2 * theme.Padding() }
+
+// laneInset insets a row of lanes by laneMargin on both sides, after the
+// stripe's width, so every lane grid and the headings line up.
+func laneInset(o fyne.CanvasObject) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(0, 0, raceStripeWidth+laneMargin(), laneMargin()), o)
+}
+
+// cell boxes a lane cell in a thin border; the border is returned so its
+// colour can follow the theme.
+func cell(o fyne.CanvasObject) (fyne.CanvasObject, *canvas.Rectangle) {
+	line := canvas.NewRectangle(color.Transparent)
+	line.StrokeWidth = 1
+	line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
+	return container.NewStack(line, o), line
+}
+
+// laneHeadings is the "Lane 1 ... Lane 6" row, boxed and inset like the
+// cards' lanes.
+func laneHeadings() fyne.CanvasObject {
 	heads := container.NewGridWithColumns(hsc.Lanes)
 	for lane := 1; lane <= hsc.Lanes; lane++ {
-		heads.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
+		box, _ := cell(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
+		heads.Add(box)
 	}
-	gap := canvas.NewRectangle(color.Transparent)
-	gap.SetMinSize(fyne.NewSize(raceStripeWidth, 0))
-	return container.NewBorder(container.NewBorder(nil, nil, gap, nil, heads), nil, nil, nil, v.draftRunning)
+	return laneInset(heads)
 }
 
 func newRaceCard() *raceCard {
@@ -1105,13 +1128,19 @@ func newRaceCard() *raceCard {
 				l = text.Note("")
 			}
 			c.cells[row][lane] = l
-			lanes.Add(l)
+			box, line := cell(l)
+			c.lines = append(c.lines, line)
+			lanes.Add(box)
 		}
 	}
 	c.stripe = canvas.NewRectangle(color.Transparent)
 	c.stripe.SetMinSize(fyne.NewSize(raceStripeWidth, 0))
+	// The heading sits on a band of its own colour, so it stands apart from
+	// the lanes; the lanes are inset from the card's edges.
+	c.headBg = canvas.NewRectangle(uitheme.Color(theme.ColorNameButton))
+	heading := container.NewStack(c.headBg, container.NewHBox(c.head, c.prog))
 	c.race = container.NewBorder(nil, nil, c.stripe, nil,
-		container.NewVBox(container.NewHBox(c.head, c.prog), lanes))
+		container.NewVBox(heading, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
 	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
 	c.root = container.NewStack(c.race, container.NewVBox(c.bar))
 	return c
@@ -1147,6 +1176,11 @@ func (c *raceCard) show(row draftRow, event string) {
 	if r.Class == event {
 		c.stripe.FillColor = uitheme.Color(theme.ColorNamePrimary)
 	}
+	// Colours from the theme in force, so a reused card follows a switch.
+	c.headBg.FillColor = uitheme.Color(theme.ColorNameButton)
+	for _, line := range c.lines {
+		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
+	}
 	// A reused card's labels changed length: lay the card out again, or
 	// the heading's parts overlap.
 	c.race.Refresh()
@@ -1181,36 +1215,13 @@ func (v *hscView) scrollToRace(n int) {
 	}
 }
 
-// raceDetail is one race as the sheet has it: its number, time, class and
-// round, its advance rule, and six lanes of school, info and rower.
+// raceDetail is one race as the sheet has it, drawn as the running list's
+// card: the heading on its band, then six bordered lanes of school, info
+// and rower.
 func raceDetail(r hsc.Race) fyne.CanvasObject {
-	t := r.Time
-	if t == "" {
-		t = common.HSCNoTime
-	}
-	box := container.NewVBox(text.BoldLabel(strings.TrimSpace(fmt.Sprintf(common.HSCRaceHeadFormat, r.Number, t, r.Class+"   "+r.Flight))))
-	if r.Progression != "" {
-		box.Add(text.Note(r.Progression))
-	}
-	lanes := container.NewGridWithColumns(hsc.Lanes)
-	for lane := 1; lane <= hsc.Lanes; lane++ {
-		lanes.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
-	}
-	for row := range 3 {
-		for lane := 1; lane <= hsc.Lanes; lane++ {
-			l := r.Lanes[lane]
-			switch row {
-			case 0:
-				lanes.Add(text.Truncating(l.School))
-			case 1:
-				lanes.Add(text.Truncating(l.InfoText()))
-			default:
-				lanes.Add(text.Note(l.Rower))
-			}
-		}
-	}
-	box.Add(lanes)
-	return box
+	c := newRaceCard()
+	c.show(draftRow{race: &r}, "")
+	return c.root
 }
 
 // eventSplit is a list of events on the left and the chosen one's detail on
