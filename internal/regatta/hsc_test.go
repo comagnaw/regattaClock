@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -603,6 +605,9 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 	}
 }
 
+// laneHeads is the lane headings row that starts the By event pane.
+const laneHeads = "Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 | "
+
 // detailText is every label's text in an event split's right pane, joined.
 func detailText(s *eventSplit) string {
 	var out []string
@@ -617,6 +622,8 @@ func detailText(s *eventSplit) string {
 			for _, c := range w.Objects {
 				walk(c)
 			}
+		case *container.ThemeOverride:
+			walk(w.Content)
 		}
 	}
 	walk(s.detail.Content)
@@ -672,12 +679,12 @@ func TestHSCDraftSplit(t *testing.T) {
 	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
 		t.Fatalf("draft events = %+v", v.draftEvents)
 	}
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00 | Lane 1") || !strings.Contains(got, "A. Stone") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") || !strings.Contains(got, "A. Stone") {
 		t.Errorf("first event = %q", got)
 	}
 	v.draftSplit.list.Select(1)
 	v.preview() // rebuilt: M-2x stays on show
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:07") || !strings.Contains(got, "D. Brook") {
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#2   08:07   M-2x") || !strings.Contains(got, "D. Brook") {
 		t.Errorf("after a rebuild = %q", got)
 	}
 	v.firstStart.SetText("8:xx")
@@ -811,7 +818,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	v.seedSplit.list.Select(0)
 	row := v.entryControls(12).(*fyne.Container).Objects
 	row[0].(*fyne.Container).Objects[0].(*widget.Entry).SetText("1")
-	row[1].(*widget.Check).SetChecked(true) // exhibition
+	row[1].(*widget.Check).SetChecked(true)                                           // exhibition
 	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(true) // scratched
 	if s := savedSettings(t, v); s.Seeds[12] != 1 || !s.Exhibition[12] || !s.Scratched[11] {
 		t.Errorf("marks not saved: seeds %v, exhibition %v, scratched %v", s.Seeds, s.Exhibition, s.Scratched)
@@ -867,5 +874,212 @@ func TestHSCDownloadNeedsFolder(t *testing.T) {
 	v.download()
 	if v.downloadStatus.Text != common.HSCNeedDraftsFolder {
 		t.Errorf("status = %q", v.downloadStatus.Text)
+	}
+}
+
+func TestRaceOrderRows(t *testing.T) {
+	if raceOrderRows(nil) != nil {
+		t.Error("rows without a draft")
+	}
+	d := &hsc.Draft{
+		Races: []hsc.Race{
+			{Number: 1, Time: "08:00", Class: "M-1x", Flight: "Heat 1", Lanes: [hsc.Lanes + 1]hsc.Lane{3: {School: "A"}, 4: {School: "B"}}},
+			{Number: 2, Class: "W-1x"},
+		},
+		Breaks: []hsc.BreakBar{{After: 1, Length: 30 * time.Minute, Start: "08:07", End: "08:37"}},
+	}
+	rows := raceOrderRows(d)
+	if len(rows) != 3 || rows[0].race.Number != 1 || rows[1].bar == nil || rows[2].race.Number != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	for i, want := range [][2]string{
+		{"#1   08:00   M-1x", "Heat 1 · 2 boats"},
+		{"Break   08:07 - 08:37", "30 min"},
+		{"#2   --:--   W-1x", "0 boats"},
+	} {
+		if name, sub := rowText(rows[i]); name != want[0] || sub != want[1] {
+			t.Errorf("row %d = %q / %q, want %q / %q", i, name, sub, want[0], want[1])
+		}
+	}
+	if name, _ := rowText(draftRow{bar: &hsc.BreakBar{Length: time.Hour}}); name != "Break" {
+		t.Errorf("untimed break = %q", name)
+	}
+}
+
+// cardText is the running list's line i as shown: a race card's heading,
+// then its lanes' schools; or a break strip's text. marked reports the
+// event stripe.
+func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
+	t.Helper()
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(i, o)
+	c := v.draftCards[o]
+	if c.race.Hidden {
+		return c.barTxt.Text, false
+	}
+	parts := []string{c.head.Text, c.prog.Text}
+	for lane := range hsc.Lanes {
+		if s := c.cells[0][lane].Text; s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, " | "), c.stripe.FillColor != color.Transparent
+}
+
+// By race is the whole draft as one running list, breaks in place; the
+// events on the left jump to their races and mark them; "Go to race #"
+// works in both views; the choice is remembered.
+func TestHSCDraftByRace(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	v.tabs.SelectIndex(3)
+
+	v.draftSplit.list.Select(1) // by event, on M-2x
+	v.draftView.SetSelected(common.HSCViewByRace)
+	if v.draftSplit.right.Objects[0] != v.draftRunPane {
+		t.Fatal("by race doesn't show the running list")
+	}
+	if v.draftSplit.list.Length() != 2 || v.draftRunning.Length() != 3 { // 2 events; race 1, the break, race 2
+		t.Fatalf("events %d, running lines %d", v.draftSplit.list.Length(), v.draftRunning.Length())
+	}
+	for i, want := range []struct {
+		text   string
+		marked bool
+	}{
+		{"#1   08:00   W-Jr-1x | 2 boats | Lakeside Crew | Hillview", false},
+		{"Break   08:07 - 08:27   (20 min)", false},
+		{"#2   08:27   M-2x | 1 boat | Lakeside Crew", true}, // M-2x is the event chosen
+	} {
+		if got, marked := cardText(t, v, i); got != want.text || marked != want.marked {
+			t.Errorf("line %d = %q marked %v, want %q marked %v", i, got, marked, want.text, want.marked)
+		}
+	}
+	if v.draftRaceNum != 2 {
+		t.Errorf("race on show = %d, want M-2x's race 2", v.draftRaceNum)
+	}
+
+	// Choosing W-Jr-1x jumps to race 1 and marks it.
+	v.draftSplit.list.Select(0)
+	if _, marked := cardText(t, v, 0); !marked || v.draftRaceNum != 1 {
+		t.Errorf("after choosing W-Jr-1x: race 1 marked %v, race on show %d", marked, v.draftRaceNum)
+	}
+	// Go to race 2: its event is chosen.
+	v.draftGoto.OnSubmitted("2")
+	if v.draftEvent != "M-2x" || v.draftRaceNum != 2 {
+		t.Errorf("go to race 2: event %q, race %d", v.draftEvent, v.draftRaceNum)
+	}
+	v.draftGoto.OnSubmitted("99") // no such race: nothing changes
+	if v.draftRaceNum != 2 {
+		t.Error("an unknown race number moved the view")
+	}
+
+	// By event: the right pane is the chosen event's races; Go to race works.
+	v.draftView.SetSelected(common.HSCViewByEvent)
+	if v.draftSplit.right.Objects[0] != v.draftSplit.detail {
+		t.Fatal("by event doesn't show the event's races")
+	}
+	v.draftGoto.OnSubmitted("1")
+	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") {
+		t.Errorf("go to race 1 by event = %q", got)
+	}
+
+	// Reopened, the window comes back in the view last used.
+	v.draftView.SetSelected(common.HSCViewByRace)
+	r.startHeatSheetCreator()
+	if w := r.heatSheet; !w.draftByRace || w.draftView.Selected != common.HSCViewByRace {
+		t.Error("reopened in the other view")
+	}
+}
+
+// The events list is as wide as its widest entry, and no wider: the lanes
+// get the rest of the window.
+func TestEventListFitsItsText(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.tabs.SelectIndex(3)
+	v.preview()
+	w := v.draftSplit.strut.MinSize().Width
+	widest := fyne.MeasureText("1 race: #1", theme.TextSize(), fyne.TextStyle{Italic: true}).Width
+	if w < widest || w > widest+80 {
+		t.Errorf("draft list width %v, want just over its widest line (%v)", w, widest)
+	}
+	if lanes := v.draftSplit.right.Size().Width; lanes < 3*w {
+		t.Errorf("lanes get %v beside a %v list; the list should be the small part", lanes, w)
+	}
+	if sw := v.seedSplit.strut.MinSize().Width; sw < fyne.MeasureText("2 entries, 0 seeded", theme.TextSize(), fyne.TextStyle{Italic: true}).Width {
+		t.Errorf("entries list %v is narrower than its text", sw)
+	}
+}
+
+// An advance rule names the races it sends boats to, found by event and
+// round wherever they are in the order.
+func TestProgressionRefs(t *testing.T) {
+	entries := func(n, base int) []hsc.Entry {
+		var es []hsc.Entry
+		for i := 1; i <= n; i++ {
+			es = append(es, hsc.Entry{ID: base + i, School: "S"})
+		}
+		return es
+	}
+	reg := hsc.Regatta{Events: []hsc.Event{
+		{ID: 1, Class: "M-1x", Entries: entries(8, 100)},  // 2 heats -> Final, Petite Final
+		{ID: 2, Class: "W-8+", Entries: entries(20, 200)}, // 4 heats -> 2 Semi Finals -> Final, Petite Final
+		{ID: 3, Class: "M-2x", Entries: entries(3, 300)},  // a straight Final: no rule
+	}}
+	d, err := hsc.Build(reg, hsc.Options{Heats: true, PetiteFinals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	num := map[string]int{}
+	for _, r := range d.Races {
+		num[r.Class+" "+r.Flight] = r.Number
+	}
+	refs := progressionRefs(d.Races)
+	f := func(format string, args ...any) string { return fmt.Sprintf(format, args...) }
+	for _, c := range []struct{ race, want string }{
+		{"M-1x Heat 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["M-1x Final"], num["M-1x Petite Final"])},
+		{"W-8+ Heat 2", f("Top 3 to Semi Final (#%d, #%d)", num["W-8+ Semi Final 1"], num["W-8+ Semi Final 2"])},
+		{"W-8+ Semi Final 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["W-8+ Final"], num["W-8+ Petite Final"])},
+	} {
+		if got := refs[num[c.race]]; got != c.want {
+			t.Errorf("%s: %q, want %q", c.race, got, c.want)
+		}
+	}
+	if _, ok := refs[num["M-2x Final"]]; ok {
+		t.Error("a race with no rule got references")
+	}
+	// A rule whose round isn't in the draft is left as written.
+	if got := progressionRefs([]hsc.Race{{Number: 1, Class: "M-1x", Progression: "Top 3 to Final"}}); len(got) != 0 {
+		t.Errorf("rule with no target races = %v", got)
+	}
+}
+
+// Only break strips get a height of their own: setting one per race re-lays
+// the whole running list each time, which stalled a large regatta's tab.
+func TestRunningListSetsOnlyBreakHeights(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	v.tabs.SelectIndex(3)
+	v.draftView.SetSelected(common.HSCViewByRace)
+	if !reflect.DeepEqual(v.draftBarRows, map[int]bool{1: true}) {
+		t.Fatalf("rows with their own height = %v, want only the break (row 1)", v.draftBarRows)
+	}
+	// The break goes: its row is a race again and gets the race height back.
+	v.breaks.remove(v.breaks.list[0].row)
+	v.preview()
+	if len(v.draftBarRows) != 0 {
+		t.Errorf("rows with their own height after the break went = %v", v.draftBarRows)
 	}
 }

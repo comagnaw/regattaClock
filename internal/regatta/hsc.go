@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image/color"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -92,6 +95,16 @@ type hscView struct {
 	draftSplit    *eventSplit
 	draftEvents   []draftEvent // the draft's events, in race order
 	draftEvent    string       // the class on show, kept across rebuilds
+	draftView     *widget.RadioGroup
+	draftByRace   bool       // the race-order view, not grouped by event
+	draftRows     []draftRow // the race-order view's lines
+	draftRaceNum  int        // the race on show in the race-order view
+	draftRunning  *widget.List
+	draftRunPane  fyne.CanvasObject // the running list under its lane headings
+	draftCards    map[fyne.CanvasObject]*raceCard
+	draftGoto     *widget.Entry
+	draftRefs     map[int]string // each race's advance rule with its target races
+	draftBarRows  map[int]bool   // running-list rows given a break strip's height
 	draft         *hsc.Draft
 
 	tabs *container.AppTabs
@@ -538,6 +551,7 @@ func (v *hscView) fillSeeds() {
 		v.seedEvent = 0
 	}
 	v.seedSplit.list.Refresh()
+	v.seedSplit.fit()
 	v.seedSplit.list.Select(v.seedEvent) // shows it
 	v.showSeedEvent()
 }
@@ -873,8 +887,23 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 			}
 			return ev.class, fmt.Sprintf(common.HSCEventRacesFormat, racesText(len(ev.races)), raceList(nums))
 		},
-		func(i int) { v.draftEvent = v.draftEvents[i].class; v.showDraftEvent(i) },
+		v.draftSelected,
 	)
+	// By event or by race; the choice is remembered.
+	v.draftView = widget.NewRadioGroup([]string{common.HSCViewByEvent, common.HSCViewByRace}, nil)
+	v.draftView.Horizontal = true
+	v.draftByRace = v.prefs.String(common.PrefHSCDraftView) == common.HSCViewByRace
+	if v.draftByRace {
+		v.draftView.SetSelected(common.HSCViewByRace)
+	} else {
+		v.draftView.SetSelected(common.HSCViewByEvent)
+	}
+	v.draftView.OnChanged = v.onDraftView
+	v.draftRunPane = v.newRunningList()
+	v.draftGoto = widget.NewEntry()
+	v.draftGoto.SetPlaceHolder(common.HSCGotoRacePlaceholder)
+	v.draftGoto.OnSubmitted = func(t string) { v.gotoRace(t) }
+	gotoBox := container.NewGridWrap(fyne.NewSize(gotoFieldWidth, v.draftGoto.MinSize().Height), v.draftGoto)
 	v.buildButton = widget.NewButton(common.HSCBuildButton, v.buildDraft)
 	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
@@ -882,8 +911,10 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.applyPlaced()
 
 	// Races, boats and notes stay pinned above the events and their lanes.
-	top := container.NewVBox(v.draftBand.band, container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton))
+	top := container.NewVBox(v.draftBand.band,
+		container.NewBorder(nil, nil, nil, container.NewHBox(gotoBox, v.draftView), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
+	v.showDraftPane()
 	return v.draftBand.parent
 }
 
@@ -911,14 +942,22 @@ func groupDraft(d *hsc.Draft) []draftEvent {
 	return out
 }
 
-// fillDraft lists the draft's events on the left, keeping the event on show
-// if the new draft still has it.
+// gotoFieldWidth fits "Go to race #".
+const gotoFieldWidth = 130
+
+// fillDraft lists the draft's events on the left and fills the right pane
+// for the view, keeping the event and race on show if the new draft still
+// has them.
 func (v *hscView) fillDraft() {
-	v.draftEvents = nil
+	v.draftEvents, v.draftRows, v.draftRefs = nil, nil, nil
 	if v.draft != nil {
 		v.draftEvents = groupDraft(v.draft)
+		v.draftRows = raceOrderRows(v.draft)
+		v.draftRefs = progressionRefs(v.draft.Races)
 	}
 	v.draftSplit.list.Refresh()
+	v.draftSplit.fit()
+	v.refreshRunning()
 	if len(v.draftEvents) == 0 {
 		v.draftSplit.list.UnselectAll()
 		v.draftSplit.show(nil)
@@ -930,64 +969,304 @@ func (v *hscView) fillDraft() {
 			sel = i
 		}
 	}
+	race := v.draftRaceNum
 	v.draftSplit.list.Select(sel)
-	v.showDraftEvent(sel)
+	v.draftSelected(sel)
+	if v.draftByRace && race != 0 {
+		v.scrollToRace(race) // keep the race on show, not just its event
+	}
 }
 
-// showDraftEvent fills the right pane with an event's races, each with its
-// six lanes: school, info and rower, as the sheet has them.
-func (v *hscView) showDraftEvent(i int) {
+// draftSelected shows event i: its races on the right (by event), or the
+// running list scrolled to its first race with all its races marked (by
+// race).
+func (v *hscView) draftSelected(i int) {
 	if i >= len(v.draftEvents) {
 		return
 	}
-	box := container.NewVBox()
-	for k, r := range v.draftEvents[i].races {
-		if k > 0 {
-			box.Add(widget.NewSeparator())
+	ev := v.draftEvents[i]
+	changed := v.draftEvent != ev.class
+	v.draftEvent = ev.class
+	if len(ev.races) > 0 {
+		v.draftRaceNum = ev.races[0].Number
+	}
+	if v.draftByRace {
+		if changed {
+			v.draftRunning.Refresh() // mark the newly chosen event's races
 		}
-		t := r.Time
-		if t == "" {
-			t = common.HSCNoTime
-		}
-		box.Add(text.BoldLabel(strings.TrimSpace(fmt.Sprintf(common.HSCRaceHeadFormat, r.Number, t, r.Flight))))
-		if r.Progression != "" {
-			box.Add(text.Note(r.Progression))
-		}
-		lanes := container.NewGridWithColumns(hsc.Lanes)
-		for lane := 1; lane <= hsc.Lanes; lane++ {
-			lanes.Add(text.BoldLabel(fmt.Sprintf(common.HSCLaneFormat, lane)))
-		}
-		for row := range 3 {
-			for lane := 1; lane <= hsc.Lanes; lane++ {
-				l := r.Lanes[lane]
-				switch row {
-				case 0:
-					lanes.Add(text.Truncating(l.School))
-				case 1:
-					lanes.Add(text.Truncating(l.InfoText()))
-				default:
-					lanes.Add(text.Note(l.Rower))
-				}
-			}
-		}
-		box.Add(lanes)
+		v.scrollToRace(v.draftRaceNum)
+		return
+	}
+	box := container.NewVBox(laneHeadings())
+	for _, r := range ev.races {
+		box.Add(raceDetail(r, v.draftRefs))
 	}
 	v.draftSplit.show(box)
 }
 
+// gotoRace shows race n, typed in the "Go to race #" field: its event is
+// chosen on the left, and the race is brought into view.
+func (v *hscView) gotoRace(t string) {
+	n, err := strconv.Atoi(strings.TrimSpace(t))
+	if err != nil || v.draft == nil || n < 1 || n > len(v.draft.Races) {
+		return
+	}
+	class := v.draft.Races[n-1].Class
+	for i, ev := range v.draftEvents {
+		if ev.class != class {
+			continue
+		}
+		v.draftSplit.list.Select(i)
+		v.draftSelected(i)
+		v.draftRaceNum = n
+		if v.draftByRace {
+			v.scrollToRace(n)
+			return
+		}
+		// By event: scroll the event's races to race n.
+		if box, ok := v.draftSplit.detail.Content.(*fyne.Container); ok {
+			for k, r := range ev.races {
+				if r.Number == n && k+1 < len(box.Objects) {
+					v.draftSplit.detail.ScrollToOffset(box.Objects[k+1].Position()) // after the lane headings
+				}
+			}
+		}
+		return
+	}
+}
+
+// onDraftView switches between the event and race-order views.
+func (v *hscView) onDraftView(sel string) {
+	v.draftByRace = sel == common.HSCViewByRace
+	v.prefs.SetString(common.PrefHSCDraftView, sel)
+	v.showDraftPane()
+	v.fillDraft()
+}
+
+// showDraftPane puts the view's pane on the right: the chosen event's races,
+// or the running list.
+func (v *hscView) showDraftPane() {
+	if v.draftByRace {
+		v.draftSplit.setRight(v.draftRunPane)
+	} else {
+		v.draftSplit.setRight(v.draftSplit.detail)
+	}
+}
+
+// raceCard is one line of the running list: a race as the sheet prints it,
+// or a break strip. The list reuses cards as it scrolls, so only what's on
+// screen is drawn - a regatta of 70-odd races scrolls without rebuilding.
+type raceCard struct {
+	root    *fyne.Container
+	stripe  *canvas.Rectangle // marks the races of the event chosen on the left
+	race    *fyne.Container
+	head    *widget.Label
+	prog    *widget.Label
+	cells   [3][hsc.Lanes]*widget.Label
+	lines   []*canvas.Rectangle // the cell borders
+	headBg  *canvas.Rectangle   // the heading's band
+	headRow *fyne.Container     // the heading's parts, laid out again when they change
+	bar     fyne.CanvasObject
+	barTxt  *widget.Label
+}
+
+// raceStripeWidth is the width of the mark beside the chosen event's races.
+const raceStripeWidth = 4
+
+func (v *hscView) newRunningList() fyne.CanvasObject {
+	v.draftCards = map[fyne.CanvasObject]*raceCard{}
+	v.draftRunning = widget.NewList(
+		func() int { return len(v.draftRows) },
+		func() fyne.CanvasObject {
+			c := newRaceCard()
+			v.draftCards[c.root] = c
+			return c.root
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
+				c.show(v.draftRows[i], v.draftEvent, v.draftRefs)
+			}
+		},
+	)
+	v.draftRunning.OnSelected = func(i widget.ListItemID) {
+		if i < len(v.draftRows) && v.draftRows[i].race != nil {
+			v.draftRaceNum = v.draftRows[i].race.Number
+		}
+	}
+	// Lane headings once, above the list, lined up with the cards' lanes.
+	return container.NewBorder(laneHeadings(), nil, nil, nil, v.draftRunning)
+}
+
+// laneMargin keeps Lane 1 and Lane 6 off the card's edges.
+func laneMargin() float32 { return 2 * theme.Padding() }
+
+// laneInset insets a row of lanes by laneMargin on both sides, after the
+// stripe's width, so every lane grid and the headings line up.
+func laneInset(o fyne.CanvasObject) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(0, 0, raceStripeWidth+laneMargin(), laneMargin()), o)
+}
+
+// cell boxes a lane cell in a thin border; the border is returned so its
+// colour can follow the theme.
+func cell(o fyne.CanvasObject) (fyne.CanvasObject, *canvas.Rectangle) {
+	line := canvas.NewRectangle(color.Transparent)
+	line.StrokeWidth = 1
+	line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
+	return container.NewStack(line, o), line
+}
+
+// laneHeadings is the "Lane 1 ... Lane 6" row, boxed and inset like the
+// cards' lanes.
+func laneHeadings() fyne.CanvasObject {
+	heads := container.NewGridWithColumns(hsc.Lanes)
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		box, _ := cell(text.BoldLabelCenter(fmt.Sprintf(common.HSCLaneFormat, lane)))
+		heads.Add(box)
+	}
+	return laneInset(heads)
+}
+
+func newRaceCard() *raceCard {
+	c := &raceCard{head: text.BoldLabel(""), prog: text.Note(""), barTxt: widget.NewLabel("")}
+	lanes := container.NewGridWithColumns(hsc.Lanes)
+	for row := range 3 {
+		for lane := range hsc.Lanes {
+			// Centred, school and info bold so a lane reads at a glance;
+			// the rower row plain italic, as on the sheet.
+			l := text.BoldTruncatingCenter("")
+			if row == 2 {
+				l = text.NoteTruncatingCenter("")
+			}
+			c.cells[row][lane] = l
+			box, line := cell(l)
+			c.lines = append(c.lines, line)
+			lanes.Add(box)
+		}
+	}
+	c.stripe = canvas.NewRectangle(color.Transparent)
+	c.stripe.SetMinSize(fyne.NewSize(raceStripeWidth, 0))
+	// The heading is a light band with the light palette's dark text in
+	// both themes, so on the dark theme it stands out bright against the
+	// lanes and stays unlike the blue break strips; the lanes are inset
+	// from the card's edges.
+	c.headBg = canvas.NewRectangle(uitheme.LightOverride.Color(theme.ColorNameButton, theme.VariantLight))
+	c.headRow = container.NewHBox(c.head, c.prog)
+	heading := container.NewStack(c.headBg, container.NewThemeOverride(c.headRow, uitheme.LightOverride))
+	c.race = container.NewBorder(nil, nil, c.stripe, nil,
+		container.NewVBox(heading, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
+	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
+	c.root = container.NewStack(c.race, container.NewVBox(c.bar))
+	return c
+}
+
+// show fills the card with a race (marked when it is in the chosen event)
+// or a break.
+func (c *raceCard) show(row draftRow, event string, refs map[int]string) {
+	if row.bar != nil {
+		name, sub := rowText(row)
+		c.barTxt.SetText(name + "   (" + sub + ")")
+		c.race.Hide()
+		c.bar.Show()
+		return
+	}
+	c.bar.Hide()
+	c.race.Show()
+	r := row.race
+	name, sub := rowText(row)
+	c.head.SetText(name)
+	prog := sub
+	if p, ok := refs[r.Number]; ok {
+		prog += "   " + p // the rule with the races it sends boats to
+	} else if r.Progression != "" {
+		prog += "   " + r.Progression
+	}
+	c.prog.SetText(prog)
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		l := r.Lanes[lane]
+		c.cells[0][lane-1].SetText(l.School)
+		c.cells[1][lane-1].SetText(l.InfoText())
+		c.cells[2][lane-1].SetText(l.Rower)
+	}
+	c.stripe.FillColor = color.Transparent
+	if r.Class == event {
+		c.stripe.FillColor = uitheme.Color(theme.ColorNamePrimary)
+	}
+	// The borders take the theme in force, so a reused card follows a
+	// switch; the heading's light band is the same in both themes.
+	for _, line := range c.lines {
+		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
+	}
+	// A reused card's heading changed length: lay its parts out again, or
+	// they overlap. Only the heading row: refreshing the whole card would
+	// re-apply its theme override, the costliest part of drawing a card.
+	c.headRow.Refresh()
+}
+
+// refreshRunning redraws the running list, giving break strips their own,
+// shorter height.
+func (v *hscView) refreshRunning() {
+	if v.draftRunning == nil {
+		return
+	}
+	// Race rows keep the list's own height (its card's); only break strips,
+	// a handful, get theirs. Each height change re-lays the whole list, so
+	// setting one per race made a large regatta's Draft tab stall.
+	barH := newRaceCard().bar.MinSize().Height
+	raceH := v.draftRunning.MinSize().Height
+	bars := map[int]bool{}
+	for i, row := range v.draftRows {
+		if row.bar != nil {
+			bars[i] = true
+			v.draftRunning.SetItemHeight(i, barH)
+		}
+	}
+	for i := range v.draftBarRows {
+		if !bars[i] {
+			v.draftRunning.SetItemHeight(i, raceH) // was a strip, now a race
+		}
+	}
+	v.draftBarRows = bars
+	v.draftRunning.Refresh()
+}
+
+// scrollToRace brings race n to the top of the running list.
+func (v *hscView) scrollToRace(n int) {
+	for i, row := range v.draftRows {
+		if row.race != nil && row.race.Number == n {
+			v.draftRunning.ScrollTo(i)
+			v.draftRunning.Select(i)
+			return
+		}
+	}
+}
+
+// raceDetail is one race as the sheet has it, drawn as the running list's
+// card: the heading on its band, then six bordered lanes of school, info
+// and rower.
+func raceDetail(r hsc.Race, refs map[int]string) fyne.CanvasObject {
+	c := newRaceCard()
+	c.show(draftRow{race: &r}, "", refs)
+	return c.root
+}
+
 // eventSplit is a list of events on the left and the chosen one's detail on
 // the right, so a big regatta is one click per event instead of a long
-// scroll.
+// scroll. The list is as wide as its widest entry (see fit) and the right
+// side takes the rest.
 type eventSplit struct {
 	list   *widget.List
 	detail *container.Scroll
-	split  *container.Split
+	right  *fyne.Container   // the right pane: detail, or a view's own pane
+	strut  *canvas.Rectangle // sets the list's width
+	split  fyne.CanvasObject // list | right
+	length func() int
+	item   func(i int) (name, sub string)
 }
 
 // newEventSplit builds the split. item gives an event's name and a line
 // under it; selected is called when an event is chosen.
 func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
-	s := &eventSplit{}
+	s := &eventSplit{length: length, item: item}
 	s.list = widget.NewList(
 		length,
 		func() fyne.CanvasObject { return container.NewVBox(text.BoldLabel(""), text.Note("")) },
@@ -1003,9 +1282,38 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 	)
 	s.list.OnSelected = func(i widget.ListItemID) { selected(i) }
 	s.detail = container.NewVScroll(text.Wrapping(common.HSCPickEvent))
-	s.split = container.NewHSplit(s.list, s.detail)
-	s.split.Offset = 0.3
+	s.right = container.NewStack(s.detail)
+	s.strut = canvas.NewRectangle(color.Transparent)
+	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
+	s.split = container.NewBorder(nil, nil,
+		container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
 	return s
+}
+
+// eventListMinWidth is the list's width when it has nothing to measure.
+const eventListMinWidth = 120
+
+// fit sets the list's width to its widest entry - the bold name or the line
+// under it - plus the label and list padding and the scroll bar, so the
+// right pane gets the rest of the window.
+func (s *eventSplit) fit() {
+	size := theme.TextSize()
+	w := float32(0)
+	for i := 0; i < s.length(); i++ {
+		name, sub := s.item(i)
+		w = max(w,
+			fyne.MeasureText(name, size, fyne.TextStyle{Bold: true}).Width,
+			fyne.MeasureText(sub, size, fyne.TextStyle{Italic: true}).Width)
+	}
+	w += 2*theme.InnerPadding() + 2*theme.Padding() + theme.ScrollBarSize()
+	s.strut.SetMinSize(fyne.NewSize(max(w, eventListMinWidth), 0))
+	s.split.Refresh()
+}
+
+// setRight puts o in the right pane.
+func (s *eventSplit) setRight(o fyne.CanvasObject) {
+	s.right.Objects = []fyne.CanvasObject{o}
+	s.right.Refresh()
 }
 
 // show puts o in the right pane, scrolled to the top; nil empties it.
