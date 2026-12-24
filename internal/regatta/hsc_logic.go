@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -107,17 +109,50 @@ func loadHSCSettings(prefs fyne.Preferences, regattaID string) hscSettings {
 	return s
 }
 
-// saveHSCSettings stores a regatta's settings. Nothing is saved without a
-// regatta id.
-func saveHSCSettings(prefs fyne.Preferences, regattaID string, s hscSettings) {
-	if strings.TrimSpace(regattaID) == "" {
-		return
+// draftForDownload is the draft a finished RC download belongs to, and
+// whether the download was applied to it:
+//
+//   - the open draft, when it is for the same RC regatta;
+//   - otherwise the regatta's draft file in folder, when there is one;
+//   - otherwise a new draft, starting from any settings saved in the app's
+//     preferences before drafts had files.
+//
+// A draft that isn't built yet takes the new download. A built draft keeps
+// its own: RC changes come into a built draft only through re-sync.
+func draftForDownload(prefs fyne.Preferences, folder, id string, reg hsc.Regatta, now time.Time,
+	open *hsc.File, openPath string) (f *hsc.File, path string, applied bool, err error) {
+	if open != nil && open.RegattaID == id {
+		f, path = open, openPath
+	} else {
+		path = filepath.Join(folder, hsc.FileName(reg.Name))
+		f, err = loadIfExists(path)
+		if err == nil && f != nil && f.RegattaID != id {
+			// Another regatta's draft has this name: keep this one apart.
+			path = filepath.Join(folder, hsc.FileName(reg.Name+" "+id))
+			f, err = loadIfExists(path)
+		}
+		if err != nil {
+			return nil, "", false, err
+		}
+		if f == nil {
+			f = hsc.NewFile(id, reg, now)
+			f.Settings = loadHSCSettings(prefs, id)
+			return f, path, true, nil
+		}
 	}
-	raw, err := json.Marshal(s)
-	if err != nil {
-		return
+	if f.Placed != nil {
+		return f, path, false, nil
 	}
-	prefs.SetString(hscSettingsKey(regattaID), string(raw))
+	f.Regatta, f.Downloaded = reg, now
+	return f, path, true, nil
+}
+
+// loadIfExists opens the draft at path, or returns nil when there is none.
+func loadIfExists(path string) (*hsc.File, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return hsc.LoadFile(path)
 }
 
 // settingsOptions turns the settings into draft options, with the window's
@@ -190,6 +225,24 @@ func nums(ns []int) string {
 		s[i] = strconv.Itoa(v)
 	}
 	return strings.Join(s, ", ")
+}
+
+// draftStateCols are the Draft band's first columns: whether the draft is
+// built (it follows the settings until it is), and its latest export.
+func draftStateCols(f *hsc.File) []bandCol {
+	if f == nil {
+		return nil
+	}
+	state := bandCol{Head: common.HSCDraftStateHead, Value: common.HSCDraftLive, Detail: common.HSCDraftLiveDetail}
+	if f.Placed != nil {
+		state = bandCol{common.HSCDraftStateHead, common.HSCDraftBuiltValue, f.Placed.Built.Local().Format(common.HSCWhenFormat)}
+	}
+	export := bandCol{Head: common.HSCExportHead, Value: common.HSCExportNone}
+	if n := len(f.Exports); n > 0 {
+		last := f.Exports[n-1]
+		export = bandCol{common.HSCExportHead, fmt.Sprintf(common.HSCExportVersion, last.Version), last.At.Local().Format(common.HSCWhenFormat)}
+	}
+	return []bandCol{state, export}
 }
 
 // shortList joins up to max items, then says how many more there are, so a

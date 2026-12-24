@@ -5,10 +5,15 @@ package common
 const (
 	// Preferences. PrefHSCRegattaID - the RC regatta last downloaded.
 	// PrefHSCSchoolsPath - the HSC's school list (schools.json), kept for
-	// every regatta. PrefHSCSettingsFormat - one regatta's settings and seeds
-	// as JSON, keyed by its RC regatta id.
+	// every regatta. PrefHSCDraftsFolder - where drafts and exported heat
+	// sheets are saved. PrefHSCDraftPath - the draft last open, reopened at
+	// the next start. PrefHSCSettingsFormat - one regatta's settings and
+	// seeds as JSON, keyed by its RC regatta id: written before the draft
+	// file, now only read once, into a new draft.
 	PrefHSCRegattaID      = "HSC.RegattaID"
 	PrefHSCSchoolsPath    = "HSC.SchoolsPath"
+	PrefHSCDraftsFolder   = "HSC.DraftsFolder"
+	PrefHSCDraftPath      = "HSC.DraftPath"
 	PrefHSCSettingsFormat = "HSC.Settings.%s"
 
 	HSCTitle = "Heat Sheet Creator"
@@ -18,7 +23,24 @@ const (
 	HSCTabFormat         = "3. Format & Times"
 	HSCTabDraft          = "4. Draft"
 
-	// RegattaCentral tab.
+	// RegattaCentral tab: the draft file.
+	HSCDraftsFolderLabel     = "Drafts folder"
+	HSCDraftsFolderNone      = "No drafts folder chosen. Drafts and the heat sheets exported from them are saved there."
+	HSCDraftsFolderFormat    = "Drafts are saved in %s"
+	HSCDraftsFolderChoose    = "Choose..."
+	HSCOpenDraftButton       = "Open Draft..."
+	HSCNoDraft               = "No draft open. Download a regatta to start one, or open a saved draft."
+	HSCDraftOpenFormat       = "Draft: %s - %s."
+	HSCDraftNotBuilt         = "not built yet"
+	HSCDraftBuiltFormat      = "built %s"
+	HSCNeedDraftsFolder      = "Choose a drafts folder before downloading: the draft is saved there."
+	HSCDownloadNotApplied    = "The draft is already built, so this download wasn't applied to it. Bringing RegattaCentral changes into a built draft is the next step of the proof of concept (re-sync)."
+	HSCDraftOpenFailedFormat = "The draft couldn't be opened: %v"
+	HSCDraftSaveFailedFormat = "The draft couldn't be saved: %v"
+	HSCDraftNewerFile        = "This draft was saved by a newer regattaClock. Update regattaClock to open it."
+	HSCWhenFormat            = "Jan 2 15:04"
+
+	// RegattaCentral tab: RC.
 	HSCSignInButton          = "Sign In..."
 	HSCSignOutButton         = "Sign Out"
 	HSCSignedInFormat        = "Signed in to RegattaCentral as %s."
@@ -49,6 +71,7 @@ const (
 
 	// Seeds tab.
 	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best. Leave a seed blank for an unranked crew. Seeds are saved for this regatta as you type."
+	HSCSeedsPlacedNote   = "The draft is built, so seeds no longer move boats. To apply seed changes, rebuild the draft on the Draft tab."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter seeds."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
@@ -104,10 +127,28 @@ const (
 	HSCScheduleIgnored       = "Ignored"
 	HSCScheduleIgnoredDetail = "no such race"
 
+	// Format & Times when the draft is built.
+	HSCFormatPlacedNote = "The draft is built, so flights or heats and Petite Finals no longer change it; the times still do. To change the format, rebuild the draft on the Draft tab."
+
 	// Draft tab.
-	HSCWriteButton = "Write Heat Sheet..."
-	HSCDraftEmpty  = "Download a regatta and choose its format to preview the draft."
-	HSCNeedSplit   = "Choose Flights or Heats on the Format & Times tab."
+	HSCBuildButton        = "Build Draft"
+	HSCRebuildButton      = "Rebuild Draft..."
+	HSCRebuildTitle       = "Rebuild the Draft?"
+	HSCRebuildMessage     = "Rebuilding places every boat again from the RegattaCentral download, the format and the seeds. Changes made to the placement are lost."
+	HSCExportButton       = "Export Heat Sheet"
+	HSCExportedTitle      = "Heat Sheet Exported"
+	HSCExportedFormat     = "Saved %s in %s.\n\nChanges made to it in Excel don't come back into the draft: make them here and export again."
+	HSCExportFailedFormat = "The heat sheet couldn't be exported: %v"
+	HSCNoDraftToExport    = "Download a regatta or open a draft first."
+	HSCDraftStateHead     = "Draft"
+	HSCDraftLive          = "not built"
+	HSCDraftLiveDetail    = "follows the settings"
+	HSCDraftBuiltValue    = "built"
+	HSCExportHead         = "Exported"
+	HSCExportNone         = "none yet"
+	HSCExportVersion      = "v%d"
+	HSCDraftEmpty         = "Download a regatta and choose its format to preview the draft."
+	HSCNeedSplit          = "Choose Flights or Heats on the Format & Times tab."
 	// The Draft band: Races, Boats, then a column per note - heading, how
 	// many, and which (or what happened to them).
 	HSCDraftBoats         = "Boats"
@@ -131,11 +172,6 @@ const (
 	HSCOneBoat            = "1 boat"
 	HSCBoatsFormat        = "%d boats"
 	HSCNoTime             = "--:--"
-	HSCSaveTitle          = "Save Heat Sheet"
-	HSCFileNameFormat     = "%s Heat Sheet.xlsx"
-	HSCSavedTitle         = "Heat Sheet Saved"
-	HSCSavedFormat        = "Saved %s: %d races."
-	HSCSaveFailedFormat   = "The heat sheet couldn't be saved: %v"
 	HSCDraftFailedFormat  = "The draft couldn't be built: %v"
 	HSCBadMinutesFormat   = "%s: %q isn't a number of minutes."
 	HSCBadAfterRaceFormat = "%s: %q isn't a race number."
@@ -144,5 +180,6 @@ const (
 // HSCSchoolListExtensions - the file-dialog filter for the HSC's school list.
 var HSCSchoolListExtensions = []string{".json"}
 
-// HSCHeatSheetExtensions - the file-dialog filter for a written heat sheet.
-var HSCHeatSheetExtensions = []string{".xlsx"}
+// HSCDraftExtensions - the file-dialog filter for a draft file
+// (".hsc.json"; the dialog filters on the last extension).
+var HSCDraftExtensions = []string{".json"}
