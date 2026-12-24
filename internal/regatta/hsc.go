@@ -104,6 +104,7 @@ type hscView struct {
 	draftCards    map[fyne.CanvasObject]*raceCard
 	draftGoto     *widget.Entry
 	draftRefs     map[int]string // each race's advance rule with its target races
+	draftBarRows  map[int]bool   // running-list rows given a break strip's height
 	draft         *hsc.Draft
 
 	tabs *container.AppTabs
@@ -984,12 +985,15 @@ func (v *hscView) draftSelected(i int) {
 		return
 	}
 	ev := v.draftEvents[i]
+	changed := v.draftEvent != ev.class
 	v.draftEvent = ev.class
 	if len(ev.races) > 0 {
 		v.draftRaceNum = ev.races[0].Number
 	}
 	if v.draftByRace {
-		v.draftRunning.Refresh() // the event's races are marked
+		if changed {
+			v.draftRunning.Refresh() // mark the newly chosen event's races
+		}
 		v.scrollToRace(v.draftRaceNum)
 		return
 	}
@@ -1053,16 +1057,17 @@ func (v *hscView) showDraftPane() {
 // or a break strip. The list reuses cards as it scrolls, so only what's on
 // screen is drawn - a regatta of 70-odd races scrolls without rebuilding.
 type raceCard struct {
-	root   *fyne.Container
-	stripe *canvas.Rectangle // marks the races of the event chosen on the left
-	race   *fyne.Container
-	head   *widget.Label
-	prog   *widget.Label
-	cells  [3][hsc.Lanes]*widget.Label
-	lines  []*canvas.Rectangle // the cell borders
-	headBg *canvas.Rectangle   // the heading's band
-	bar    fyne.CanvasObject
-	barTxt *widget.Label
+	root    *fyne.Container
+	stripe  *canvas.Rectangle // marks the races of the event chosen on the left
+	race    *fyne.Container
+	head    *widget.Label
+	prog    *widget.Label
+	cells   [3][hsc.Lanes]*widget.Label
+	lines   []*canvas.Rectangle // the cell borders
+	headBg  *canvas.Rectangle   // the heading's band
+	headRow *fyne.Container     // the heading's parts, laid out again when they change
+	bar     fyne.CanvasObject
+	barTxt  *widget.Label
 }
 
 // raceStripeWidth is the width of the mark beside the chosen event's races.
@@ -1145,8 +1150,8 @@ func newRaceCard() *raceCard {
 	// lanes and stays unlike the blue break strips; the lanes are inset
 	// from the card's edges.
 	c.headBg = canvas.NewRectangle(uitheme.LightOverride.Color(theme.ColorNameButton, theme.VariantLight))
-	heading := container.NewStack(c.headBg,
-		container.NewThemeOverride(container.NewHBox(c.head, c.prog), uitheme.LightOverride))
+	c.headRow = container.NewHBox(c.head, c.prog)
+	heading := container.NewStack(c.headBg, container.NewThemeOverride(c.headRow, uitheme.LightOverride))
 	c.race = container.NewBorder(nil, nil, c.stripe, nil,
 		container.NewVBox(heading, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
 	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
@@ -1191,9 +1196,10 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string) {
 	for _, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 	}
-	// A reused card's labels changed length: lay the card out again, or
-	// the heading's parts overlap.
-	c.race.Refresh()
+	// A reused card's heading changed length: lay its parts out again, or
+	// they overlap. Only the heading row: refreshing the whole card would
+	// re-apply its theme override, the costliest part of drawing a card.
+	c.headRow.Refresh()
 }
 
 // refreshRunning redraws the running list, giving break strips their own,
@@ -1202,15 +1208,24 @@ func (v *hscView) refreshRunning() {
 	if v.draftRunning == nil {
 		return
 	}
-	probe := newRaceCard()
-	barH := probe.bar.MinSize().Height
+	// Race rows keep the list's own height (its card's); only break strips,
+	// a handful, get theirs. Each height change re-lays the whole list, so
+	// setting one per race made a large regatta's Draft tab stall.
+	barH := newRaceCard().bar.MinSize().Height
+	raceH := v.draftRunning.MinSize().Height
+	bars := map[int]bool{}
 	for i, row := range v.draftRows {
 		if row.bar != nil {
+			bars[i] = true
 			v.draftRunning.SetItemHeight(i, barH)
-		} else {
-			v.draftRunning.SetItemHeight(i, probe.race.MinSize().Height)
 		}
 	}
+	for i := range v.draftBarRows {
+		if !bars[i] {
+			v.draftRunning.SetItemHeight(i, raceH) // was a strip, now a race
+		}
+	}
+	v.draftBarRows = bars
 	v.draftRunning.Refresh()
 }
 

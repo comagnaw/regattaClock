@@ -1060,3 +1060,26 @@ func TestProgressionRefs(t *testing.T) {
 		t.Errorf("rule with no target races = %v", got)
 	}
 }
+
+// Only break strips get a height of their own: setting one per race re-lays
+// the whole running list each time, which stalled a large regatta's tab.
+func TestRunningListSetsOnlyBreakHeights(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	v.tabs.SelectIndex(3)
+	v.draftView.SetSelected(common.HSCViewByRace)
+	if !reflect.DeepEqual(v.draftBarRows, map[int]bool{1: true}) {
+		t.Fatalf("rows with their own height = %v, want only the break (row 1)", v.draftBarRows)
+	}
+	// The break goes: its row is a race again and gets the race height back.
+	v.breaks.remove(v.breaks.list[0].row)
+	v.preview()
+	if len(v.draftBarRows) != 0 {
+		t.Errorf("rows with their own height after the break went = %v", v.draftBarRows)
+	}
+}
