@@ -19,7 +19,7 @@ import (
 //   - From row 5, three rows per race. Column A (merged over the three rows)
 //     is the race number, column B (merged) the start time. Column C holds
 //     the boat class, the flight, and the progression. Columns D-I are lanes
-//     1-6: school, then info (seed, alternate class, SCRATCHED), then rower.
+//     1-6: school, then info (seed, alternate class, EXH or SCR), then rower.
 const (
 	titleSuffix   = " Heat Sheet"
 	dateLayout    = "Monday, January 2, 2006"
@@ -133,7 +133,7 @@ func (d Draft) Write(w io.Writer) error {
 		}
 		for lane := 1; lane <= Lanes; lane++ {
 			l := r.Lanes[lane]
-			for row, v := range []string{l.School, l.Info, l.Rower} {
+			for row, v := range []string{l.School, l.InfoText(), l.Rower} {
 				cell, _ := excelize.CoordinatesToCellName(laneColumnOne+lane-1, top+row)
 				if v != "" {
 					try(f.SetCellStr(sh, cell, v))

@@ -105,9 +105,18 @@ func TestFileDraftBeforeAndAfterBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, r := range d.Races {
-		if r.Class != live.Races[i].Class || r.Flight != live.Races[i].Flight || r.Lanes != live.Races[i].Lanes {
-			t.Errorf("race %d changed after a format or seed change: %+v", r.Number, r)
+		if r.Class != live.Races[i].Class || r.Flight != live.Races[i].Flight {
+			t.Errorf("race %d relabelled after a format change: %+v", r.Number, r)
 		}
+		for lane := 1; lane <= Lanes; lane++ {
+			if r.Lanes[lane].EntryID != live.Races[i].Lanes[lane].EntryID {
+				t.Errorf("race %d lane %d: a boat moved after a seed change", r.Number, lane)
+			}
+		}
+	}
+	// The new seed prints where the boat is.
+	if l := d.Races[1].Lanes[5]; l.EntryID != 108 || l.Info != "1" {
+		t.Errorf("seeded boat's lane = %+v, want 108 printing seed 1", l)
 	}
 	if got := []string{d.Races[0].Time, d.Races[1].Time, d.Races[2].Time}; !reflect.DeepEqual(got, []string{"09:00", "09:40", "09:50"}) {
 		t.Errorf("times = %v, want re-timed from 09:00, 10 min centers, a 30 min break after race 1", got)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,7 +51,10 @@ type File struct {
 type Placement struct {
 	Built time.Time `json:"built"`
 	Races []Race    `json:"races"`
-	Notes Notes     `json:"notes"`
+	// Unplaced are boats taken out of their races, waiting to be placed
+	// again; they keep their RC entry ids.
+	Unplaced []Lane `json:"unplaced,omitempty"`
+	Notes    Notes  `json:"notes"`
 }
 
 // Export is one heat sheet written from the draft: its version number, when,
@@ -131,10 +135,17 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		return Draft{}, err
 	}
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
+	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
+	for i := range d.Unplaced {
+		opts.markEntry(&d.Unplaced[i])
+	}
 	d.Races = append([]Race(nil), f.Placed.Races...)
 	d.Notes.SingleBoatRaces = nil
 	for i := range d.Races {
 		d.Races[i].Time = ""
+		for l := range d.Races[i].Lanes {
+			opts.markEntry(&d.Races[i].Lanes[l])
+		}
 		if r := d.Races[i]; r.Boats() == 1 && !r.hasPlaceholder() {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, r.Number)
 		}
@@ -142,6 +153,22 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	return d, nil
+}
+
+// markEntry gives a placed boat its seed, exhibition and scratched marks
+// from the settings: they follow the entry wherever it has been moved, and
+// a seed changed after the draft was built still prints (it moves nothing;
+// see RedealEvent).
+func (o Options) markEntry(l *Lane) {
+	if l.EntryID == 0 || l.Placeholder {
+		return
+	}
+	l.Info = ""
+	if s, ok := o.Seeds[l.EntryID]; ok {
+		l.Info = strconv.Itoa(s)
+	}
+	l.Exhibition = o.Exhibition[l.EntryID]
+	l.Scratched = o.Scratched[l.EntryID]
 }
 
 // hasPlaceholder reports whether any lane is a later-round placeholder.

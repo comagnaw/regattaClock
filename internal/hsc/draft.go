@@ -32,6 +32,11 @@ type Options struct {
 	// coaches' rankings the HSC operator enters. Seeds start blank: an entry
 	// without one is placed after every seeded entry in its event.
 	Seeds map[int]int
+	// Exhibition and Scratched mark entries by RC entry id (see
+	// Settings.Exhibition). An exhibition boat counts toward an event's
+	// size, and so its heats and advance rule, as it still takes a lane; it
+	// just doesn't take a place, which the app's results already handle.
+	Exhibition, Scratched map[int]bool
 
 	// Heats chooses how an event with more boats than lanes is split, a
 	// choice the HSC makes per regatta:
@@ -76,7 +81,10 @@ type Draft struct {
 	// Breaks are the breaks between races, in race order, each shown on
 	// the sheet as a bar after its race.
 	Breaks []BreakBar
-	Notes  Notes
+	// Unplaced are boats taken out of their races and not placed again; the
+	// sheet doesn't show them.
+	Unplaced []Lane
+	Notes    Notes
 }
 
 // BreakBar is one break between two races. Breaks after the same race are
@@ -109,7 +117,7 @@ type Race struct {
 func (r Race) Boats() int {
 	n := 0
 	for _, l := range r.Lanes[1:] {
-		if l.School != "" && !l.Placeholder {
+		if l.School != "" && !l.Placeholder && !l.Scratched {
 			n++
 		}
 	}
@@ -131,10 +139,42 @@ type Lane struct {
 	// the place with the school, as RDs have written finals by hand.
 	Info  string `json:"info,omitempty"`
 	Rower string `json:"rower,omitempty"` // row 3: the stroke, "I. Surname"
+	// Exhibition marks a boat racing for exhibition, not for a place: the
+	// sheet adds "EXH" to its info row, which the app reads as EXH.
+	// Set from Settings.Exhibition whenever the draft is made.
+	Exhibition bool `json:"exhibition,omitempty"`
+	// Scratched marks a boat the HSC has scratched: the sheet's info row
+	// reads "SCR", which the app reads as a scratch. It keeps its lane
+	// and doesn't count as a boat. Set from Settings.Scratched.
+	Scratched bool `json:"scratched,omitempty"`
 	// Placeholder marks a later-round lane not yet filled: its School is a
 	// place, not a boat.
 	Placeholder bool `json:"placeholder,omitempty"`
 }
+
+// InfoText is the lane's info row as the sheet prints it: the info, with
+// "EXH" after it for an exhibition boat; just "SCR" for a
+// scratched one.
+func (l Lane) InfoText() string {
+	switch {
+	case l.Scratched:
+		return scratchedWord
+	case l.Exhibition && l.Info != "":
+		return l.Info + " " + exhibitionWord
+	case l.Exhibition:
+		return exhibitionWord
+	}
+	return l.Info
+}
+
+// The words the app's heat sheet reader takes as a lane's status - the
+// same codes the app shows in its Place column, and RC's own. The reader
+// takes "EXH" anywhere in the info row (after a seed, "1 EXH") and "SCR"
+// only as the whole row, which is how they are written here.
+const (
+	exhibitionWord = "EXH"
+	scratchedWord  = "SCR"
+)
 
 // Notes is what the HSC operator should know about a draft: things the draft
 // left out or couldn't resolve. None of it stops a draft being written.
@@ -257,7 +297,8 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			}
 		}
 		for i, e := range racing {
-			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke}
+			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke,
+				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
 			if s, ok := opts.Seeds[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)
 				seedUsed[e.ID] = true
