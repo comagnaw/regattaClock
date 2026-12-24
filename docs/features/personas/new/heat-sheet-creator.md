@@ -436,8 +436,11 @@ the same HSC window.
 
      *Decided (author, 2026-12-24): the Draft tab has two views,* **By
      event** (races grouped by boat class, as built in step 1) and **By
-     race** (every race in running order, with the break bars between
-     them). At the final coaches' meeting the RD walks through the day in
+     race**: the whole draft as one scrolling list in running order, each
+     race as printed with its lanes and the break strips between them. In
+     both, the events on the left jump to their races (By race marks all
+     of the chosen event's races), and **Go to race #** brings any race
+     into view. At the final coaches' meeting the RD walks through the day in
      race order, and a request to move a race (a hot dock, below) is made
      there, so 3b starts with the race-order view, then the race edits,
      then the lane edits.

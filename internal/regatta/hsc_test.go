@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -811,7 +812,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	v.seedSplit.list.Select(0)
 	row := v.entryControls(12).(*fyne.Container).Objects
 	row[0].(*fyne.Container).Objects[0].(*widget.Entry).SetText("1")
-	row[1].(*widget.Check).SetChecked(true) // exhibition
+	row[1].(*widget.Check).SetChecked(true)                                           // exhibition
 	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(true) // scratched
 	if s := savedSettings(t, v); s.Seeds[12] != 1 || !s.Exhibition[12] || !s.Scratched[11] {
 		t.Errorf("marks not saved: seeds %v, exhibition %v, scratched %v", s.Seeds, s.Exhibition, s.Scratched)
@@ -899,8 +900,29 @@ func TestRaceOrderRows(t *testing.T) {
 	}
 }
 
-// The race-order view lists every race in running order with its breaks;
-// switching views keeps the place, and the choice is remembered.
+// cardText is the running list's line i as shown: a race card's heading,
+// then its lanes' schools; or a break strip's text. marked reports the
+// event stripe.
+func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
+	t.Helper()
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(i, o)
+	c := v.draftCards[o]
+	if c.race.Hidden {
+		return c.barTxt.Text, false
+	}
+	parts := []string{c.head.Text, c.prog.Text}
+	for lane := range hsc.Lanes {
+		if s := c.cells[0][lane].Text; s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, " | "), c.stripe.FillColor != color.Transparent
+}
+
+// By race is the whole draft as one running list, breaks in place; the
+// events on the left jump to their races and mark them; "Go to race #"
+// works in both views; the choice is remembered.
 func TestHSCDraftByRace(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
@@ -911,28 +933,53 @@ func TestHSCDraftByRace(t *testing.T) {
 	v.breaks.changed()
 	v.tabs.SelectIndex(3)
 
-	// By event, on M-2x; switch to by race: race 2 (M-2x's) is on show.
-	v.draftSplit.list.Select(1)
+	v.draftSplit.list.Select(1) // by event, on M-2x
 	v.draftView.SetSelected(common.HSCViewByRace)
-	if v.draftSplit.list.Length() != 3 { // race 1, the break, race 2
-		t.Fatalf("race-order lines = %d, want 3", v.draftSplit.list.Length())
+	if v.draftSplit.split.Trailing != v.draftRunPane {
+		t.Fatal("by race doesn't show the running list")
 	}
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#2   08:27   M-2x") {
-		t.Errorf("race on show after switching = %q", got)
+	if v.draftSplit.list.Length() != 2 || v.draftRunning.Length() != 3 { // 2 events; race 1, the break, race 2
+		t.Fatalf("events %d, running lines %d", v.draftSplit.list.Length(), v.draftRunning.Length())
 	}
-	v.draftSplit.list.Select(1)
-	if got := detailText(v.draftSplit); got != "Break   08:07 - 08:27 | 20 min" {
-		t.Errorf("break on show = %q", got)
+	for i, want := range []struct {
+		text   string
+		marked bool
+	}{
+		{"#1   08:00   W-Jr-1x | 2 boats | Lakeside Crew | Hillview", false},
+		{"Break   08:07 - 08:27   (20 min)", false},
+		{"#2   08:27   M-2x | 1 boat | Lakeside Crew", true}, // M-2x is the event chosen
+	} {
+		if got, marked := cardText(t, v, i); got != want.text || marked != want.marked {
+			t.Errorf("line %d = %q marked %v, want %q marked %v", i, got, marked, want.text, want.marked)
+		}
 	}
-	v.draftSplit.list.Select(0)
-	if r.App.Preferences().String(common.PrefHSCDraftView) != common.HSCViewByRace {
-		t.Error("view not remembered")
+	if v.draftRaceNum != 2 {
+		t.Errorf("race on show = %d, want M-2x's race 2", v.draftRaceNum)
 	}
 
-	// Back by event: race 1's event is on show.
+	// Choosing W-Jr-1x jumps to race 1 and marks it.
+	v.draftSplit.list.Select(0)
+	if _, marked := cardText(t, v, 0); !marked || v.draftRaceNum != 1 {
+		t.Errorf("after choosing W-Jr-1x: race 1 marked %v, race on show %d", marked, v.draftRaceNum)
+	}
+	// Go to race 2: its event is chosen.
+	v.draftGoto.OnSubmitted("2")
+	if v.draftEvent != "M-2x" || v.draftRaceNum != 2 {
+		t.Errorf("go to race 2: event %q, race %d", v.draftEvent, v.draftRaceNum)
+	}
+	v.draftGoto.OnSubmitted("99") // no such race: nothing changes
+	if v.draftRaceNum != 2 {
+		t.Error("an unknown race number moved the view")
+	}
+
+	// By event: the right pane is the chosen event's races; Go to race works.
 	v.draftView.SetSelected(common.HSCViewByEvent)
+	if v.draftSplit.split.Trailing != v.draftSplit.detail {
+		t.Fatal("by event doesn't show the event's races")
+	}
+	v.draftGoto.OnSubmitted("1")
 	if got := detailText(v.draftSplit); !strings.HasPrefix(got, "#1   08:00   W-Jr-1x") {
-		t.Errorf("event on show after switching back = %q", got)
+		t.Errorf("go to race 1 by event = %q", got)
 	}
 
 	// Reopened, the window comes back in the view last used.
