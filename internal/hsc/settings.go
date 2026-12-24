@@ -32,6 +32,11 @@ type Settings struct {
 	Breaks       []Gap       `json:"breaks,omitempty"`
 	Centers      []Gap       `json:"centers,omitempty"` // center changes, each holding until the next
 	Seeds        map[int]int `json:"seeds,omitempty"`   // RC entry id -> seed
+	// Exhibition and Scratched mark entries by RC entry id: racing for
+	// exhibition, or scratched by the HSC (RC's own scratches are left off
+	// the draft). They follow the boat wherever it is placed.
+	Exhibition map[int]bool `json:"exhibition,omitempty"`
+	Scratched  map[int]bool `json:"scratched,omitempty"`
 }
 
 // Gap is a break, or a center change, after a race.
@@ -58,6 +63,8 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 	o := Options{
 		Schools:    list,
 		Seeds:      s.Seeds,
+		Exhibition: s.Exhibition,
+		Scratched:  s.Scratched,
 		Heats:      s.Split == SplitHeats,
 		FirstStart: strings.TrimSpace(s.FirstStart),
 		Center:     time.Duration(s.CenterMinutes()) * time.Minute,

@@ -32,6 +32,11 @@ type Options struct {
 	// coaches' rankings the HSC operator enters. Seeds start blank: an entry
 	// without one is placed after every seeded entry in its event.
 	Seeds map[int]int
+	// Exhibition and Scratched mark entries by RC entry id (see
+	// Settings.Exhibition). An exhibition boat counts toward an event's
+	// size, and so its heats and advance rule, as it still takes a lane; it
+	// just doesn't take a place, which the app's results already handle.
+	Exhibition, Scratched map[int]bool
 
 	// Heats chooses how an event with more boats than lanes is split, a
 	// choice the HSC makes per regatta:
@@ -136,10 +141,11 @@ type Lane struct {
 	Rower string `json:"rower,omitempty"` // row 3: the stroke, "I. Surname"
 	// Exhibition marks a boat racing for exhibition, not for a place: the
 	// sheet adds "Exhibition" to its info row, which the app reads as EXH.
+	// Set from Settings.Exhibition whenever the draft is made.
 	Exhibition bool `json:"exhibition,omitempty"`
-	// Scratched marks a boat the HSC has scratched after placing it: the
-	// sheet's info row reads "SCRATCHED", which the app reads as a scratch.
-	// It keeps its lane and doesn't count as a boat.
+	// Scratched marks a boat the HSC has scratched: the sheet's info row
+	// reads "SCRATCHED", which the app reads as a scratch. It keeps its lane
+	// and doesn't count as a boat. Set from Settings.Scratched.
 	Scratched bool `json:"scratched,omitempty"`
 	// Placeholder marks a later-round lane not yet filled: its School is a
 	// place, not a boat.
@@ -288,7 +294,8 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			}
 		}
 		for i, e := range racing {
-			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke}
+			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke,
+				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
 			if s, ok := opts.Seeds[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)
 				seedUsed[e.ID] = true

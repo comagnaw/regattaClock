@@ -802,8 +802,35 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if v.buildButton.Visible() || !v.rebuildButton.Visible() {
 		t.Error("build button still offered after building")
 	}
-	if v.seedEntry(11).Disabled() == false || v.seedNote.Text != common.HSCSeedsPlacedNote {
-		t.Error("seeds still editable on a built draft")
+	// Seeds stay editable on a built draft: the printed seed follows, no
+	// boat moves. Exhibition and Scratched are set per entry.
+	if v.seedEntry(11).Disabled() || v.seedNote.Text != common.HSCSeedsPlacedNote {
+		t.Error("seeds locked on a built draft, or the note doesn't say what a change does")
+	}
+	before := v.file.Placed.Races[0].Lanes
+	v.seedSplit.list.Select(0)
+	row := v.entryControls(12).(*fyne.Container).Objects
+	row[0].(*fyne.Container).Objects[0].(*widget.Entry).SetText("1")
+	row[1].(*widget.Check).SetChecked(true) // exhibition
+	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(true) // scratched
+	if s := savedSettings(t, v); s.Seeds[12] != 1 || !s.Exhibition[12] || !s.Scratched[11] {
+		t.Errorf("marks not saved: seeds %v, exhibition %v, scratched %v", s.Seeds, s.Exhibition, s.Scratched)
+	}
+	v.preview()
+	race := v.draft.Races[0]
+	if race.Lanes != before {
+		for lane := 1; lane <= hsc.Lanes; lane++ {
+			if race.Lanes[lane].EntryID != before[lane].EntryID {
+				t.Errorf("lane %d: a boat moved after a seed change", lane)
+			}
+		}
+	}
+	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"1 Exhibition", "SCRATCHED"}) {
+		t.Errorf("printed info rows = %q, want 12's seed and exhibition, 11 scratched", got)
+	}
+	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(false)
+	if savedSettings(t, v).Scratched[11] {
+		t.Error("scratch not cleared")
 	}
 
 	// Export twice: v1, v2 beside the draft; timing still applies.

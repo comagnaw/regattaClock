@@ -101,42 +101,6 @@ func (f *File) Place(i int, s Spot) error {
 	return nil
 }
 
-// SetInfo sets the lane's info row (a seed, a note). The exhibition and
-// scratched words are added when the sheet is written, not typed here.
-func (f *File) SetInfo(s Spot, info string) error {
-	l, err := f.lane(s)
-	if err != nil {
-		return err
-	}
-	if l.empty() {
-		return fmt.Errorf("hsc: race %d lane %d is empty", s.Race, s.Lane)
-	}
-	l.Info = strings.TrimSpace(info)
-	return nil
-}
-
-// SetExhibition marks the boat at s as racing for exhibition, or not.
-func (f *File) SetExhibition(s Spot, on bool) error {
-	return f.setBoatFlag(s, func(l *Lane) { l.Exhibition = on })
-}
-
-// SetScratched marks the boat at s scratched, or not. It keeps its lane.
-func (f *File) SetScratched(s Spot, on bool) error {
-	return f.setBoatFlag(s, func(l *Lane) { l.Scratched = on })
-}
-
-func (f *File) setBoatFlag(s Spot, set func(*Lane)) error {
-	l, err := f.lane(s)
-	if err != nil {
-		return err
-	}
-	if l.empty() || l.Placeholder {
-		return fmt.Errorf("hsc: race %d lane %d has no boat", s.Race, s.Lane)
-	}
-	set(l)
-	return nil
-}
-
 // SetRaceLabel sets a race's class, round and advance rule as printed.
 func (f *File) SetRaceLabel(n int, class, flight, progression string) error {
 	r, err := f.race(n)
@@ -255,6 +219,89 @@ func (f *File) MergeRaces(into, from int) error {
 	dst.Class = MergeClasses(dst.Class, src.Class)
 	f.removeRace(from)
 	return nil
+}
+
+// RedealEvent places one event's boats again from the current seeds, the
+// way Build does: seeded boats first, best seed first, dealt round the
+// event's races, centre lanes first; then the unseeded in RC's order. Only
+// the event's own races take part - they keep their place in the order and
+// their labels - and the rest of the draft is untouched. It is refused when
+// one of the event's boats shares a race with another event's (a merged
+// race): those are moved by hand.
+func (f *File) RedealEvent(eventID int) error {
+	if f.Placed == nil {
+		return ErrNotBuilt
+	}
+	var ev *Event
+	for i := range f.Regatta.Events {
+		if f.Regatta.Events[i].ID == eventID {
+			ev = &f.Regatta.Events[i]
+		}
+	}
+	if ev == nil {
+		return fmt.Errorf("hsc: there is no event %d", eventID)
+	}
+	rank := map[int]int{} // RC order of the event's entries
+	for i, e := range ev.Entries {
+		rank[e.ID] = i
+	}
+
+	var races []int // indexes into Placed.Races
+	var boats []Lane
+	for i, r := range f.Placed.Races {
+		ours, others := 0, 0
+		for _, l := range r.Lanes[1:] {
+			switch {
+			case l.EntryID == 0:
+			case hasKey(rank, l.EntryID):
+				ours++
+			default:
+				others++
+			}
+		}
+		if ours == 0 {
+			continue
+		}
+		if others > 0 {
+			return fmt.Errorf("hsc: race %d mixes %s with another event; move its boats by hand", r.Number, ev.Class)
+		}
+		races = append(races, i)
+		for _, l := range r.Lanes[1:] {
+			if l.EntryID != 0 {
+				boats = append(boats, l)
+			}
+		}
+	}
+	if len(races) == 0 {
+		return fmt.Errorf("hsc: no race holds %s", ev.Class)
+	}
+
+	seeds := f.Settings.Seeds
+	sort.SliceStable(boats, func(i, j int) bool {
+		si, iok := seeds[boats[i].EntryID]
+		sj, jok := seeds[boats[j].EntryID]
+		switch {
+		case iok && jok:
+			return si < sj
+		case iok != jok:
+			return iok
+		}
+		return rank[boats[i].EntryID] < rank[boats[j].EntryID]
+	})
+	for _, i := range races {
+		for lane := 1; lane <= Lanes; lane++ {
+			f.Placed.Races[i].Lanes[lane] = Lane{}
+		}
+	}
+	for i, b := range boats {
+		f.Placed.Races[races[i%len(races)]].Lanes[laneOrder[i/len(races)]] = b
+	}
+	return nil
+}
+
+func hasKey(m map[int]int, k int) bool {
+	_, ok := m[k]
+	return ok
 }
 
 // renumber numbers the races 1 to N in order.

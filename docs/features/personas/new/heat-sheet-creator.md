@@ -406,11 +406,27 @@ the same HSC window.
    app?** *(Since 2026-12-23 on the main path, not a last option.)*
    - *Build:* edits in the Draft tab's split view, on the saved draft:
      - move a boat to another lane or race, and swap two boats;
-     - merge small events into one race (a class such as `W-1x/M-1x`), and
-       split a race again;
+     - merge small events into one race, named by the event wording rule
+       (`M-2/Jr-4+`, `W-1x & M-1x`), and split a race again;
      - reorder races, and add or remove a race;
-     - edit a lane's info row;
+     - re-deal one event from its current seeds;
      - breaks and center changes, as on Format & Times today.
+
+     *Decided (author, 2026-12-24), on the Entries tab (renamed from
+     Seeds):*
+     - **Exhibition and Scratched are set per entry,** as toggles beside
+       each entry's seed field. They follow the boat wherever it's moved,
+       and work before and after the draft is built.
+     - **An exhibition boat counts toward heat sizing** (it takes a lane)
+       but doesn't advance. The sheet prints "Exhibition" in its info row,
+       which the app reads as EXH, and the app's results keep EXH boats out
+       of the places.
+     - **A scratched boat keeps its lane** and prints "SCRATCHED"; it isn't
+       counted as a boat.
+     - **Seeds stay editable after the draft is built.** A changed seed
+       prints in the boat's info row but moves nothing. **Re-deal Event**
+       places one event again from its seeds when that's wanted, leaving
+       the rest of the draft alone; a merged race is re-arranged by hand.
 
      Click actions first (choose a boat, then **Move to…** or **Swap
      with…**); drag-and-drop only if the Fyne spike below shows it's worth

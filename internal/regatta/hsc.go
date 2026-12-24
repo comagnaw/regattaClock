@@ -549,8 +549,16 @@ func (v *hscView) showSeedEvent() {
 	}
 	ev := v.regatta.Events[v.seedEvent]
 	scratched := 0
-	grid := container.NewGridWithColumns(3,
-		text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader))
+	// School and stroke share the width; the controls are a fixed block on
+	// the right, under the "Seed" heading, so the event list keeps its room.
+	ctlSize := v.entryControls(0).MinSize()
+	right := func(o fyne.CanvasObject) fyne.CanvasObject {
+		return container.NewGridWrap(ctlSize, o)
+	}
+	row := func(a, b, c fyne.CanvasObject) fyne.CanvasObject {
+		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
+	}
+	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
 	for _, e := range ev.Entries {
 		school := e.School
 		if v.schoolList != nil {
@@ -558,20 +566,19 @@ func (v *hscView) showSeedEvent() {
 				school = m.School
 			}
 		}
-		grid.Add(text.Truncating(school))
-		grid.Add(text.Truncating(e.Stroke))
+		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
 		if e.Scratched {
 			scratched++
-			grid.Add(text.Note(common.HSCScratched))
-			continue
+		} else {
+			ctl = v.entryControls(e.ID)
 		}
-		grid.Add(v.seedEntry(e.ID))
+		rows.Add(row(text.Truncating(school), text.Truncating(e.Stroke), ctl))
 	}
 	title := fmt.Sprintf(common.HSCEventTitleFormat, ev.Class, entriesText(len(ev.Entries)))
 	if scratched > 0 {
 		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 	}
-	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), grid))
+	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
 }
 
 // seedEntry is one entry's seed field, saved for the regatta as it changes.
@@ -579,9 +586,6 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 	e := widget.NewEntry()
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
-	}
-	if v.file != nil && v.file.Placed != nil {
-		e.Disable() // a built draft: seeds no longer move boats
 	}
 	e.Validator = func(t string) error {
 		_, _, err := parseSeed(t)
@@ -601,6 +605,37 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 		v.seedSplit.list.RefreshItem(v.seedEvent) // its seeded count
 	}
 	return e
+}
+
+// entryControls is an entry's row of controls: its seed, and the
+// Exhibition and Scratched toggles, each saved as it changes.
+func (v *hscView) entryControls(entryID int) fyne.CanvasObject {
+	seed := v.seedEntry(entryID)
+	seedBox := container.NewGridWrap(fyne.NewSize(seedFieldWidth, seed.MinSize().Height), seed)
+	exh := widget.NewCheck(common.HSCExhibitionToggle, nil)
+	exh.SetChecked(v.settings.Exhibition[entryID])
+	exh.OnChanged = func(on bool) { v.markEntry(&v.settings.Exhibition, entryID, on) }
+	scr := widget.NewCheck(common.HSCScratchedToggle, nil)
+	scr.SetChecked(v.settings.Scratched[entryID])
+	scr.OnChanged = func(on bool) { v.markEntry(&v.settings.Scratched, entryID, on) }
+	return container.NewHBox(seedBox, exh, scr)
+}
+
+// seedFieldWidth fits a seed of three digits beside the field's
+// validation mark.
+const seedFieldWidth = 84
+
+// markEntry sets or clears one entry's mark and saves.
+func (v *hscView) markEntry(marks *map[int]bool, entryID int, on bool) {
+	if *marks == nil {
+		*marks = map[int]bool{}
+	}
+	if on {
+		(*marks)[entryID] = true
+	} else {
+		delete(*marks, entryID)
+	}
+	v.save()
 }
 
 // --- Format & Times tab -----------------------------------------------------

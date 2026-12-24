@@ -19,7 +19,7 @@ const (
 	HSCTitle = "Heat Sheet Creator"
 
 	HSCTabRegattaCentral = "1. RegattaCentral"
-	HSCTabSeeds          = "2. Seeds"
+	HSCTabSeeds          = "2. Entries"
 	HSCTabFormat         = "3. Format & Times"
 	HSCTabDraft          = "4. Draft"
 
@@ -70,8 +70,8 @@ const (
 	HSCNothingDownloaded     = "Nothing downloaded yet."
 
 	// Seeds tab.
-	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best. Leave a seed blank for an unranked crew. Seeds are saved for this regatta as you type."
-	HSCSeedsPlacedNote   = "The draft is built, so seeds no longer move boats. To apply seed changes, rebuild the draft on the Draft tab."
+	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best; leave a seed blank for an unranked crew. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCRATCHED. Everything is saved as you change it."
+	HSCSeedsPlacedNote   = "The draft is built: a seed change prints on the sheet but doesn't move boats (to place an event again from its seeds, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter seeds."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
@@ -82,7 +82,9 @@ const (
 	HSCSeedHeader        = "Seed"
 	HSCSeededFormat      = "%s, %d seeded"
 	HSCPickEvent         = "Choose an event on the left."
-	HSCScratched         = "Scratched"
+	HSCScratched         = "Scratched in RC"
+	HSCExhibitionToggle  = "Exhibition"
+	HSCScratchedToggle   = "Scratched"
 	HSCSeedInvalid       = "a whole number from 1"
 
 	// Format & Times tab.

@@ -41,8 +41,7 @@ func TestEditsNeedABuiltDraft(t *testing.T) {
 		"move":      f.MoveBoat(Spot{1, 3}, Spot{1, 1}),
 		"unplace":   f.Unplace(Spot{1, 3}),
 		"place":     f.Place(0, Spot{1, 1}),
-		"info":      f.SetInfo(Spot{1, 3}, "x"),
-		"exh":       f.SetExhibition(Spot{1, 3}, true),
+		"redeal":    f.RedealEvent(1),
 		"label":     f.SetRaceLabel(1, "a", "b", "c"),
 		"remove":    f.RemoveRace(1),
 		"move race": f.MoveRace(1, 2),
@@ -126,9 +125,6 @@ func TestUnplacePlaceholder(t *testing.T) {
 		t.Fatal(err)
 	}
 	final := len(f.Placed.Races)
-	if err := f.SetExhibition(Spot{final, 3}, true); err == nil {
-		t.Error("a placeholder marked exhibition")
-	}
 	if err := f.Unplace(Spot{final, 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -137,46 +133,89 @@ func TestUnplacePlaceholder(t *testing.T) {
 	}
 }
 
-// Exhibition and scratched boats are written in the words the app's reader
-// takes as EXH and a scratch; a scratched boat isn't counted.
+// Exhibition and scratched are marks on the entry: printed in the words the
+// app's reader takes as EXH and a scratch, they follow the boat when it
+// moves and apply before and after the draft is built. A scratched boat
+// isn't counted; an exhibition boat is.
 func TestExhibitionAndScratched(t *testing.T) {
-	f := builtFile(t)
-	if err := f.SetInfo(Spot{1, 4}, " 2 "); err != nil {
+	f := NewFile("999", fileRegatta(), fileTime)
+	f.Settings.Split = SplitFlights
+	f.Settings.Seeds[101] = 1 // 101 is first in RC's order anyway: it stays in race 1 lane 3
+	f.Settings.Exhibition = map[int]bool{101: true, 103: true}
+	f.Settings.Scratched = map[int]bool{105: true}
+	check := func(when string) {
+		t.Helper()
+		r := mustDraft(t, f).Races[0]
+		if got := []string{r.Lanes[3].InfoText(), r.Lanes[4].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"1 Exhibition", "Exhibition", "SCRATCHED"}) {
+			t.Errorf("%s: info rows = %q", when, got)
+		}
+		if r.Boats() != 3 {
+			t.Errorf("%s: boats = %d, want 3 (the scratched boat not counted)", when, r.Boats())
+		}
+	}
+	check("live")
+	if err := f.Build(nil, fileTime); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetExhibition(Spot{1, 4}, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.SetExhibition(Spot{1, 3}, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.SetScratched(Spot{1, 2}, true); err != nil {
-		t.Fatal(err)
-	}
-	r := f.Placed.Races[0]
-	if got := []string{r.Lanes[4].InfoText(), r.Lanes[3].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"2 Exhibition", "Exhibition", "SCRATCHED"}) {
-		t.Errorf("info rows = %q", got)
-	}
-	if r.Boats() != 3 {
-		t.Errorf("boats = %d, want 3 (the scratched boat not counted)", r.Boats())
-	}
-	if err := f.SetInfo(Spot{1, 6}, "x"); err == nil {
-		t.Error("info on an empty lane")
-	}
+	check("built")
 
 	got := writeAndRead(t, mustDraft(t, f)).Races[0].Lanes
-	if got[4].Status != reader.StatusExhibition || got[3].Status != reader.StatusExhibition || got[2].Status != reader.StatusScratched {
-		t.Errorf("read back statuses: 4=%q 3=%q 2=%q", got[4].Status, got[3].Status, got[2].Status)
+	if got[3].Status != reader.StatusExhibition || got[4].Status != reader.StatusExhibition || got[2].Status != reader.StatusScratched {
+		t.Errorf("read back statuses: 3=%q 4=%q 2=%q", got[3].Status, got[4].Status, got[2].Status)
 	}
-	if got[4].Seed == nil || *got[4].Seed != 2 {
-		t.Errorf("seed lost beside Exhibition: %v", got[4].Seed)
+	if got[3].Seed == nil || *got[3].Seed != 1 {
+		t.Errorf("seed lost beside Exhibition: %v", got[3].Seed)
 	}
 
-	if err := f.SetExhibition(Spot{1, 4}, false); err != nil {
+	// The marks follow the boat; clearing one stops it printing.
+	if err := f.MoveBoat(Spot{1, 4}, Spot{3, 6}); err != nil {
 		t.Fatal(err)
 	}
-	if f.Placed.Races[0].Lanes[4].InfoText() != "2" {
-		t.Errorf("exhibition not cleared: %q", f.Placed.Races[0].Lanes[4].InfoText())
+	f.Settings.Exhibition[101] = false
+	d := mustDraft(t, f)
+	if got := d.Races[2].Lanes[6].InfoText(); got != "Exhibition" {
+		t.Errorf("moved boat's info row = %q", got)
+	}
+	if got := d.Races[0].Lanes[3].InfoText(); got != "1" {
+		t.Errorf("cleared exhibition still printed: %q", got)
+	}
+}
+
+// Re-dealing an event places its boats again from the current seeds, in
+// its own races only, keeping their marks; a merged race refuses it.
+func TestRedealEvent(t *testing.T) {
+	f := builtFile(t)
+	f.Settings.Seeds[108] = 1
+	f.Settings.Seeds[107] = 2
+	f.Settings.Exhibition = map[int]bool{104: true}
+	if err := f.RedealEvent(1); err != nil {
+		t.Fatal(err)
+	}
+	want := map[Spot]int{
+		{1, 3}: 108, {2, 3}: 107, // seeds 1 and 2, one per race
+		{1, 4}: 101, {2, 4}: 102, {1, 2}: 103, {2, 2}: 104, {1, 5}: 105, {2, 5}: 106,
+	}
+	for s, id := range want {
+		if got := entryAt(f, s.Race, s.Lane); got != id {
+			t.Errorf("race %d lane %d = %d, want %d", s.Race, s.Lane, got, id)
+		}
+	}
+	if l := mustDraft(t, f).Races[1].Lanes[2]; l.EntryID != 104 || !l.Exhibition {
+		t.Errorf("exhibition mark lost in the re-deal: %+v", l)
+	}
+	if entryAt(f, 3, 3) != 201 || f.Placed.Races[0].Flight != "Flight 1" {
+		t.Error("the re-deal touched another event or a race label")
+	}
+	checkClean(t, f)
+
+	if err := f.MergeRaces(3, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.RedealEvent(3); err == nil {
+		t.Error("re-dealt an event in a merged race")
+	}
+	if err := f.RedealEvent(42); err == nil {
+		t.Error("re-dealt an event the regatta doesn't have")
 	}
 }
 
@@ -265,7 +304,7 @@ func TestCheck(t *testing.T) {
 	f := builtFile(t)
 	checkClean(t, f)
 	f.Placed.Races[3].Lanes[1] = f.Placed.Races[0].Lanes[3] // 101 twice
-	f.Placed.Races[2].Lanes[2] = Lane{}                      // 203 gone
+	f.Placed.Races[2].Lanes[2] = Lane{}                     // 203 gone
 	twice, missing := f.Check()
 	if !reflect.DeepEqual(twice, []int{101}) || !reflect.DeepEqual(missing, []int{203}) {
 		t.Errorf("check = twice %v, missing %v", twice, missing)
@@ -275,7 +314,7 @@ func TestCheck(t *testing.T) {
 // Edits survive a save and reopen.
 func TestEditsSaved(t *testing.T) {
 	f := builtFile(t)
-	_ = f.SetExhibition(Spot{1, 3}, true)
+	f.Settings.Exhibition = map[int]bool{101: true}
 	_ = f.Unplace(Spot{4, 3})
 	_ = f.MergeRaces(1, 2)
 	path := filepath.Join(t.TempDir(), "d.hsc.json")
@@ -286,8 +325,8 @@ func TestEditsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got.Placed, f.Placed) {
-		t.Errorf("placement after reopening differs")
+	if !reflect.DeepEqual(got.Placed, f.Placed) || !got.Settings.Exhibition[101] {
+		t.Errorf("placement or marks differ after reopening")
 	}
 }
 
