@@ -374,6 +374,7 @@ func draftTable(d *hsc.Draft) []bandCol {
 			cols = append(cols, bandCol{head, strconv.Itoa(count), detail})
 		}
 	}
+	add(common.HSCNoteUnplaced, len(d.Unplaced), common.HSCNoteUnplacedDetail)
 	add(common.HSCNoteUnknownSchools, len(n.UnknownSchools), shortList(n.UnknownSchools, bandListMax))
 	add(common.HSCNoteScratched, len(n.Scratched), common.HSCNoteLeftOff)
 	add(common.HSCNoteEmptyEvents, len(n.EmptyEvents), shortList(n.EmptyEvents, bandListMax))

@@ -449,6 +449,21 @@ the same HSC window.
      can't be done in the app.
    - *Passes if:* Al Urquia's real sheet can be reproduced, and the HSC
      finds it no slower than Excel.
+   - *Built (2026-12-24, PoC branch):* the edit model and the Entries tab
+     (3a), the two Draft views (3b, part 1), and the Draft tab edits (3b).
+     In By race, clicking a race card chooses the race and clicking a
+     crew's cell chooses that crew; an edit bar acts on the choice:
+     - race: **Move Up / Down**, **Add Race After…**, **Relabel…**,
+       **Merge With…**, **Remove Race…** (only without crews), **Re-deal
+       Event…**;
+     - crew: **Move / Swap…** (to a race and lane), **Unplace**, and
+       **Place…** an unplaced crew in an empty lane. Unplaced crews are
+       counted in the Draft band.
+
+     An edit on a draft that isn't built offers to build it first. After
+     an edit the draft is saved, and the race (and crew) stay chosen and
+     in view; breaks and center changes follow the races they sit
+     between.
    - *Later (author, 2026-12-24): hot-dock warnings.* A **hot dock** is an
      athlete racing in two events close together, who has to get off one
      boat and into another. Coaches raise these at the final coaches'

@@ -1,0 +1,423 @@
+package regatta
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/comagnaw/regattaClock/internal/common"
+	"github.com/comagnaw/regattaClock/internal/hsc"
+	"github.com/comagnaw/regattaClock/internal/text"
+)
+
+// The Draft tab's edits (step 3b). In By race, clicking a race card chooses
+// the race and clicking a crew's cell chooses that lane; the edit bar above
+// the running list acts on the choice. Every edit goes through applyEdit,
+// which saves the draft and redraws it with the edited race still chosen.
+
+// editBar is the row of edits above the running list.
+type editBar struct {
+	root   *fyne.Container
+	what   *widget.Label // what is chosen
+	note   *widget.Label // in By event: where editing happens
+	race   []*widget.Button
+	lane   []*widget.Button
+	place  *widget.Button
+	up     *widget.Button
+	down   *widget.Button
+	remove *widget.Button
+}
+
+func (v *hscView) newEditBar() *editBar {
+	e := &editBar{what: text.Truncating(common.HSCEditNothing), note: text.Note(common.HSCEditByEventNote)}
+	e.up = widget.NewButton(common.HSCMoveUp, func() { v.withRace(v.moveRace(-1)) })
+	e.down = widget.NewButton(common.HSCMoveDown, func() { v.withRace(v.moveRace(+1)) })
+	e.remove = widget.NewButton(common.HSCRemoveRace, func() { v.withRace(v.removeRace) })
+	e.race = []*widget.Button{
+		e.up, e.down,
+		widget.NewButton(common.HSCAddRace, func() { v.withRace(v.addRace) }),
+		widget.NewButton(common.HSCRelabel, func() { v.withRace(v.relabel) }),
+		widget.NewButton(common.HSCMergeWith, func() { v.withRace(v.mergeWith) }),
+		e.remove,
+		widget.NewButton(common.HSCRedeal, func() { v.withRace(v.redeal) }),
+	}
+	e.place = widget.NewButton(common.HSCPlace, func() { v.withRace(v.placeBoat) })
+	e.lane = []*widget.Button{
+		widget.NewButton(common.HSCMoveBoat, func() { v.withRace(v.moveBoat) }),
+		widget.NewButton(common.HSCUnplace, func() { v.withRace(v.unplaceBoat) }),
+	}
+	raceRow := container.NewHBox()
+	for _, b := range e.race {
+		raceRow.Add(b)
+	}
+	laneButtons := container.NewHBox()
+	for _, b := range e.lane {
+		laneButtons.Add(b)
+	}
+	laneButtons.Add(e.place)
+	// What is chosen takes the width the crew buttons leave, clipping if
+	// it must, so it never runs under them.
+	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
+	e.root = container.NewVBox(raceRow, laneRow, e.note)
+	return e
+}
+
+// refreshEditBar shows the bar in By race only, says what is chosen, and
+// enables the edits that apply to it.
+func (v *hscView) refreshEditBar() {
+	e := v.edit
+	if e == nil {
+		return
+	}
+	if !v.draftByRace || v.file == nil {
+		for _, o := range e.root.Objects[:2] {
+			o.Hide()
+		}
+		e.note.Show()
+		if v.file == nil {
+			e.note.Hide()
+		}
+		return
+	}
+	e.note.Hide()
+	for _, o := range e.root.Objects[:2] {
+		o.Show()
+	}
+	race, lane := v.chosen()
+	switch {
+	case race == nil:
+		e.what.SetText(common.HSCEditNothing)
+	case lane == 0:
+		e.what.SetText(fmt.Sprintf(common.HSCEditRaceFormat, race.Number))
+	case race.Lanes[lane].School == "":
+		e.what.SetText(fmt.Sprintf(common.HSCEditEmptyLaneFormat, race.Number, lane))
+	default:
+		e.what.SetText(fmt.Sprintf(common.HSCEditLaneFormat, race.Number, lane, race.Lanes[lane].School))
+	}
+	enable := func(b *widget.Button, on bool) {
+		if on {
+			b.Enable()
+		} else {
+			b.Disable()
+		}
+	}
+	for _, b := range e.race {
+		enable(b, race != nil)
+	}
+	if race != nil {
+		enable(e.up, race.Number > 1)
+		enable(e.down, v.draft != nil && race.Number < len(v.draft.Races))
+		enable(e.remove, race.Boats() == 0)
+	}
+	hasBoat := race != nil && lane != 0 && race.Lanes[lane].School != ""
+	for _, b := range e.lane {
+		enable(b, hasBoat)
+	}
+	enable(e.place, race != nil && lane != 0 && race.Lanes[lane].School == "" &&
+		v.draft != nil && len(v.draft.Unplaced) > 0)
+}
+
+// chosen is the race and lane chosen in the running list, as drawn.
+func (v *hscView) chosen() (*hsc.Race, int) {
+	if v.draft == nil || v.draftRaceNum < 1 || v.draftRaceNum > len(v.draft.Races) {
+		return nil, 0
+	}
+	return &v.draft.Races[v.draftRaceNum-1], v.draftLane
+}
+
+// selectLane chooses a crew's lane, tapped in the running list.
+func (v *hscView) selectLane(race, lane int) {
+	v.draftRaceNum, v.draftLane = race, lane
+	for i, row := range v.draftRows {
+		if row.race != nil && row.race.Number == race {
+			v.draftRunning.Select(i)
+			v.followEvent(row.race.Class)
+		}
+	}
+	v.draftRunning.Refresh()
+	v.refreshEditBar()
+}
+
+// followEvent highlights class in the events list, and marks its races,
+// without moving the running list: the race chosen stays in view.
+func (v *hscView) followEvent(class string) {
+	if class == v.draftEvent {
+		return
+	}
+	v.draftEvent = class
+	for i, ev := range v.draftEvents {
+		if ev.class == class {
+			v.draftFollowing = true
+			v.draftSplit.list.Select(i)
+			v.draftFollowing = false
+		}
+	}
+	v.draftRunning.Refresh()
+}
+
+// withRace runs an edit on the chosen race, building the draft first (after
+// asking) when it isn't built: edits work on a built draft.
+func (v *hscView) withRace(edit func(n int)) {
+	if v.file == nil || v.draftRaceNum == 0 {
+		return
+	}
+	if v.file.Placed != nil {
+		edit(v.draftRaceNum)
+		return
+	}
+	dialog.ShowConfirm(common.HSCBuildFirstTitle, common.HSCBuildFirstMessage, func(yes bool) {
+		if !yes {
+			return
+		}
+		v.buildDraft()
+		if v.file.Placed != nil {
+			edit(v.draftRaceNum)
+		}
+	}, v.r.window)
+}
+
+// applyEdit makes an edit on the draft file, then saves and redraws it with
+// race and lane chosen. Breaks and center changes may have shifted with the
+// races: the window takes them back from the file before saving, so the
+// save doesn't put the old ones back.
+func (v *hscView) applyEdit(do func(f *hsc.File) error, race, lane int) {
+	if err := do(v.file); err != nil {
+		dialog.ShowError(err, v.r.window)
+		return
+	}
+	v.settings.Breaks, v.settings.Centers = v.file.Settings.Breaks, v.file.Settings.Centers
+	v.breaks.set(v.settings.Breaks)
+	v.centers.set(v.settings.Centers)
+	v.draftRaceNum, v.draftLane = race, lane
+	v.writeFile()
+	v.refreshSchedule()
+	v.preview()
+	v.scrollToRace(race)
+	v.refreshEditBar()
+}
+
+// moveRace moves the chosen race one place up (-1) or down (+1).
+func (v *hscView) moveRace(by int) func(n int) {
+	return func(n int) {
+		v.applyEdit(func(f *hsc.File) error { return f.MoveRace(n, n+by) }, n+by, 0)
+	}
+}
+
+// addRace adds an empty race after the chosen one, of the class and round
+// the HSC gives.
+func (v *hscView) addRace(n int) {
+	class, round := widget.NewEntry(), widget.NewEntry()
+	if race, _ := v.chosen(); race != nil {
+		class.SetText(race.Class)
+	}
+	v.form(common.HSCAddRace, []*widget.FormItem{
+		widget.NewFormItem(common.HSCClassLabel, class),
+		widget.NewFormItem(common.HSCRoundLabel, round),
+	}, func() { v.doAddRace(n, class.Text, round.Text) })
+}
+
+func (v *hscView) doAddRace(n int, class, round string) {
+	v.applyEdit(func(f *hsc.File) error {
+		_, err := f.AddRace(n, class, round)
+		return err
+	}, n+1, 0)
+}
+
+// relabel changes the chosen race's class, round and advance rule.
+func (v *hscView) relabel(n int) {
+	race, _ := v.chosen()
+	if race == nil {
+		return
+	}
+	class, round, rule := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
+	class.SetText(race.Class)
+	round.SetText(race.Flight)
+	rule.SetText(race.Progression)
+	v.form(common.HSCRelabel, []*widget.FormItem{
+		widget.NewFormItem(common.HSCClassLabel, class),
+		widget.NewFormItem(common.HSCRoundLabel, round),
+		widget.NewFormItem(common.HSCRuleLabel, rule),
+	}, func() { v.doRelabel(n, class.Text, round.Text, rule.Text) })
+}
+
+func (v *hscView) doRelabel(n int, class, round, rule string) {
+	v.applyEdit(func(f *hsc.File) error { return f.SetRaceLabel(n, class, round, rule) }, n, 0)
+}
+
+// mergeWith moves another race's crews into the chosen race.
+func (v *hscView) mergeWith(n int) {
+	from := widget.NewEntry()
+	v.form(common.HSCMergeWith, []*widget.FormItem{widget.NewFormItem(common.HSCMergeFromLabel, from)},
+		func() { v.doMerge(n, from.Text) })
+}
+
+func (v *hscView) doMerge(n int, fromText string) {
+	m, err := raceNumber(fromText)
+	if err != nil {
+		dialog.ShowError(err, v.r.window)
+		return
+	}
+	into := n
+	if m < n {
+		into-- // the merged-away race was before it
+	}
+	v.applyEdit(func(f *hsc.File) error { return f.MergeRaces(n, m) }, into, 0)
+}
+
+// removeRace removes the chosen race, which holds no crews, after asking.
+func (v *hscView) removeRace(n int) {
+	dialog.ShowConfirm(common.HSCRemoveRaceTitle, fmt.Sprintf(common.HSCRemoveRaceFormat, n), func(yes bool) {
+		if yes {
+			v.doRemoveRace(n)
+		}
+	}, v.r.window)
+}
+
+func (v *hscView) doRemoveRace(n int) {
+	next := n
+	if v.draft != nil && n >= len(v.draft.Races) {
+		next = n - 1
+	}
+	v.applyEdit(func(f *hsc.File) error { return f.RemoveRace(n) }, next, 0)
+}
+
+// redeal places the chosen race's event again from its seeds, after asking.
+func (v *hscView) redeal(n int) {
+	race, _ := v.chosen()
+	if race == nil {
+		return
+	}
+	id := 0
+	for _, ev := range v.file.Regatta.Events {
+		if ev.Class == race.Class {
+			id = ev.ID
+		}
+	}
+	dialog.ShowConfirm(common.HSCRedealTitle, fmt.Sprintf(common.HSCRedealFormat, race.Class), func(yes bool) {
+		if yes {
+			v.doRedeal(n, id)
+		}
+	}, v.r.window)
+}
+
+func (v *hscView) doRedeal(n, eventID int) {
+	v.applyEdit(func(f *hsc.File) error {
+		if eventID == 0 {
+			return fmt.Errorf("hsc: race %d mixes events; move its crews by hand", n)
+		}
+		return f.RedealEvent(eventID)
+	}, n, 0)
+}
+
+// moveBoat moves the chosen crew to another lane, swapping with a crew
+// there.
+func (v *hscView) moveBoat(n int) {
+	lane := v.draftLane
+	toRace, toLane := widget.NewEntry(), widget.NewEntry()
+	toRace.SetText(strconv.Itoa(n))
+	v.form(common.HSCMoveBoat, []*widget.FormItem{
+		widget.NewFormItem(common.HSCToRaceLabel, toRace),
+		widget.NewFormItem(common.HSCToLaneLabel, toLane),
+	}, func() { v.doMoveBoat(hsc.Spot{Race: n, Lane: lane}, toRace.Text, toLane.Text) })
+}
+
+func (v *hscView) doMoveBoat(from hsc.Spot, raceText, laneText string) {
+	r, err := raceNumber(raceText)
+	if err != nil {
+		dialog.ShowError(err, v.r.window)
+		return
+	}
+	l, err := strconv.Atoi(strings.TrimSpace(laneText))
+	if err != nil || l < 1 || l > hsc.Lanes {
+		dialog.ShowError(fmt.Errorf(common.HSCBadLaneNumber, laneText), v.r.window)
+		return
+	}
+	v.applyEdit(func(f *hsc.File) error { return f.MoveBoat(from, hsc.Spot{Race: r, Lane: l}) }, r, l)
+}
+
+// unplaceBoat takes the chosen crew out of its race, onto the unplaced list.
+func (v *hscView) unplaceBoat(n int) {
+	lane := v.draftLane
+	v.applyEdit(func(f *hsc.File) error { return f.Unplace(hsc.Spot{Race: n, Lane: lane}) }, n, lane)
+}
+
+// placeBoat puts an unplaced crew, chosen from a list, in the chosen empty
+// lane.
+func (v *hscView) placeBoat(n int) {
+	lane := v.draftLane
+	if v.draft == nil || len(v.draft.Unplaced) == 0 {
+		dialog.ShowInformation(common.HSCPlace, common.HSCNoUnplaced, v.r.window)
+		return
+	}
+	options := make([]string, len(v.draft.Unplaced))
+	for i, l := range v.draft.Unplaced {
+		options[i] = fmt.Sprintf(common.HSCUnplacedItemFormat, l.School, l.Rower, v.eventOf(l.EntryID))
+	}
+	pick := widget.NewSelect(options, nil)
+	pick.SetSelectedIndex(0)
+	v.form(common.HSCPlace, []*widget.FormItem{widget.NewFormItem(common.HSCBoatLabel, pick)},
+		func() { v.doPlace(pick.SelectedIndex(), hsc.Spot{Race: n, Lane: lane}) })
+}
+
+func (v *hscView) doPlace(i int, at hsc.Spot) {
+	v.applyEdit(func(f *hsc.File) error { return f.Place(i, at) }, at.Race, at.Lane)
+}
+
+// eventOf is the class of the RC event an entry belongs to.
+func (v *hscView) eventOf(entryID int) string {
+	for _, ev := range v.file.Regatta.Events {
+		for _, e := range ev.Entries {
+			if e.ID == entryID {
+				return ev.Class
+			}
+		}
+	}
+	return ""
+}
+
+// form shows a small form with Apply and Cancel.
+func (v *hscView) form(title string, items []*widget.FormItem, apply func()) {
+	d := dialog.NewForm(title, common.HSCApply, common.CancelButtonText, items, func(ok bool) {
+		if ok {
+			apply()
+		}
+	}, v.r.window)
+	d.Resize(fyne.NewSize(420, d.MinSize().Height))
+	d.Show()
+}
+
+// raceNumber reads a race number typed in a form.
+func raceNumber(t string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(t))
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf(common.HSCBadRaceNumber, t)
+	}
+	return n, nil
+}
+
+// tapCell is a lane cell that can be clicked to choose its crew.
+type tapCell struct {
+	widget.BaseWidget
+	content fyne.CanvasObject
+	onTap   func()
+}
+
+func newTapCell(content fyne.CanvasObject, onTap func()) *tapCell {
+	t := &tapCell{content: content, onTap: onTap}
+	t.ExtendBaseWidget(t)
+	return t
+}
+
+func (t *tapCell) CreateRenderer() fyne.WidgetRenderer { return widget.NewSimpleRenderer(t.content) }
+
+// Tapped chooses the cell's crew.
+func (t *tapCell) Tapped(*fyne.PointEvent) {
+	if t.onTap != nil {
+		t.onTap()
+	}
+}
