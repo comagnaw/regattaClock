@@ -245,6 +245,46 @@ func draftStateCols(f *hsc.File) []bandCol {
 	return []bandCol{state, export}
 }
 
+// progressionRefs is each race's advance rule with the races it sends boats
+// to: "Top 3 to Final (#61), Next 3 to Petite Final (#60)". A rule's round
+// is found among the races of the same event - the Final by its label,
+// Semi Finals by "Semi Final 1", "Semi Final 2" - so it follows the races
+// wherever they have been moved. Races with no rule, or whose rounds can't
+// be found, are left out. For the Draft views only; the sheet prints the
+// rule as written.
+func progressionRefs(races []hsc.Race) map[int]string {
+	out := map[int]string{}
+	for _, r := range races {
+		if r.Progression == "" {
+			continue
+		}
+		rules := strings.Split(r.Progression, ", ")
+		found := false
+		for i, rule := range rules {
+			at := strings.LastIndex(rule, " to ")
+			if at < 0 {
+				continue
+			}
+			round := rule[at+len(" to "):]
+			var nums []int
+			for _, to := range races {
+				if to.Number != r.Number && to.Class == r.Class &&
+					(to.Flight == round || strings.HasPrefix(to.Flight, round+" ")) {
+					nums = append(nums, to.Number)
+				}
+			}
+			if len(nums) > 0 {
+				rules[i] = fmt.Sprintf(common.HSCProgressionRefFormat, rule, raceList(nums))
+				found = true
+			}
+		}
+		if found {
+			out[r.Number] = strings.Join(rules, ", ")
+		}
+	}
+	return out
+}
+
 // draftRow is one line of the Draft tab's race-order view: a race, or the
 // break bar after one.
 type draftRow struct {

@@ -103,6 +103,7 @@ type hscView struct {
 	draftRunPane  fyne.CanvasObject // the running list under its lane headings
 	draftCards    map[fyne.CanvasObject]*raceCard
 	draftGoto     *widget.Entry
+	draftRefs     map[int]string // each race's advance rule with its target races
 	draft         *hsc.Draft
 
 	tabs *container.AppTabs
@@ -947,10 +948,11 @@ const gotoFieldWidth = 130
 // for the view, keeping the event and race on show if the new draft still
 // has them.
 func (v *hscView) fillDraft() {
-	v.draftEvents, v.draftRows = nil, nil
+	v.draftEvents, v.draftRows, v.draftRefs = nil, nil, nil
 	if v.draft != nil {
 		v.draftEvents = groupDraft(v.draft)
 		v.draftRows = raceOrderRows(v.draft)
+		v.draftRefs = progressionRefs(v.draft.Races)
 	}
 	v.draftSplit.list.Refresh()
 	v.draftSplit.fit()
@@ -993,7 +995,7 @@ func (v *hscView) draftSelected(i int) {
 	}
 	box := container.NewVBox(laneHeadings())
 	for _, r := range ev.races {
-		box.Add(raceDetail(r))
+		box.Add(raceDetail(r, v.draftRefs))
 	}
 	v.draftSplit.show(box)
 }
@@ -1077,7 +1079,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
-				c.show(v.draftRows[i], v.draftEvent)
+				c.show(v.draftRows[i], v.draftEvent, v.draftRefs)
 			}
 		},
 	)
@@ -1154,7 +1156,7 @@ func newRaceCard() *raceCard {
 
 // show fills the card with a race (marked when it is in the chosen event)
 // or a break.
-func (c *raceCard) show(row draftRow, event string) {
+func (c *raceCard) show(row draftRow, event string, refs map[int]string) {
 	if row.bar != nil {
 		name, sub := rowText(row)
 		c.barTxt.SetText(name + "   (" + sub + ")")
@@ -1168,7 +1170,9 @@ func (c *raceCard) show(row draftRow, event string) {
 	name, sub := rowText(row)
 	c.head.SetText(name)
 	prog := sub
-	if r.Progression != "" {
+	if p, ok := refs[r.Number]; ok {
+		prog += "   " + p // the rule with the races it sends boats to
+	} else if r.Progression != "" {
 		prog += "   " + r.Progression
 	}
 	c.prog.SetText(prog)
@@ -1224,9 +1228,9 @@ func (v *hscView) scrollToRace(n int) {
 // raceDetail is one race as the sheet has it, drawn as the running list's
 // card: the heading on its band, then six bordered lanes of school, info
 // and rower.
-func raceDetail(r hsc.Race) fyne.CanvasObject {
+func raceDetail(r hsc.Race, refs map[int]string) fyne.CanvasObject {
 	c := newRaceCard()
-	c.show(draftRow{race: &r}, "")
+	c.show(draftRow{race: &r}, "", refs)
 	return c.root
 }
 

@@ -1017,3 +1017,46 @@ func TestEventListFitsItsText(t *testing.T) {
 		t.Errorf("entries list %v is narrower than its text", sw)
 	}
 }
+
+// An advance rule names the races it sends boats to, found by event and
+// round wherever they are in the order.
+func TestProgressionRefs(t *testing.T) {
+	entries := func(n, base int) []hsc.Entry {
+		var es []hsc.Entry
+		for i := 1; i <= n; i++ {
+			es = append(es, hsc.Entry{ID: base + i, School: "S"})
+		}
+		return es
+	}
+	reg := hsc.Regatta{Events: []hsc.Event{
+		{ID: 1, Class: "M-1x", Entries: entries(8, 100)},  // 2 heats -> Final, Petite Final
+		{ID: 2, Class: "W-8+", Entries: entries(20, 200)}, // 4 heats -> 2 Semi Finals -> Final, Petite Final
+		{ID: 3, Class: "M-2x", Entries: entries(3, 300)},  // a straight Final: no rule
+	}}
+	d, err := hsc.Build(reg, hsc.Options{Heats: true, PetiteFinals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	num := map[string]int{}
+	for _, r := range d.Races {
+		num[r.Class+" "+r.Flight] = r.Number
+	}
+	refs := progressionRefs(d.Races)
+	f := func(format string, args ...any) string { return fmt.Sprintf(format, args...) }
+	for _, c := range []struct{ race, want string }{
+		{"M-1x Heat 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["M-1x Final"], num["M-1x Petite Final"])},
+		{"W-8+ Heat 2", f("Top 3 to Semi Final (#%d, #%d)", num["W-8+ Semi Final 1"], num["W-8+ Semi Final 2"])},
+		{"W-8+ Semi Final 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["W-8+ Final"], num["W-8+ Petite Final"])},
+	} {
+		if got := refs[num[c.race]]; got != c.want {
+			t.Errorf("%s: %q, want %q", c.race, got, c.want)
+		}
+	}
+	if _, ok := refs[num["M-2x Final"]]; ok {
+		t.Error("a race with no rule got references")
+	}
+	// A rule whose round isn't in the draft is left as written.
+	if got := progressionRefs([]hsc.Race{{Number: 1, Class: "M-1x", Progression: "Top 3 to Final"}}); len(got) != 0 {
+		t.Errorf("rule with no target races = %v", got)
+	}
+}
