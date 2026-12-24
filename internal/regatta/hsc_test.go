@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -90,7 +92,9 @@ func TestDownloadRegattaFailure(t *testing.T) {
 	}
 }
 
-func TestHSCSettingsRoundTrip(t *testing.T) {
+// Settings kept in preferences before drafts had files are read once, into
+// a new draft.
+func TestHSCSettingsFromPreferences(t *testing.T) {
 	prefs := test.NewTempApp(t).Preferences()
 	if s := loadHSCSettings(prefs, "999"); s.Split != "" || len(s.Seeds) != 0 || s.Seeds == nil || s.Center != hscDefaultCenter {
 		t.Errorf("fresh settings = %+v", s)
@@ -100,16 +104,13 @@ func TestHSCSettingsRoundTrip(t *testing.T) {
 		Breaks: []hscGap{{After: 10, Minutes: 45}}, Centers: []hscGap{{After: 3, Minutes: 9}},
 		Seeds: map[int]int{11: 1, 12: 2},
 	}
-	saveHSCSettings(prefs, "999", want)
+	prefs.SetString(hscSettingsKey("999"), `{"split":"heats","petiteFinals":true,"firstStart":"08:30","center":6,`+
+		`"breaks":[{"after":10,"minutes":45}],"centers":[{"after":3,"minutes":9}],"seeds":{"11":1,"12":2}}`)
 	if got := loadHSCSettings(prefs, "999"); !reflect.DeepEqual(got, want) {
 		t.Errorf("loaded %+v, want %+v", got, want)
 	}
 	if got := loadHSCSettings(prefs, "1000"); got.Split != "" {
 		t.Errorf("another regatta's settings = %+v, want empty", got)
-	}
-	saveHSCSettings(prefs, " ", want) // no regatta id: nothing saved
-	if got := loadHSCSettings(prefs, ""); got.Split != "" {
-		t.Errorf("saved without a regatta id: %+v", got)
 	}
 }
 
@@ -210,9 +211,21 @@ func openHSC(t *testing.T, f *fakeRC) *Regatta {
 	}
 	t.Cleanup(func() { newHSCClient = old })
 
-	r := NewTimer(test.NewTempApp(t))
+	app := test.NewTempApp(t)
+	app.Preferences().SetString(common.PrefHSCDraftsFolder, t.TempDir())
+	r := NewTimer(app)
 	r.startHeatSheetCreator()
 	return r
+}
+
+// savedSettings reads the open draft's settings back from its file.
+func savedSettings(t *testing.T, v *hscView) hscSettings {
+	t.Helper()
+	f, err := hsc.LoadFile(v.filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f.Settings
 }
 
 func signIn(t *testing.T) {
@@ -295,7 +308,7 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 
 	// A seed typed into the first entry's field is saved for the regatta.
 	v.seedEntry(11).SetText("1")
-	if got := loadHSCSettings(r.App.Preferences(), "999").Seeds; got[11] != 1 {
+	if got := savedSettings(t, v).Seeds; got[11] != 1 {
 		t.Errorf("saved seeds = %v", got)
 	}
 
@@ -316,8 +329,10 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	if v.draft == nil {
 		t.Fatalf("preview failed: %q", v.draftBand.msg)
 	}
-	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 2 || c[0].Value != "2" || c[1].Value != "3" {
-		t.Errorf("band = %q %q, want 2 races, 3 boats", v.draftBand.msg, c)
+	// Draft and Exported come first, then Races and Boats.
+	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 4 || c[0].Value != common.HSCDraftLive ||
+		c[1].Value != common.HSCExportNone || c[2].Value != "2" || c[3].Value != "3" {
+		t.Errorf("band = %q %q, want not built, no export, 2 races, 3 boats", v.draftBand.msg, c)
 	}
 	if got := []string{v.draft.Races[0].Time, v.draft.Races[1].Time}; !reflect.DeepEqual(got, []string{"08:00", "08:37"}) {
 		t.Errorf("times = %v, want the break after race 1", got)
@@ -329,7 +344,7 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	// Everything chosen is kept for the regatta and comes back on reopening.
 	v.split.SetSelected(common.HSCHeats)
 	v.petite.SetChecked(true)
-	saved := loadHSCSettings(r.App.Preferences(), "999")
+	saved := savedSettings(t, v)
 	if saved.Split != hsc.SplitHeats || !saved.PetiteFinals || saved.FirstStart != "08:00" || saved.Center != 7 ||
 		!reflect.DeepEqual(saved.Breaks, []hscGap{{After: 1, Minutes: 30}}) {
 		t.Errorf("saved = %+v", saved)
@@ -545,14 +560,14 @@ func TestHSCFlightsClearPetite(t *testing.T) {
 	loadTestRegatta(t, v)
 	v.split.SetSelected(common.HSCHeats)
 	v.petite.SetChecked(true)
-	if !loadHSCSettings(r.App.Preferences(), "999").PetiteFinals {
+	if !savedSettings(t, v).PetiteFinals {
 		t.Fatal("petite finals not saved with heats")
 	}
 	v.split.SetSelected(common.HSCFlights)
 	if v.petite.Checked || !v.petite.Disabled() {
 		t.Errorf("with flights: checked=%v disabled=%v, want unchecked and disabled", v.petite.Checked, v.petite.Disabled())
 	}
-	if loadHSCSettings(r.App.Preferences(), "999").PetiteFinals {
+	if savedSettings(t, v).PetiteFinals {
 		t.Error("petite finals still saved after switching to flights")
 	}
 	v.split.SetSelected(common.HSCHeats)
@@ -561,8 +576,7 @@ func TestHSCFlightsClearPetite(t *testing.T) {
 	}
 
 	// Settings saved before this fix, flights with petite on, load cleared.
-	saveHSCSettings(r.App.Preferences(), "999", hscSettings{Split: hsc.SplitFlights, PetiteFinals: true})
-	v.settings = loadHSCSettings(r.App.Preferences(), "999")
+	v.settings = hscSettings{Split: hsc.SplitFlights, PetiteFinals: true, Seeds: map[int]int{}}
 	v.loadFormatFields()
 	if v.petite.Checked || v.settings.PetiteFinals {
 		t.Errorf("loaded flights with petite: checked=%v setting=%v", v.petite.Checked, v.settings.PetiteFinals)
@@ -688,5 +702,143 @@ func TestHSCSettingsSplitValues(t *testing.T) {
 	}
 	if splitValue("") != "" || splitLabel("") != "" {
 		t.Error("an unchosen split maps to something")
+	}
+}
+
+// A download goes to the open draft for its regatta, else the regatta's
+// saved draft, else a new one seeded from old preferences; a built draft
+// keeps its own download.
+func TestDraftForDownload(t *testing.T) {
+	prefs := test.NewTempApp(t).Preferences()
+	folder := t.TempDir()
+	now := time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC)
+	reg := hsc.Regatta{Name: "Spring Sprints", Events: []hsc.Event{{ID: 1, Class: "M-1x", Entries: []hsc.Entry{{ID: 11, School: "A"}}}}}
+	prefs.SetString(hscSettingsKey("999"), `{"split":"flights","firstStart":"08:00"}`)
+
+	// New: settings carried over from preferences.
+	f, path, applied, err := draftForDownload(prefs, folder, "999", reg, now, nil, "")
+	if err != nil || !applied || f.RegattaID != "999" || f.Settings.Split != hsc.SplitFlights || f.Settings.FirstStart != "08:00" {
+		t.Fatalf("new draft = %+v %v %v", f, applied, err)
+	}
+	if path != filepath.Join(folder, "Spring Sprints.hsc.json") {
+		t.Errorf("path = %q", path)
+	}
+	if err := f.SaveFile(path); err != nil {
+		t.Fatal(err)
+	}
+
+	// The saved draft is found again; not built, so it takes the download.
+	reg2 := reg
+	reg2.Events = append(reg2.Events, hsc.Event{ID: 2, Class: "W-1x"})
+	g, gpath, applied, err := draftForDownload(prefs, folder, "999", reg2, now.Add(time.Hour), nil, "")
+	if err != nil || !applied || gpath != path || len(g.Regatta.Events) != 2 || !g.Downloaded.Equal(now.Add(time.Hour)) {
+		t.Fatalf("reopened = %+v %v %v", g, applied, err)
+	}
+
+	// The open draft, built: keeps its download.
+	if err := g.Build(nil, now); err != nil {
+		t.Fatal(err)
+	}
+	h, _, applied, err := draftForDownload(prefs, folder, "999", reg, now.Add(2*time.Hour), g, gpath)
+	if err != nil || applied || h != g || len(h.Regatta.Events) != 2 {
+		t.Errorf("built draft took the download: applied %v, events %d, err %v", applied, len(h.Regatta.Events), err)
+	}
+
+	// Another regatta with the same name gets its own file.
+	k, kpath, _, err := draftForDownload(prefs, folder, "1000", reg, now, nil, "")
+	if err != nil || k.RegattaID != "1000" || kpath != filepath.Join(folder, "Spring Sprints 1000.hsc.json") {
+		t.Errorf("same name, other regatta: %q %v", kpath, err)
+	}
+
+	// A broken file where the draft should be is an error, not a new draft.
+	if err := os.WriteFile(filepath.Join(folder, "Broken.hsc.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := draftForDownload(prefs, folder, "5", hsc.Regatta{Name: "Broken"}, now, nil, ""); err == nil {
+		t.Error("a broken draft file was replaced")
+	}
+}
+
+func TestDraftStateCols(t *testing.T) {
+	if draftStateCols(nil) != nil {
+		t.Error("columns without a draft")
+	}
+	f := hsc.NewFile("999", hsc.Regatta{}, time.Now())
+	if c := draftStateCols(f); c[0].Value != common.HSCDraftLive || c[1].Value != common.HSCExportNone {
+		t.Errorf("new draft = %q", c)
+	}
+	f.Placed = &hsc.Placement{Built: time.Now()}
+	f.Exports = []hsc.Export{{Version: 1}, {Version: 2, At: time.Now()}}
+	if c := draftStateCols(f); c[0].Value != common.HSCDraftBuiltValue || c[1].Value != "v2" {
+		t.Errorf("built, exported = %q", c)
+	}
+}
+
+// The window keeps the draft in its file: built, it locks the format and
+// seeds; exports are numbered beside it; the app reopens it as it was.
+func TestHSCDraftFileWorkflow(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	if v.buildButton.Disabled() == false || v.exportButton.Disabled() == false {
+		t.Error("build and export offered with no draft")
+	}
+	loadTestRegatta(t, v)
+	folder := r.App.Preferences().String(common.PrefHSCDraftsFolder)
+	if v.filePath != filepath.Join(folder, "Test Spring Regatta.hsc.json") {
+		t.Fatalf("draft saved at %q", v.filePath)
+	}
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	if s := savedSettings(t, v); s.Split != hsc.SplitFlights || s.FirstStart != "08:00" {
+		t.Errorf("settings not saved to the file: %+v", s)
+	}
+
+	// Build: the format and seeds lock, Rebuild replaces Build.
+	v.tabs.SelectIndex(3)
+	v.buildDraft()
+	if v.file.Placed == nil || !v.split.Disabled() || !v.petite.Disabled() || v.placedNote.Hidden {
+		t.Errorf("after build: placed %v, split disabled %v, note hidden %v", v.file.Placed != nil, v.split.Disabled(), v.placedNote.Hidden)
+	}
+	if v.buildButton.Visible() || !v.rebuildButton.Visible() {
+		t.Error("build button still offered after building")
+	}
+	if v.seedEntry(11).Disabled() == false || v.seedNote.Text != common.HSCSeedsPlacedNote {
+		t.Error("seeds still editable on a built draft")
+	}
+
+	// Export twice: v1, v2 beside the draft; timing still applies.
+	v.export()
+	v.firstStart.SetText("09:00")
+	v.export()
+	for _, n := range []string{"Test Spring Regatta Heat Sheet v1.xlsx", "Test Spring Regatta Heat Sheet v2.xlsx"} {
+		if _, err := os.Stat(filepath.Join(folder, n)); err != nil {
+			t.Errorf("export missing: %v", err)
+		}
+	}
+	if c := v.draftBand.cols; len(c) < 2 || c[1].Value != "v2" {
+		t.Errorf("band after two exports = %q", c)
+	}
+
+	// Reopening the app opens the draft as it was, with no download.
+	r.startHeatSheetCreator()
+	w := r.heatSheet
+	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || !w.split.Disabled() {
+		t.Fatalf("reopened draft = %+v", w.file)
+	}
+	if !strings.HasPrefix(w.draftStatus.Text, "Draft: Test Spring Regatta.hsc.json - built") {
+		t.Errorf("draft status = %q", w.draftStatus.Text)
+	}
+}
+
+// Without a drafts folder there's nowhere to save, so a download waits.
+func TestHSCDownloadNeedsFolder(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	r.App.Preferences().SetString(common.PrefHSCDraftsFolder, "")
+	signIn(t)
+	v := r.heatSheet
+	v.regattaID.SetText("999")
+	v.download()
+	if v.downloadStatus.Text != common.HSCNeedDraftsFolder {
+		t.Errorf("status = %q", v.downloadStatus.Text)
 	}
 }

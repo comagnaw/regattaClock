@@ -28,12 +28,15 @@ import (
 
 // startHeatSheetCreator opens the Heat Sheet Creator's view in the main
 // window. The HSC binds no regattaData folder: it works from a RegattaCentral
-// download and saves the heat sheet wherever the operator chooses.
+// download, kept with its settings and placement in a draft file in the
+// HSC's drafts folder, and exports heat sheets beside it. The draft last
+// open is opened again.
 func (r *Regatta) startHeatSheetCreator() {
 	r.mode = modeHeatSheet
 	r.window.SetMainMenu(r.makeMenu())
 	r.heatSheet = newHSCView(r)
 	r.window.SetContent(r.heatSheet.content())
+	r.heatSheet.reopenLast()
 	if size := r.window.Canvas().Size(); size.Height < hscHeight {
 		r.window.Resize(fyne.NewSize(max(size.Width, regattaWidth), hscHeight))
 	}
@@ -54,7 +57,12 @@ type hscView struct {
 	downloadButton *widget.Button
 	downloadStatus *widget.Label
 
-	// The download and the settings for its regatta.
+	// The draft file: the download, the settings and the placement. regatta
+	// and settings are the file's, edited in place and saved as they change.
+	file        *hsc.File
+	filePath    string
+	folderLabel *widget.Label
+	draftStatus *widget.Label
 	regatta     *hsc.Regatta
 	regattaKey  string // the RC regatta id regatta and settings belong to
 	settings    hscSettings
@@ -63,10 +71,12 @@ type hscView struct {
 
 	// Seeds tab.
 	seedSplit *eventSplit
+	seedNote  *widget.Label
 	seedEvent int // the event on show, an index into regatta.Events
 
 	// Format & Times tab.
 	split      *widget.RadioGroup
+	placedNote *widget.Label // shown once the draft is built
 	petite     *widget.Check
 	firstStart *widget.Entry
 	center     *widget.Entry
@@ -75,11 +85,14 @@ type hscView struct {
 	centers    *gapRows
 
 	// Draft tab.
-	draftBand   *infoBand // races, boats and notes
-	draftSplit  *eventSplit
-	draftEvents []draftEvent // the draft's events, in race order
-	draftEvent  string       // the class on show, kept across rebuilds
-	draft       *hsc.Draft
+	draftBand     *infoBand // races, boats and notes
+	buildButton   *widget.Button
+	rebuildButton *widget.Button
+	exportButton  *widget.Button
+	draftSplit    *eventSplit
+	draftEvents   []draftEvent // the draft's events, in race order
+	draftEvent    string       // the class on show, kept across rebuilds
+	draft         *hsc.Draft
 
 	tabs *container.AppTabs
 }
@@ -87,7 +100,7 @@ type hscView struct {
 func newHSCView(r *Regatta) *hscView {
 	v := &hscView{r: r, prefs: r.App.Preferences()}
 	v.regattaKey = strings.TrimSpace(v.prefs.String(common.PrefHSCRegattaID))
-	v.settings = loadHSCSettings(v.prefs, v.regattaKey)
+	v.settings = loadHSCSettings(v.prefs, "") // empty until a draft is open
 	if path := v.prefs.String(common.PrefHSCSchoolsPath); path != "" {
 		if list, err := schools.Load(path); err == nil {
 			v.schoolList = list
@@ -131,7 +144,18 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.downloadButton.Importance = widget.HighImportance
 	v.downloadStatus = text.Wrapping(common.HSCNothingDownloaded)
 
+	v.folderLabel = text.Wrapping("")
+	v.refreshFolderLabel()
+	v.draftStatus = text.Wrapping(common.HSCNoDraft)
+	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
+	openDraft := widget.NewButton(common.HSCOpenDraftButton, v.openDraft)
+
 	return container.NewVScroll(container.NewVBox(
+		text.BoldLabel(common.HSCDraftsFolderLabel),
+		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
+		v.draftStatus,
+		container.NewHBox(openDraft),
+		widget.NewSeparator(),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
 		text.NoteWrapping(common.HSCSignInNote),
@@ -243,6 +267,11 @@ func (v *hscView) download() {
 		v.downloadStatus.SetText(common.HSCNeedRegattaID)
 		return
 	}
+	sameDraft := v.file != nil && v.file.RegattaID == id
+	if !sameDraft && v.prefs.String(common.PrefHSCDraftsFolder) == "" {
+		v.downloadStatus.SetText(common.HSCNeedDraftsFolder)
+		return
+	}
 	c, err := newHSCClient()
 	if err != nil {
 		v.downloadStatus.SetText(common.HSCNeedSignIn)
@@ -268,24 +297,201 @@ func (v *hscView) download() {
 	}()
 }
 
-// loaded takes a finished download: the settings switch to that regatta's
-// saved ones when the id changed, and every tab is refreshed.
+// loaded takes a finished download into its draft: the open one when it is
+// for the same regatta, the regatta's saved draft, or a new one. A built
+// draft keeps its own download (see draftForDownload).
 func (v *hscView) loaded(id string, reg hsc.Regatta) {
-	if id != v.regattaKey {
-		v.regattaKey = id
-		v.settings = loadHSCSettings(v.prefs, id)
-		v.prefs.SetString(common.PrefHSCRegattaID, id)
-		v.loadFormatFields()
+	folder := v.prefs.String(common.PrefHSCDraftsFolder)
+	f, path, applied, err := draftForDownload(v.prefs, folder, id, reg, time.Now(), v.file, v.filePath)
+	if err != nil {
+		applog.Warn("HSC draft couldn't be opened", "component", "hsc", "error", err)
+		v.downloadStatus.SetText(v.openError(err))
+		return
 	}
-	v.regatta = &reg
 	events, entries, scratched := regattaCounts(reg)
 	applog.Info("RegattaCentral regatta downloaded", "component", "hsc",
-		"events", events, "entries", entries, "scratched", scratched)
-	v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadedFormat,
-		reg.Name, events, entries, scratched, time.Now().Format("15:04")))
-	v.fillSeeds()
+		"events", events, "entries", entries, "scratched", scratched, "applied", applied)
+	status := fmt.Sprintf(common.HSCDownloadedFormat, reg.Name, events, entries, scratched, time.Now().Format("15:04"))
+	if !applied {
+		status += " " + common.HSCDownloadNotApplied
+	}
+	v.useDraft(f, path)
+	v.downloadStatus.SetText(status)
+}
+
+// useDraft makes f, saved at path, the open draft and shows it on every tab.
+func (v *hscView) useDraft(f *hsc.File, path string) {
+	v.file, v.filePath = f, path
+	if f.Settings.Seeds == nil {
+		f.Settings.Seeds = map[int]int{}
+	}
+	if f.Settings.Center <= 0 {
+		f.Settings.Center = hscDefaultCenter
+	}
+	v.regatta = &f.Regatta
+	v.regattaKey = f.RegattaID
+	v.settings = f.Settings
+	v.prefs.SetString(common.PrefHSCRegattaID, f.RegattaID)
+	v.prefs.SetString(common.PrefHSCDraftPath, path)
+	if v.regattaID != nil {
+		v.regattaID.SetText(f.RegattaID)
+	}
 	v.draft = nil
-	v.refreshSchedule()
+	v.loadFormatFields()
+	v.fillSeeds()
+	v.applyPlaced()
+	v.writeFile()
+}
+
+// writeFile saves the open draft with the window's settings.
+func (v *hscView) writeFile() {
+	if v.file == nil {
+		return
+	}
+	v.file.Settings = v.settings
+	if err := v.file.SaveFile(v.filePath); err != nil {
+		applog.Warn("HSC draft save failed", "component", "hsc", "error", err)
+		if v.draftStatus != nil {
+			v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftSaveFailedFormat, err))
+		}
+		return
+	}
+	v.refreshDraftStatus()
+}
+
+// refreshDraftStatus says which draft is open and whether it is built.
+func (v *hscView) refreshDraftStatus() {
+	if v.draftStatus == nil {
+		return
+	}
+	if v.file == nil {
+		v.draftStatus.SetText(common.HSCNoDraft)
+		return
+	}
+	state := common.HSCDraftNotBuilt
+	if v.file.Placed != nil {
+		state = fmt.Sprintf(common.HSCDraftBuiltFormat, v.file.Placed.Built.Local().Format(common.HSCWhenFormat))
+	}
+	v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftOpenFormat, filepath.Base(v.filePath), state))
+}
+
+// openError is the message for a draft that couldn't be opened.
+func (v *hscView) openError(err error) string {
+	if errors.Is(err, hsc.ErrNewerFile) {
+		return common.HSCDraftNewerFile
+	}
+	return fmt.Sprintf(common.HSCDraftOpenFailedFormat, err)
+}
+
+// reopenLast opens the draft that was open last time, if it is still there.
+// Nothing needs downloading: the draft carries its RC download.
+func (v *hscView) reopenLast() {
+	path := v.prefs.String(common.PrefHSCDraftPath)
+	if path == "" {
+		return
+	}
+	f, err := loadIfExists(path)
+	if err != nil || f == nil {
+		if err != nil {
+			applog.Warn("HSC last draft couldn't be reopened", "component", "hsc", "error", err)
+		}
+		return
+	}
+	v.openFile(f, path)
+}
+
+// openFile shows a draft opened from disk, with what its download held.
+func (v *hscView) openFile(f *hsc.File, path string) {
+	v.useDraft(f, path)
+	events, entries, scratched := regattaCounts(f.Regatta)
+	v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadedFormat,
+		f.Regatta.Name, events, entries, scratched, f.Downloaded.Local().Format(common.HSCWhenFormat)))
+}
+
+// openDraft lets the HSC open a saved draft, starting in the drafts folder.
+func (v *hscView) openDraft() {
+	d := dialog.NewFileOpen(func(rc fyne.URIReadCloser, err error) {
+		if err != nil || rc == nil {
+			return
+		}
+		path := rc.URI().Path()
+		_ = rc.Close()
+		f, err := hsc.LoadFile(path)
+		if err != nil {
+			dialog.ShowError(errors.New(v.openError(err)), v.r.window)
+			return
+		}
+		v.openFile(f, path)
+	}, v.r.window)
+	d.SetFilter(storage.NewExtensionFileFilter(common.HSCDraftExtensions))
+	if folder := v.prefs.String(common.PrefHSCDraftsFolder); folder != "" {
+		if l, err := storage.ListerForURI(storage.NewFileURI(folder)); err == nil {
+			d.SetLocation(l)
+		}
+	}
+	d.Show()
+}
+
+// chooseDraftsFolder lets the HSC pick where new drafts are saved.
+func (v *hscView) chooseDraftsFolder() {
+	dialog.ShowFolderOpen(func(l fyne.ListableURI, err error) {
+		if err != nil || l == nil {
+			return
+		}
+		v.prefs.SetString(common.PrefHSCDraftsFolder, l.Path())
+		v.refreshFolderLabel()
+	}, v.r.window)
+}
+
+func (v *hscView) refreshFolderLabel() {
+	if folder := v.prefs.String(common.PrefHSCDraftsFolder); folder != "" {
+		v.folderLabel.SetText(fmt.Sprintf(common.HSCDraftsFolderFormat, folder))
+		return
+	}
+	v.folderLabel.SetText(common.HSCDraftsFolderNone)
+}
+
+// applyPlaced shows whether the draft is built: once it is, the choices
+// that would move boats (flights or heats, Petite Finals, seeds) are
+// locked until the HSC rebuilds, and the Draft tab offers a rebuild.
+func (v *hscView) applyPlaced() {
+	placed := v.file != nil && v.file.Placed != nil
+	if v.split != nil {
+		if placed {
+			v.split.Disable()
+			v.petite.Disable()
+			v.placedNote.Show()
+		} else {
+			v.split.Enable()
+			v.enablePetite()
+			v.placedNote.Hide()
+		}
+	}
+	if v.seedNote != nil {
+		if placed {
+			v.seedNote.SetText(common.HSCSeedsPlacedNote)
+		} else {
+			v.seedNote.SetText(common.HSCSeedsNote)
+		}
+		v.showSeedEvent()
+	}
+	if v.buildButton != nil {
+		if placed {
+			v.buildButton.Hide()
+			v.rebuildButton.Show()
+		} else {
+			v.buildButton.Show()
+			v.rebuildButton.Hide()
+		}
+		if v.file == nil {
+			v.buildButton.Disable()
+			v.exportButton.Disable()
+		} else {
+			v.buildButton.Enable()
+			v.exportButton.Enable()
+		}
+	}
+	v.refreshDraftStatus()
 }
 
 // --- Seeds tab --------------------------------------------------------------
@@ -315,7 +521,8 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 		func(i int) { v.seedEvent = i; v.showSeedEvent() },
 	)
 	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
-	return container.NewBorder(text.NoteWrapping(common.HSCSeedsNote), nil, nil, nil, v.seedSplit.split)
+	v.seedNote = text.NoteWrapping(common.HSCSeedsNote)
+	return container.NewBorder(v.seedNote, nil, nil, nil, v.seedSplit.split)
 }
 
 // fillSeeds lists the downloaded regatta's events on the left and shows the
@@ -373,6 +580,9 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
 	}
+	if v.file != nil && v.file.Placed != nil {
+		e.Disable() // a built draft: seeds no longer move boats
+	}
 	e.Validator = func(t string) error {
 		_, _, err := parseSeed(t)
 		return err
@@ -403,6 +613,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats}, nil)
 	v.split.Horizontal = true
 	v.petite = widget.NewCheck(common.HSCPetiteFinals, nil)
+	v.placedNote = text.NoteWrapping(common.HSCFormatPlacedNote)
+	v.placedNote.Hide()
 	v.firstStart = widget.NewEntry()
 	v.firstStart.SetPlaceHolder(common.HSCFirstStartHint)
 	v.center = widget.NewEntry()
@@ -422,6 +634,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		text.BoldLabel(common.HSCSplitLabel),
 		v.split,
 		v.petite,
+		v.placedNote,
 		text.NoteWrapping(common.HSCSplitNote),
 		widget.NewSeparator(),
 		widget.NewForm(
@@ -473,15 +686,13 @@ func (v *hscView) refreshSchedule() {
 	}
 	var d *hsc.Draft
 	var err error
-	if v.regatta != nil && v.settings.Split != "" {
-		var opts hsc.Options
-		if opts, err = settingsOptions(v.settings, nil); err == nil {
-			var built hsc.Draft
-			if built, err = hsc.Build(*v.regatta, opts); err == nil {
-				d = &built
-			} else {
-				err = fmt.Errorf(common.HSCDraftFailedFormat, err)
-			}
+	if v.file != nil && v.settings.Split != "" {
+		v.file.Settings = v.settings
+		var built hsc.Draft
+		if built, err = v.file.Draft(nil); err == nil {
+			d = &built
+		} else {
+			err = fmt.Errorf(common.HSCDraftFailedFormat, err)
 		}
 	}
 	v.schedule.show(scheduleTable(v.regatta, v.settings, d, err))
@@ -607,7 +818,7 @@ func (v *hscView) chooseSchoolList() {
 
 // save stores the current regatta's settings.
 func (v *hscView) save() {
-	saveHSCSettings(v.prefs, v.regattaKey, v.settings)
+	v.writeFile()
 	v.draft = nil
 	v.refreshSchedule()
 }
@@ -629,11 +840,14 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 		},
 		func(i int) { v.draftEvent = v.draftEvents[i].class; v.showDraftEvent(i) },
 	)
-	write := widget.NewButton(common.HSCWriteButton, v.write)
-	write.Importance = widget.HighImportance
+	v.buildButton = widget.NewButton(common.HSCBuildButton, v.buildDraft)
+	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
+	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
+	v.exportButton.Importance = widget.HighImportance
+	v.applyPlaced()
 
 	// Races, boats and notes stay pinned above the events and their lanes.
-	top := container.NewVBox(v.draftBand.band, container.NewHBox(write))
+	top := container.NewVBox(v.draftBand.band, container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	return v.draftBand.parent
 }
@@ -772,18 +986,18 @@ func (s *eventSplit) show(o fyne.CanvasObject) {
 // build drafts the heat sheet from the download and the settings, or returns
 // why it can't.
 func (v *hscView) build() (*hsc.Draft, error) {
-	if v.regatta == nil {
+	if v.file == nil {
 		return nil, fmt.Errorf("%s", common.HSCDraftEmpty)
 	}
 	if err := v.collectGaps(); err != nil {
 		return nil, err
 	}
-	opts, err := settingsOptions(v.settings, v.schoolList)
-	if err != nil {
-		return nil, err
-	}
-	d, err := hsc.Build(*v.regatta, opts)
-	if err != nil {
+	v.file.Settings = v.settings
+	d, err := v.file.Draft(v.schoolList)
+	switch {
+	case errors.Is(err, hsc.ErrNoSplit):
+		return nil, fmt.Errorf("%s", common.HSCNeedSplit)
+	case err != nil:
 		return nil, fmt.Errorf(common.HSCDraftFailedFormat, err)
 	}
 	return &d, nil
@@ -803,7 +1017,7 @@ func (v *hscView) collectGaps() error {
 		return err
 	}
 	v.settings.Breaks, v.settings.Centers = b, c
-	saveHSCSettings(v.prefs, v.regattaKey, v.settings)
+	v.writeFile()
 	return nil
 }
 
@@ -819,37 +1033,72 @@ func (v *hscView) preview() {
 		return
 	}
 	v.draft = d
-	v.draftBand.show("", draftTable(d))
+	v.draftBand.show("", append(draftStateCols(v.file), draftTable(d)...))
 	v.fillDraft()
 }
 
-// write builds the draft and saves it where the operator chooses.
-func (v *hscView) write() {
-	v.preview()
-	if v.draft == nil {
+// buildDraft places the races: from now on the draft holds its placement.
+func (v *hscView) buildDraft() {
+	if v.file == nil {
 		return
 	}
-	d := *v.draft
-	save := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-		if err != nil || w == nil {
-			return
+	if err := v.collectGaps(); err != nil {
+		v.draftBand.show(err.Error(), nil)
+		return
+	}
+	v.file.Settings = v.settings
+	if err := v.file.Build(v.schoolList, time.Now()); err != nil {
+		if errors.Is(err, hsc.ErrNoSplit) {
+			err = errors.New(common.HSCNeedSplit)
 		}
-		name := w.URI().Name()
-		werr := d.Write(w)
-		if cerr := w.Close(); werr == nil {
-			werr = cerr
+		v.draftBand.show(err.Error(), nil)
+		return
+	}
+	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
+	v.writeFile()
+	v.applyPlaced()
+	v.preview()
+}
+
+// confirmRebuild asks before a rebuild discards the placement.
+func (v *hscView) confirmRebuild() {
+	dialog.ShowConfirm(common.HSCRebuildTitle, common.HSCRebuildMessage, func(yes bool) {
+		if yes {
+			v.buildDraft()
 		}
-		if werr != nil {
-			applog.Warn("heat sheet write failed", "component", "hsc", "error", werr)
-			dialog.ShowError(fmt.Errorf(common.HSCSaveFailedFormat, werr), v.r.window)
-			return
-		}
-		applog.Info("heat sheet written", "component", "hsc", "races", len(d.Races))
-		dialog.ShowInformation(common.HSCSavedTitle, fmt.Sprintf(common.HSCSavedFormat, name, len(d.Races)), v.r.window)
 	}, v.r.window)
-	save.SetFileName(fmt.Sprintf(common.HSCFileNameFormat, d.Name))
-	save.SetFilter(storage.NewExtensionFileFilter(common.HSCHeatSheetExtensions))
-	save.Show()
+}
+
+// export writes the next version of the heat sheet beside the draft. The
+// first export builds the draft if it isn't built: once a sheet has gone
+// out, the placement should hold.
+func (v *hscView) export() {
+	if v.file == nil {
+		dialog.ShowInformation(common.HSCExportButton, common.HSCNoDraftToExport, v.r.window)
+		return
+	}
+	if v.file.Placed == nil {
+		v.buildDraft()
+		if v.file.Placed == nil {
+			return // the band says why
+		}
+	}
+	if err := v.collectGaps(); err != nil {
+		v.draftBand.show(err.Error(), nil)
+		return
+	}
+	v.file.Settings = v.settings
+	dir := filepath.Dir(v.filePath)
+	path, err := v.file.Export(dir, v.schoolList, time.Now())
+	if err != nil {
+		applog.Warn("heat sheet export failed", "component", "hsc", "error", err)
+		dialog.ShowError(fmt.Errorf(common.HSCExportFailedFormat, err), v.r.window)
+		return
+	}
+	applog.Info("heat sheet exported", "component", "hsc", "version", len(v.file.Exports))
+	v.writeFile()
+	v.preview()
+	dialog.ShowInformation(common.HSCExportedTitle, fmt.Sprintf(common.HSCExportedFormat, filepath.Base(path), dir), v.r.window)
 }
 
 // entriesText is "1 entry" or "N entries".

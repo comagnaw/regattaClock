@@ -386,6 +386,22 @@ the same HSC window.
      was.
    - *Passes if:* a reopened draft exports exactly the sheet it exported
      before, and every boat still carries its RC entry ID.
+   - *Built (2026-12-23, PoC branch):* `hsc.File` with save, open, build
+     and versioned export (2a), and the window on it (2b):
+     - The RegattaCentral tab has a **drafts folder** and **Open Draft…**.
+       A download goes to the open draft for its regatta, else the
+       regatta's draft file in the folder, else a new one, which takes any
+       settings the app kept in its preferences before drafts had files.
+     - Every change is saved to the file as it's made. The app reopens the
+       last draft at start, with no download needed.
+     - **Build Draft** fixes the placement. After that, flights or heats,
+       Petite Finals and seeds are locked (with a note saying why) until
+       **Rebuild Draft…**, which asks first. Timing still re-times the
+       draft. A new download isn't applied to a built draft; that is step 4.
+     - **Export Heat Sheet** writes the next version beside the draft. The
+       first export builds the draft if it isn't built yet, because a sheet
+       that has gone out should fix the placement. The Draft band shows
+       whether the draft is built and the latest export.
 3. **Editing: can the HSC make every change an RD makes today, in the
    app?** *(Since 2026-12-23 on the main path, not a last option.)*
    - *Build:* edits in the Draft tab's split view, on the saved draft:
