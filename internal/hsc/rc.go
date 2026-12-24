@@ -24,35 +24,35 @@ import (
 
 // Regatta is the part of a RegattaCentral regatta a heat sheet is built from.
 type Regatta struct {
-	Name string
+	Name string `json:"name"`
 	// Date is the regatta's first day, at midnight in the regatta's own
 	// timezone (UTC when RC's timezone can't be loaded).
-	Date time.Time
+	Date time.Time `json:"date"`
 	// Events in RC's own order (its sequence field).
-	Events []Event
+	Events []Event `json:"events"`
 }
 
 // Event is one RC event and its entries, in the order RC lists them.
 type Event struct {
-	ID       int
-	Title    string // RC's title as written ("W - Jr 1x")
-	Class    string // the heat sheet's form of it ("W-Jr-1x"); see BoatClass
-	Sequence int
-	Entries  []Entry
+	ID       int     `json:"id"`
+	Title    string  `json:"title"` // RC's title as written ("W - Jr 1x")
+	Class    string  `json:"class"` // the heat sheet's form of it ("W-Jr-1x"); see BoatClass
+	Sequence int     `json:"sequence"`
+	Entries  []Entry `json:"entries"`
 }
 
 // Entry is one RC entry: a crew from one school in one event.
 type Entry struct {
-	ID      int
-	EventID int
+	ID      int `json:"id"`
+	EventID int `json:"eventId"`
 	// School is the organisation's name as RC has it, or the composite
 	// crew's label. Matched against the HSC's school list when drafting.
-	School string
+	School string `json:"school"`
 	// Stroke is the stroke seat's name as "I. Surname", from RC's entry
 	// label ("Surname, I."). Empty when RC has no label.
-	Stroke string
+	Stroke string `json:"stroke,omitempty"`
 	// Scratched is true for an entry RC marks scratched (status SCR).
-	Scratched bool
+	Scratched bool `json:"scratched,omitempty"`
 }
 
 // RC's JSON, read field by field: only what a heat sheet needs is decoded.

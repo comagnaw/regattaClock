@@ -96,7 +96,7 @@ func TestHSCSettingsRoundTrip(t *testing.T) {
 		t.Errorf("fresh settings = %+v", s)
 	}
 	want := hscSettings{
-		Split: common.HSCHeats, PetiteFinals: true, FirstStart: "08:30", Center: 6,
+		Split: hsc.SplitHeats, PetiteFinals: true, FirstStart: "08:30", Center: 6,
 		Breaks: []hscGap{{After: 10, Minutes: 45}}, Centers: []hscGap{{After: 3, Minutes: 9}},
 		Seeds: map[int]int{11: 1, 12: 2},
 	}
@@ -114,20 +114,20 @@ func TestHSCSettingsRoundTrip(t *testing.T) {
 }
 
 func TestHSCSettingsOptions(t *testing.T) {
-	if _, err := (hscSettings{}).options(nil); err == nil || err.Error() != common.HSCNeedSplit {
+	if _, err := settingsOptions(hscSettings{}, nil); err == nil || err.Error() != common.HSCNeedSplit {
 		t.Errorf("no split: err = %v", err)
 	}
-	flights := hscSettings{Split: common.HSCFlights, PetiteFinals: true}
-	o, err := flights.options(nil)
+	flights := hscSettings{Split: hsc.SplitFlights, PetiteFinals: true}
+	o, err := settingsOptions(flights, nil)
 	if err != nil || o.Heats || o.PetiteFinals {
 		t.Errorf("flights options = %+v, %v (petite finals only go with heats)", o, err)
 	}
 	s := hscSettings{
-		Split: common.HSCHeats, PetiteFinals: true, FirstStart: " 08:30 ", Center: 6,
+		Split: hsc.SplitHeats, PetiteFinals: true, FirstStart: " 08:30 ", Center: 6,
 		Breaks: []hscGap{{After: 10, Minutes: 45}}, Centers: []hscGap{{After: 3, Minutes: 9}},
 		Seeds: map[int]int{11: 1},
 	}
-	o, err = s.options(nil)
+	o, err = settingsOptions(s, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	v.split.SetSelected(common.HSCHeats)
 	v.petite.SetChecked(true)
 	saved := loadHSCSettings(r.App.Preferences(), "999")
-	if saved.Split != common.HSCHeats || !saved.PetiteFinals || saved.FirstStart != "08:00" || saved.Center != 7 ||
+	if saved.Split != hsc.SplitHeats || !saved.PetiteFinals || saved.FirstStart != "08:00" || saved.Center != 7 ||
 		!reflect.DeepEqual(saved.Breaks, []hscGap{{After: 1, Minutes: 30}}) {
 		t.Errorf("saved = %+v", saved)
 	}
@@ -409,7 +409,7 @@ func TestHSCCountsText(t *testing.T) {
 
 func TestHSCScheduleTable(t *testing.T) {
 	reg := &hsc.Regatta{}
-	flights := hscSettings{Split: common.HSCFlights}
+	flights := hscSettings{Split: hsc.SplitFlights}
 	for _, c := range []struct {
 		name string
 		reg  *hsc.Regatta
@@ -428,7 +428,7 @@ func TestHSCScheduleTable(t *testing.T) {
 		{"times", reg,
 			// Default 7-minute center; 9 after race 1; a 30-minute break
 			// after race 2; a break after race 4 that has no race after it.
-			hscSettings{Split: common.HSCFlights, Breaks: []hscGap{{After: 4, Minutes: 5}, {After: 2, Minutes: 30}}, Centers: []hscGap{{After: 1, Minutes: 9}}},
+			hscSettings{Split: hsc.SplitFlights, Breaks: []hscGap{{After: 4, Minutes: 5}, {After: 2, Minutes: 30}}, Centers: []hscGap{{After: 1, Minutes: 9}}},
 			&hsc.Draft{
 				Races: []hsc.Race{{Number: 1, Time: "08:30"}, {Number: 2, Time: "08:39"}, {Number: 3, Time: "09:16"}, {Number: 4, Time: "09:23"}},
 				Notes: hsc.Notes{UnusedTiming: []int{4, 9}},
@@ -442,7 +442,7 @@ func TestHSCScheduleTable(t *testing.T) {
 				{"Ignored", "#4, 9", "no such race"},
 			}},
 		{"break and center after the same race", reg,
-			hscSettings{Split: common.HSCFlights, Center: 5, Breaks: []hscGap{{After: 2, Minutes: 15}, {After: 1, Minutes: 20}}, Centers: []hscGap{{After: 1, Minutes: 10}}},
+			hscSettings{Split: hsc.SplitFlights, Center: 5, Breaks: []hscGap{{After: 2, Minutes: 15}, {After: 1, Minutes: 20}}, Centers: []hscGap{{After: 1, Minutes: 10}}},
 			&hsc.Draft{Races: []hsc.Race{{Number: 1, Time: "08:00"}, {Number: 2, Time: "08:30"}, {Number: 3, Time: "08:50"}}}, nil, "",
 			[]bandCol{
 				{"Races", "3", ""},
@@ -561,7 +561,7 @@ func TestHSCFlightsClearPetite(t *testing.T) {
 	}
 
 	// Settings saved before this fix, flights with petite on, load cleared.
-	saveHSCSettings(r.App.Preferences(), "999", hscSettings{Split: common.HSCFlights, PetiteFinals: true})
+	saveHSCSettings(r.App.Preferences(), "999", hscSettings{Split: hsc.SplitFlights, PetiteFinals: true})
 	v.settings = loadHSCSettings(r.App.Preferences(), "999")
 	v.loadFormatFields()
 	if v.petite.Checked || v.settings.PetiteFinals {
@@ -670,5 +670,23 @@ func TestHSCDraftSplit(t *testing.T) {
 	v.preview() // no draft: nothing listed
 	if len(v.draftEvents) != 0 || v.draftSplit.list.Length() != 0 {
 		t.Errorf("events after a failed draft = %d", len(v.draftEvents))
+	}
+}
+
+// Settings saved before the draft file kept the radio's label; they load
+// as the file's values, and the radio maps both ways.
+func TestHSCSettingsSplitValues(t *testing.T) {
+	prefs := test.NewTempApp(t).Preferences()
+	prefs.SetString(hscSettingsKey("999"), `{"split":"Heats","petiteFinals":true}`)
+	if s := loadHSCSettings(prefs, "999"); s.Split != hsc.SplitHeats || !s.PetiteFinals {
+		t.Errorf("old settings loaded as %+v", s)
+	}
+	for _, label := range []string{common.HSCFlights, common.HSCHeats} {
+		if got := splitLabel(splitValue(label)); got != label {
+			t.Errorf("%q round-trips to %q", label, got)
+		}
+	}
+	if splitValue("") != "" || splitLabel("") != "" {
+		t.Error("an unchosen split maps to something")
 	}
 }
