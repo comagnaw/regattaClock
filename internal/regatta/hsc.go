@@ -88,27 +88,29 @@ type hscView struct {
 	centers    *gapRows
 
 	// Draft tab.
-	draftBand      *infoBand // races, boats and notes
-	buildButton    *widget.Button
-	rebuildButton  *widget.Button
-	exportButton   *widget.Button
-	draftSplit     *eventSplit
-	draftEvents    []draftEvent // the draft's events, in race order
-	draftEvent     string       // the class on show, kept across rebuilds
-	draftView      *widget.RadioGroup
-	draftByRace    bool       // the race-order view, not grouped by event
-	draftRows      []draftRow // the race-order view's lines
-	draftRaceNum   int        // the race on show in the race-order view
-	draftRunning   *widget.List
-	draftRunPane   fyne.CanvasObject // the running list under its lane headings
-	draftCards     map[fyne.CanvasObject]*raceCard
-	draftGoto      *widget.Entry
-	draftRefs      map[int]string // each race's advance rule with its target races
-	draftBarRows   map[int]bool   // running-list rows given a break strip's height
-	draftLane      int            // the crew's lane chosen in draftRaceNum; 0 for none
-	draftFollowing bool           // the events list is following the race chosen, not choosing
-	edit           *editBar
-	draft          *hsc.Draft
+	draftBand                *infoBand // races, boats and notes
+	buildButton              *widget.Button
+	rebuildButton            *widget.Button
+	exportButton             *widget.Button
+	draftSplit               *eventSplit
+	draftEvents              []draftEvent // the draft's events, in race order
+	draftEvent               string       // the class on show, kept across rebuilds
+	draftView                *widget.RadioGroup
+	draftByRace              bool       // the race-order view, not grouped by event
+	draftRows                []draftRow // the race-order view's lines
+	draftRaceNum             int        // the race on show in the race-order view
+	draftRunning             *widget.List
+	draftRunPane             fyne.CanvasObject // the running list under its lane headings
+	draftCards               map[fyne.CanvasObject]*raceCard
+	draftGoto                *widget.Entry
+	draftRefs                map[int]string // each race's advance rule with its target races
+	draftBarRows             map[int]bool   // running-list rows given a break strip's height
+	draftLane                int            // the crew's lane chosen in draftRaceNum; 0 for none
+	draftFollowing           bool           // the events list is following the race chosen, not choosing
+	edit                     *editBar
+	filter                   draftFilter // the Draft views\' boat and gender filter
+	draftBoats, draftGenders *widget.Select
+	draft                    *hsc.Draft
 
 	tabs *container.AppTabs
 }
@@ -907,6 +909,21 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.draftGoto.SetPlaceHolder(common.HSCGotoRacePlaceholder)
 	v.draftGoto.OnSubmitted = func(t string) { v.gotoRace(t) }
 	gotoBox := container.NewGridWrap(fyne.NewSize(gotoFieldWidth, v.draftGoto.MinSize().Height), v.draftGoto)
+	// Boat size and gender, ignoring the level, for the session.
+	boats := widget.NewSelect(common.HSCFilterBoats, func(s string) {
+		v.filter.boat = ""
+		if s != common.HSCFilterAllBoats {
+			v.filter.boat = s
+		}
+		v.fillDraft()
+	})
+	boats.SetSelectedIndex(0)
+	genders := widget.NewSelect(common.HSCFilterGenders, func(s string) {
+		v.filter.gender = map[string]string{common.HSCFilterWomen: "W", common.HSCFilterMen: "M"}[s]
+		v.fillDraft()
+	})
+	genders.SetSelectedIndex(0)
+	v.draftBoats, v.draftGenders = boats, genders
 	v.buildButton = widget.NewButton(common.HSCBuildButton, v.buildDraft)
 	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
@@ -917,7 +934,7 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	// Races, boats and notes stay pinned above the events and their lanes;
 	// the edit bar under the buttons acts on what is chosen in By race.
 	top := container.NewVBox(v.draftBand.band,
-		container.NewBorder(nil, nil, nil, container.NewHBox(gotoBox, v.draftView), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)),
+		container.NewBorder(nil, nil, nil, container.NewHBox(boats, genders, gotoBox, v.draftView), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)),
 		v.edit.root)
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	v.showDraftPane()
@@ -957,8 +974,8 @@ const gotoFieldWidth = 130
 func (v *hscView) fillDraft() {
 	v.draftEvents, v.draftRows, v.draftRefs = nil, nil, nil
 	if v.draft != nil {
-		v.draftEvents = groupDraft(v.draft)
-		v.draftRows = raceOrderRows(v.draft)
+		v.draftEvents = v.filter.filterEvents(groupDraft(v.draft))
+		v.draftRows = v.filter.filterRows(raceOrderRows(v.draft))
 		v.draftRefs = progressionRefs(v.draft.Races)
 	}
 	v.draftSplit.list.Refresh()

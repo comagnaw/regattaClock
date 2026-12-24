@@ -174,6 +174,11 @@ const (
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to race #"
+	HSCFilterAllBoats       = "All boats"
+	HSCFilterAllGenders     = "All"
+	HSCFilterWomen          = "Women"
+	HSCFilterMen            = "Men"
+	HSCFilterMoveNote       = "Filtered: Move Up / Down moves a race one place in the full order."
 	HSCViewByEvent          = "By event"
 	HSCViewByRace           = "By race"
 	HSCRaceItemFormat       = "#%d   %s   %s" // number, time, class
@@ -230,6 +235,13 @@ const (
 
 // HSCSchoolListExtensions - the file-dialog filter for the HSC's school list.
 var HSCSchoolListExtensions = []string{".json"}
+
+// HSCFilterBoats - the Draft tab's boat filter: every race of that boat
+// size, whatever its level (1st, 2nd, Jr, N...).
+var HSCFilterBoats = []string{HSCFilterAllBoats, "1x", "2x", "4x", "4+", "8+"}
+
+// HSCFilterGenders - the Draft tab's gender filter.
+var HSCFilterGenders = []string{HSCFilterAllGenders, HSCFilterWomen, HSCFilterMen}
 
 // HSCDraftExtensions - the file-dialog filter for a draft file
 // (".hsc.json"; the dialog filters on the last extension).

@@ -285,6 +285,64 @@ func progressionRefs(races []hsc.Race) map[int]string {
 	return out
 }
 
+// draftFilter narrows the Draft views to one boat size and gender, ignoring
+// the level, so every men's single shows whether M-1x, M-Jr-1x or M-N-1x.
+// "" in either is any.
+type draftFilter struct {
+	boat   string // "1x", "2x", "4x", "4+", "8+"
+	gender string // "W" or "M"
+}
+
+func (f draftFilter) on() bool { return f.boat != "" || f.gender != "" }
+
+// matches reports whether a race of class passes the filter. A class of
+// several events ("W-1x & M-1x") matches when any of them does.
+func (f draftFilter) matches(class string) bool {
+	if !f.on() {
+		return true
+	}
+	for _, part := range strings.Split(class, " & ") {
+		bits := strings.Split(strings.TrimSpace(part), "-")
+		if len(bits) < 2 {
+			continue
+		}
+		gender, boat := bits[0], bits[len(bits)-1]
+		if (f.boat == "" || strings.EqualFold(boat, f.boat)) && (f.gender == "" || strings.EqualFold(gender, f.gender)) {
+			return true
+		}
+	}
+	return false
+}
+
+// filterEvents keeps the events that pass the filter.
+func (f draftFilter) filterEvents(evs []draftEvent) []draftEvent {
+	if !f.on() {
+		return evs
+	}
+	var out []draftEvent
+	for _, ev := range evs {
+		if f.matches(ev.class) {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+// filterRows keeps the races that pass the filter; break strips go, as
+// they would sit between races that aren't shown.
+func (f draftFilter) filterRows(rows []draftRow) []draftRow {
+	if !f.on() {
+		return rows
+	}
+	var out []draftRow
+	for _, row := range rows {
+		if row.race != nil && f.matches(row.race.Class) {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
 // raceChoices lists the races other than race n for a dropdown, titled as
 // the running list titles them ("#13   09:31   M-Jr-1x   Heat 2"), with
 // each line's race number, and the index to show first: the race just

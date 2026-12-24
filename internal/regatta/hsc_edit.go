@@ -90,6 +90,8 @@ func (v *hscView) refreshEditBar() {
 	}
 	race, lane := v.chosen()
 	switch {
+	case race == nil && v.filter.on():
+		e.what.SetText(common.HSCFilterMoveNote)
 	case race == nil:
 		e.what.SetText(common.HSCEditNothing)
 	case lane == 0:

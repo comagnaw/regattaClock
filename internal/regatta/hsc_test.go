@@ -1292,3 +1292,51 @@ func TestRaceChoices(t *testing.T) {
 		t.Errorf("choices from race 1 = %q %v first %d", titles, nums, first)
 	}
 }
+
+// The filter matches boat size and gender, whatever the level.
+func TestDraftFilterMatches(t *testing.T) {
+	for _, c := range []struct {
+		f     draftFilter
+		class string
+		want  bool
+	}{
+		{draftFilter{}, "W-Jr-4+", true},
+		{draftFilter{boat: "1x"}, "M-1x", true},
+		{draftFilter{boat: "1x"}, "M-Jr-1x", true},
+		{draftFilter{boat: "1x"}, "M-N-1x", true},
+		{draftFilter{boat: "1x"}, "M-2x", false},
+		{draftFilter{boat: "4+"}, "W-2-4+", true},
+		{draftFilter{boat: "4+"}, "W-1-4x", false},
+		{draftFilter{gender: "W"}, "W-Jr-8+", true},
+		{draftFilter{gender: "W"}, "M-Jr-8+", false},
+		{draftFilter{boat: "1x", gender: "M"}, "W-1x", false},
+		{draftFilter{boat: "1x", gender: "M"}, "W-1x & M-1x", true},
+		{draftFilter{boat: "1x"}, "Mixed race", false},
+	} {
+		if got := c.f.matches(c.class); got != c.want {
+			t.Errorf("%+v matches %q = %v, want %v", c.f, c.class, got, c.want)
+		}
+	}
+}
+
+// Filtering narrows both lists; breaks go while it's on; All brings
+// everything back.
+func TestHSCDraftFilter(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
+	v.draftBoats.SetSelected("1x")
+	if v.draftSplit.list.Length() != 1 || v.draftEvents[0].class != "W-Jr-1x" {
+		t.Fatalf("1x: events %d", v.draftSplit.list.Length())
+	}
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Number != 1 {
+		t.Errorf("1x: running lines %d (no break, no M-2x)", v.draftRunning.Length())
+	}
+	v.draftBoats.SetSelected(common.HSCFilterAllBoats)
+	v.draftGenders.SetSelected(common.HSCFilterMen)
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Class != "M-2x" {
+		t.Errorf("men: running lines %d", v.draftRunning.Length())
+	}
+	v.draftGenders.SetSelected(common.HSCFilterAllGenders)
+	if v.draftRunning.Length() != 3 || v.draftSplit.list.Length() != 2 {
+		t.Errorf("all: running %d, events %d", v.draftRunning.Length(), v.draftSplit.list.Length())
+	}
+}
