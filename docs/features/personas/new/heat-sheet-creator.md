@@ -406,8 +406,13 @@ the same HSC window.
    app?** *(Since 2026-12-23 on the main path, not a last option.)*
    - *Build:* edits in the Draft tab's split view, on the saved draft:
      - move a boat to another lane or race, and swap two boats;
-     - merge small events into one race, named by the event wording rule
-       (`M-2/Jr-4+`, `W-1x & M-1x`), and split a race again;
+     - merge small events into one race, and split a race again. *Decided
+       (author, 2026-12-24):* the merged-in event is a child of the race it
+       joins, as RDs merge them (one boat left, or to shorten the day): the
+       race keeps its class, and each merged-in boat prints its own class
+       in its info row ("M-2x", "2 M-2x EXH"), which the app's reader takes
+       as that boat's event. The same applies to any boat moved into
+       another event's race;
      - reorder races, and add or remove a race;
      - re-deal one event from its current seeds;
      - breaks and center changes, as on Format & Times today.

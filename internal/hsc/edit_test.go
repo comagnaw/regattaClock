@@ -179,7 +179,8 @@ func TestExhibitionAndScratched(t *testing.T) {
 	}
 	f.Settings.Exhibition[101] = false
 	d := mustDraft(t, f)
-	if got := d.Races[2].Lanes[6].InfoText(); got != "EXH" {
+	// It now races in W-2x's race, so it also prints its own class.
+	if got := d.Races[2].Lanes[6].InfoText(); got != "M-1x EXH" {
 		t.Errorf("moved boat's info row = %q", got)
 	}
 	if got := d.Races[0].Lanes[3].InfoText(); got != "1" {
@@ -290,8 +291,22 @@ func TestMergeRaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.Placed.Races[2]
-	if len(f.Placed.Races) != 3 || r.Class != "W-1x & M-2x" || r.Boats() != 4 || r.Lanes[5].EntryID != 301 {
-		t.Errorf("merged race = %+v", r)
+	if len(f.Placed.Races) != 3 || r.Class != "W-1x" || r.Boats() != 4 || r.Lanes[5].EntryID != 301 {
+		t.Errorf("merged race = %+v; it keeps its class", r)
+	}
+	// The merged-in boat prints its own class; the race's own boats don't.
+	d := mustDraft(t, f)
+	if got := []string{d.Races[2].Lanes[5].InfoText(), d.Races[2].Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"M-2x", ""}) {
+		t.Errorf("info rows = %q, want the merged-in boat's class only", got)
+	}
+	f.Settings.Seeds[301] = 2
+	f.Settings.Exhibition = map[int]bool{301: true}
+	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x EXH" {
+		t.Errorf("seeded exhibition merged boat = %q", got)
+	}
+	got := writeAndRead(t, mustDraft(t, f)).Races[2].Lanes[5]
+	if got.EntryEvent != "M-2x" || got.Seed == nil || *got.Seed != 2 || got.Status != reader.StatusExhibition {
+		t.Errorf("read back: event %q seed %v status %q", got.EntryEvent, got.Seed, got.Status)
 	}
 	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{3, 10}}) {
 		t.Errorf("break after the merged-away race = %v", f.Settings.Breaks)
@@ -333,27 +348,5 @@ func TestEditsSaved(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Placed, f.Placed) || !got.Settings.Exhibition[101] {
 		t.Errorf("placement or marks differ after reopening")
-	}
-}
-
-func TestMergeClasses(t *testing.T) {
-	for _, c := range []struct {
-		in   []string
-		want string
-	}{
-		{[]string{"M-2-4+", "M-Jr-4+"}, "M-2/Jr-4+"},
-		{[]string{"M-Jr-4+", "M-2-4+"}, "M-2/Jr-4+"},
-		{[]string{"W-Fr-8+", "W-LT-8+", "W-Jr-8+"}, "W-Jr/Fr/LT-8+"},
-		{[]string{"M-1x", "W-1x"}, "W-1x & M-1x"},
-		{[]string{"M-2x", "M-1x"}, "M-1x & M-2x"},
-		{[]string{"W-1x & M-1x", "W-2x"}, "W-1x & W-2x & M-1x"},
-		{[]string{"M-2/Jr-4+", "M-1-4+"}, "M-1/2/Jr-4+"},
-		{[]string{"M-1x", "M-Jr-1x"}, "M-1x & M-Jr-1x"},
-		{[]string{"M-1x", "M-1x"}, "M-1x"},
-		{[]string{"Mixed race", "W-1x"}, "W-1x & Mixed race"},
-	} {
-		if got := MergeClasses(c.in...); got != c.want {
-			t.Errorf("MergeClasses(%q) = %q, want %q", c.in, got, c.want)
-		}
 	}
 }

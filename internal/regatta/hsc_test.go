@@ -1199,8 +1199,12 @@ func TestHSCEditRaces(t *testing.T) {
 
 	// Merge race 2 into race 1.
 	v.doMerge(1, "2")
-	if got := savedLayout(t, v); len(got) != 1 || v.draft.Races[0].Class != "W-Jr-1x & M-2x" {
-		t.Errorf("after merge: %v, class %q", got, v.draft.Races[0].Class)
+	// Race 1 is M-2x's (moved down above): it keeps its class, and the
+	// merged-in W-Jr-1x crews print theirs.
+	if got := savedLayout(t, v); len(got) != 1 || v.draft.Races[0].Class != "M-2x" ||
+		v.draft.Races[0].Lanes[2].InfoText() != "W-Jr-1x" || v.draft.Races[0].Lanes[3].InfoText() != "" {
+		t.Errorf("after merge: %v, class %q, lanes 2/3 info %q/%q", got, v.draft.Races[0].Class,
+			v.draft.Races[0].Lanes[2].InfoText(), v.draft.Races[0].Lanes[3].InfoText())
 	}
 }
 
