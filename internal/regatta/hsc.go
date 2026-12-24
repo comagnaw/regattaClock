@@ -549,6 +549,7 @@ func (v *hscView) fillSeeds() {
 		v.seedEvent = 0
 	}
 	v.seedSplit.list.Refresh()
+	v.seedSplit.fit()
 	v.seedSplit.list.Select(v.seedEvent) // shows it
 	v.showSeedEvent()
 }
@@ -896,9 +897,6 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 		v.draftView.SetSelected(common.HSCViewByEvent)
 	}
 	v.draftView.OnChanged = v.onDraftView
-	// The events list needs only a class name's width: give the lanes the
-	// rest, as bold school names are wide.
-	v.draftSplit.split.Offset = draftListShare
 	v.draftRunPane = v.newRunningList()
 	v.draftGoto = widget.NewEntry()
 	v.draftGoto.SetPlaceHolder(common.HSCGotoRacePlaceholder)
@@ -942,9 +940,6 @@ func groupDraft(d *hsc.Draft) []draftEvent {
 	return out
 }
 
-// draftListShare is the Draft tab's events list share of the width.
-const draftListShare = 0.22
-
 // gotoFieldWidth fits "Go to race #".
 const gotoFieldWidth = 130
 
@@ -958,6 +953,7 @@ func (v *hscView) fillDraft() {
 		v.draftRows = raceOrderRows(v.draft)
 	}
 	v.draftSplit.list.Refresh()
+	v.draftSplit.fit()
 	v.refreshRunning()
 	if len(v.draftEvents) == 0 {
 		v.draftSplit.list.UnselectAll()
@@ -1045,11 +1041,10 @@ func (v *hscView) onDraftView(sel string) {
 // or the running list.
 func (v *hscView) showDraftPane() {
 	if v.draftByRace {
-		v.draftSplit.split.Trailing = v.draftRunPane
+		v.draftSplit.setRight(v.draftRunPane)
 	} else {
-		v.draftSplit.split.Trailing = v.draftSplit.detail
+		v.draftSplit.setRight(v.draftSplit.detail)
 	}
-	v.draftSplit.split.Refresh()
 }
 
 // raceCard is one line of the running list: a race as the sheet prints it,
@@ -1234,17 +1229,22 @@ func raceDetail(r hsc.Race) fyne.CanvasObject {
 
 // eventSplit is a list of events on the left and the chosen one's detail on
 // the right, so a big regatta is one click per event instead of a long
-// scroll.
+// scroll. The list is as wide as its widest entry (see fit) and the right
+// side takes the rest.
 type eventSplit struct {
 	list   *widget.List
 	detail *container.Scroll
-	split  *container.Split
+	right  *fyne.Container   // the right pane: detail, or a view's own pane
+	strut  *canvas.Rectangle // sets the list's width
+	split  fyne.CanvasObject // list | right
+	length func() int
+	item   func(i int) (name, sub string)
 }
 
 // newEventSplit builds the split. item gives an event's name and a line
 // under it; selected is called when an event is chosen.
 func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
-	s := &eventSplit{}
+	s := &eventSplit{length: length, item: item}
 	s.list = widget.NewList(
 		length,
 		func() fyne.CanvasObject { return container.NewVBox(text.BoldLabel(""), text.Note("")) },
@@ -1260,9 +1260,38 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 	)
 	s.list.OnSelected = func(i widget.ListItemID) { selected(i) }
 	s.detail = container.NewVScroll(text.Wrapping(common.HSCPickEvent))
-	s.split = container.NewHSplit(s.list, s.detail)
-	s.split.Offset = 0.3
+	s.right = container.NewStack(s.detail)
+	s.strut = canvas.NewRectangle(color.Transparent)
+	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
+	s.split = container.NewBorder(nil, nil,
+		container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
 	return s
+}
+
+// eventListMinWidth is the list's width when it has nothing to measure.
+const eventListMinWidth = 120
+
+// fit sets the list's width to its widest entry - the bold name or the line
+// under it - plus the label and list padding and the scroll bar, so the
+// right pane gets the rest of the window.
+func (s *eventSplit) fit() {
+	size := theme.TextSize()
+	w := float32(0)
+	for i := 0; i < s.length(); i++ {
+		name, sub := s.item(i)
+		w = max(w,
+			fyne.MeasureText(name, size, fyne.TextStyle{Bold: true}).Width,
+			fyne.MeasureText(sub, size, fyne.TextStyle{Italic: true}).Width)
+	}
+	w += 2*theme.InnerPadding() + 2*theme.Padding() + theme.ScrollBarSize()
+	s.strut.SetMinSize(fyne.NewSize(max(w, eventListMinWidth), 0))
+	s.split.Refresh()
+}
+
+// setRight puts o in the right pane.
+func (s *eventSplit) setRight(o fyne.CanvasObject) {
+	s.right.Objects = []fyne.CanvasObject{o}
+	s.right.Refresh()
 }
 
 // show puts o in the right pane, scrolled to the top; nil empties it.

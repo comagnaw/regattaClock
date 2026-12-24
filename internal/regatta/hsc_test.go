@@ -16,6 +16,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -938,7 +939,7 @@ func TestHSCDraftByRace(t *testing.T) {
 
 	v.draftSplit.list.Select(1) // by event, on M-2x
 	v.draftView.SetSelected(common.HSCViewByRace)
-	if v.draftSplit.split.Trailing != v.draftRunPane {
+	if v.draftSplit.right.Objects[0] != v.draftRunPane {
 		t.Fatal("by race doesn't show the running list")
 	}
 	if v.draftSplit.list.Length() != 2 || v.draftRunning.Length() != 3 { // 2 events; race 1, the break, race 2
@@ -977,7 +978,7 @@ func TestHSCDraftByRace(t *testing.T) {
 
 	// By event: the right pane is the chosen event's races; Go to race works.
 	v.draftView.SetSelected(common.HSCViewByEvent)
-	if v.draftSplit.split.Trailing != v.draftSplit.detail {
+	if v.draftSplit.right.Objects[0] != v.draftSplit.detail {
 		t.Fatal("by event doesn't show the event's races")
 	}
 	v.draftGoto.OnSubmitted("1")
@@ -990,5 +991,27 @@ func TestHSCDraftByRace(t *testing.T) {
 	r.startHeatSheetCreator()
 	if w := r.heatSheet; !w.draftByRace || w.draftView.Selected != common.HSCViewByRace {
 		t.Error("reopened in the other view")
+	}
+}
+
+// The events list is as wide as its widest entry, and no wider: the lanes
+// get the rest of the window.
+func TestEventListFitsItsText(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.tabs.SelectIndex(3)
+	v.preview()
+	w := v.draftSplit.strut.MinSize().Width
+	widest := fyne.MeasureText("1 race: #1", theme.TextSize(), fyne.TextStyle{Italic: true}).Width
+	if w < widest || w > widest+80 {
+		t.Errorf("draft list width %v, want just over its widest line (%v)", w, widest)
+	}
+	if lanes := v.draftSplit.right.Size().Width; lanes < 3*w {
+		t.Errorf("lanes get %v beside a %v list; the list should be the small part", lanes, w)
+	}
+	if sw := v.seedSplit.strut.MinSize().Width; sw < fyne.MeasureText("2 entries, 0 seeded", theme.TextSize(), fyne.TextStyle{Italic: true}).Width {
+		t.Errorf("entries list %v is narrower than its text", sw)
 	}
 }
