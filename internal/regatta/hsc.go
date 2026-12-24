@@ -1138,10 +1138,13 @@ func newRaceCard() *raceCard {
 	}
 	c.stripe = canvas.NewRectangle(color.Transparent)
 	c.stripe.SetMinSize(fyne.NewSize(raceStripeWidth, 0))
-	// The heading sits on a band of its own colour, so it stands apart from
-	// the lanes; the lanes are inset from the card's edges.
-	c.headBg = canvas.NewRectangle(uitheme.Color(theme.ColorNameButton))
-	heading := container.NewStack(c.headBg, container.NewHBox(c.head, c.prog))
+	// The heading is a light band with the light palette's dark text in
+	// both themes, so on the dark theme it stands out bright against the
+	// lanes and stays unlike the blue break strips; the lanes are inset
+	// from the card's edges.
+	c.headBg = canvas.NewRectangle(uitheme.LightOverride.Color(theme.ColorNameButton, theme.VariantLight))
+	heading := container.NewStack(c.headBg,
+		container.NewThemeOverride(container.NewHBox(c.head, c.prog), uitheme.LightOverride))
 	c.race = container.NewBorder(nil, nil, c.stripe, nil,
 		container.NewVBox(heading, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
 	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
@@ -1179,8 +1182,8 @@ func (c *raceCard) show(row draftRow, event string) {
 	if r.Class == event {
 		c.stripe.FillColor = uitheme.Color(theme.ColorNamePrimary)
 	}
-	// Colours from the theme in force, so a reused card follows a switch.
-	c.headBg.FillColor = uitheme.Color(theme.ColorNameButton)
+	// The borders take the theme in force, so a reused card follows a
+	// switch; the heading's light band is the same in both themes.
 	for _, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 	}

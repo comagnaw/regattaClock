@@ -622,6 +622,8 @@ func detailText(s *eventSplit) string {
 			for _, c := range w.Objects {
 				walk(c)
 			}
+		case *container.ThemeOverride:
+			walk(w.Content)
 		}
 	}
 	walk(s.detail.Content)
