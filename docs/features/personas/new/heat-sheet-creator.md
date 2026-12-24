@@ -459,7 +459,7 @@ the same HSC window.
      In By race, clicking a race card chooses the race and clicking a
      crew's cell chooses that crew; an edit bar acts on the choice:
      - race: **Move Up / Down**, **Add Race After…**, **Relabel…**,
-       **Merge With…**, **Remove Race…** (only without crews), **Re-deal
+       **Merge Into…** (the chosen race into the one named), **Remove Race…** (only without crews), **Re-deal
        Event…**;
      - crew: **Move / Swap…** (to a race and lane), **Unplace**, and
        **Place…** an unplaced crew in an empty lane. Unplaced crews are

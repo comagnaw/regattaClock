@@ -285,6 +285,25 @@ func progressionRefs(races []hsc.Race) map[int]string {
 	return out
 }
 
+// raceChoices lists the races other than race n for a dropdown, titled as
+// the running list titles them ("#13   09:31   M-Jr-1x   Heat 2"), with
+// each line's race number, and the index to show first: the race just
+// before n (or the first one).
+func raceChoices(races []hsc.Race, n int) (titles []string, nums []int, first int) {
+	for _, r := range races {
+		if r.Number == n {
+			continue
+		}
+		name, _ := rowText(draftRow{race: &r})
+		titles = append(titles, strings.TrimSpace(name+"   "+r.Flight))
+		nums = append(nums, r.Number)
+		if r.Number == n-1 {
+			first = len(nums) - 1
+		}
+	}
+	return titles, nums, first
+}
+
 // draftRow is one line of the Draft tab's race-order view: a race, or the
 // break bar after one.
 type draftRow struct {

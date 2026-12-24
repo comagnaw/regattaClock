@@ -42,7 +42,7 @@ func (v *hscView) newEditBar() *editBar {
 		e.up, e.down,
 		widget.NewButton(common.HSCAddRace, func() { v.withRace(v.addRace) }),
 		widget.NewButton(common.HSCRelabel, func() { v.withRace(v.relabel) }),
-		widget.NewButton(common.HSCMergeWith, func() { v.withRace(v.mergeWith) }),
+		widget.NewButton(common.HSCMergeInto, func() { v.withRace(v.mergeInto) }),
 		e.remove,
 		widget.NewButton(common.HSCRedeal, func() { v.withRace(v.redeal) }),
 	}
@@ -249,24 +249,33 @@ func (v *hscView) doRelabel(n int, class, round, rule string) {
 	v.applyEdit(func(f *hsc.File) error { return f.SetRaceLabel(n, class, round, rule) }, n, 0)
 }
 
-// mergeWith moves another race's crews into the chosen race.
-func (v *hscView) mergeWith(n int) {
-	from := widget.NewEntry()
-	v.form(common.HSCMergeWith, []*widget.FormItem{widget.NewFormItem(common.HSCMergeFromLabel, from)},
-		func() { v.doMerge(n, from.Text) })
-}
-
-func (v *hscView) doMerge(n int, fromText string) {
-	m, err := raceNumber(fromText)
-	if err != nil {
-		dialog.ShowError(err, v.r.window)
+// mergeInto moves the chosen race's crews into the race the HSC names: the
+// chosen race (say 15) is merged away into that one (13), which keeps its
+// class; the merged-in crews print theirs.
+// The race is picked from a dropdown of the others, titled as in the
+// running list.
+func (v *hscView) mergeInto(n int) {
+	if v.draft == nil {
 		return
 	}
-	into := n
-	if m < n {
-		into-- // the merged-away race was before it
+	titles, nums, first := raceChoices(v.draft.Races, n)
+	if len(nums) == 0 {
+		return
 	}
-	v.applyEdit(func(f *hsc.File) error { return f.MergeRaces(n, m) }, into, 0)
+	pick := widget.NewSelect(titles, nil)
+	pick.SetSelectedIndex(first)
+	v.form(common.HSCMergeInto, []*widget.FormItem{widget.NewFormItem(common.HSCMergeIntoLabel, pick)},
+		func() { v.doMerge(n, nums[pick.SelectedIndex()]) })
+}
+
+// doMerge merges race n into race m, and chooses race m - numbered one
+// lower afterwards when n came before it.
+func (v *hscView) doMerge(n, m int) {
+	keep := m
+	if n < m {
+		keep-- // the merged-away race was before it
+	}
+	v.applyEdit(func(f *hsc.File) error { return f.MergeRaces(m, n) }, keep, 0)
 }
 
 // removeRace removes the chosen race, which holds no crews, after asking.

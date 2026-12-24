@@ -1197,11 +1197,11 @@ func TestHSCEditRaces(t *testing.T) {
 		t.Errorf("break rows %v differ from the file's %v", rows, savedSettings(t, v).Breaks)
 	}
 
-	// Merge race 2 into race 1.
-	v.doMerge(1, "2")
+	// From race 2, Merge Into race 1: race 1 takes race 2's crews.
+	v.doMerge(2, 1)
 	// Race 1 is M-2x's (moved down above): it keeps its class, and the
 	// merged-in W-Jr-1x crews print theirs.
-	if got := savedLayout(t, v); len(got) != 1 || v.draft.Races[0].Class != "M-2x" ||
+	if got := savedLayout(t, v); len(got) != 1 || v.draftRaceNum != 1 || v.draft.Races[0].Class != "M-2x" ||
 		v.draft.Races[0].Lanes[2].InfoText() != "W-Jr-1x" || v.draft.Races[0].Lanes[3].InfoText() != "" {
 		t.Errorf("after merge: %v, class %q, lanes 2/3 info %q/%q", got, v.draft.Races[0].Class,
 			v.draft.Races[0].Lanes[2].InfoText(), v.draft.Races[0].Lanes[3].InfoText())
@@ -1251,5 +1251,44 @@ func TestHSCEditCrews(t *testing.T) {
 	}
 	if twice, missing := v.file.Check(); len(twice)+len(missing) != 0 {
 		t.Errorf("check after edits: twice %v missing %v", twice, missing)
+	}
+}
+
+// Merge Into from an earlier race: race 1 merges into race 2, which keeps
+// its class, becomes race 1, and stays chosen.
+func TestHSCMergeIntoLater(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x (11, 12), race 2 M-2x (21)
+	v.selectLane(1, 0)
+	v.doMerge(1, 2)
+	got := savedLayout(t, v)
+	if len(got) != 1 || v.draftRaceNum != 1 || v.draft.Races[0].Class != "M-2x" {
+		t.Fatalf("after merging race 1 into race 2: %v, chosen %d, class %q", got, v.draftRaceNum, v.draft.Races[0].Class)
+	}
+	if got[0][2] != 21 {
+		t.Errorf("race 2's own crew moved: %v", got[0])
+	}
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		l := v.draft.Races[0].Lanes[lane]
+		if (l.EntryID == 11 || l.EntryID == 12) && l.InfoText() != "W-Jr-1x" {
+			t.Errorf("merged-in crew %d prints %q, want its class", l.EntryID, l.InfoText())
+		}
+	}
+}
+
+// Merge Into's dropdown lists the other races as the running list titles
+// them, starting on the race just before.
+func TestRaceChoices(t *testing.T) {
+	races := []hsc.Race{
+		{Number: 1, Time: "08:00", Class: "M-1x", Flight: "Heat 1"},
+		{Number: 2, Time: "08:07", Class: "M-1x", Flight: "Heat 2"},
+		{Number: 3, Class: "W-2x"},
+	}
+	titles, nums, first := raceChoices(races, 3)
+	if !reflect.DeepEqual(titles, []string{"#1   08:00   M-1x   Heat 1", "#2   08:07   M-1x   Heat 2"}) ||
+		!reflect.DeepEqual(nums, []int{1, 2}) || first != 1 {
+		t.Errorf("choices from race 3 = %q %v first %d", titles, nums, first)
+	}
+	if titles, nums, first := raceChoices(races, 1); nums[0] != 2 || first != 0 || titles[1] != "#3   --:--   W-2x" {
+		t.Errorf("choices from race 1 = %q %v first %d", titles, nums, first)
 	}
 }
