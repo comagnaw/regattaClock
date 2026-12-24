@@ -825,7 +825,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 			}
 		}
 	}
-	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"1 Exhibition", "SCRATCHED"}) {
+	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"1 EXH", "SCR"}) {
 		t.Errorf("printed info rows = %q, want 12's seed and exhibition, 11 scratched", got)
 	}
 	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(false)

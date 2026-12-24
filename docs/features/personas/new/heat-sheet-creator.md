@@ -418,10 +418,10 @@ the same HSC window.
        each entry's seed field. They follow the boat wherever it's moved,
        and work before and after the draft is built.
      - **An exhibition boat counts toward heat sizing** (it takes a lane)
-       but doesn't advance. The sheet prints "Exhibition" in its info row,
+       but doesn't advance. The sheet prints "EXH" in its info row,
        which the app reads as EXH, and the app's results keep EXH boats out
        of the places.
-     - **A scratched boat keeps its lane** and prints "SCRATCHED"; it isn't
+     - **A scratched boat keeps its lane** and prints "SCR"; it isn't
        counted as a boat.
      - **Seeds stay editable after the draft is built.** A changed seed
        prints in the boat's info row but moves nothing. **Re-deal Event**

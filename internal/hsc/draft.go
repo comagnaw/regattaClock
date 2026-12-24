@@ -140,11 +140,11 @@ type Lane struct {
 	Info  string `json:"info,omitempty"`
 	Rower string `json:"rower,omitempty"` // row 3: the stroke, "I. Surname"
 	// Exhibition marks a boat racing for exhibition, not for a place: the
-	// sheet adds "Exhibition" to its info row, which the app reads as EXH.
+	// sheet adds "EXH" to its info row, which the app reads as EXH.
 	// Set from Settings.Exhibition whenever the draft is made.
 	Exhibition bool `json:"exhibition,omitempty"`
 	// Scratched marks a boat the HSC has scratched: the sheet's info row
-	// reads "SCRATCHED", which the app reads as a scratch. It keeps its lane
+	// reads "SCR", which the app reads as a scratch. It keeps its lane
 	// and doesn't count as a boat. Set from Settings.Scratched.
 	Scratched bool `json:"scratched,omitempty"`
 	// Placeholder marks a later-round lane not yet filled: its School is a
@@ -153,7 +153,7 @@ type Lane struct {
 }
 
 // InfoText is the lane's info row as the sheet prints it: the info, with
-// "Exhibition" after it for an exhibition boat; just "SCRATCHED" for a
+// "EXH" after it for an exhibition boat; just "SCR" for a
 // scratched one.
 func (l Lane) InfoText() string {
 	switch {
@@ -167,10 +167,13 @@ func (l Lane) InfoText() string {
 	return l.Info
 }
 
-// The words the app's heat sheet reader takes as a lane's status.
+// The words the app's heat sheet reader takes as a lane's status - the
+// same codes the app shows in its Place column, and RC's own. The reader
+// takes "EXH" anywhere in the info row (after a seed, "1 EXH") and "SCR"
+// only as the whole row, which is how they are written here.
 const (
-	exhibitionWord = "Exhibition"
-	scratchedWord  = "SCRATCHED"
+	exhibitionWord = "EXH"
+	scratchedWord  = "SCR"
 )
 
 // Notes is what the HSC operator should know about a draft: things the draft

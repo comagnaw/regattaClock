@@ -146,7 +146,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 	check := func(when string) {
 		t.Helper()
 		r := mustDraft(t, f).Races[0]
-		if got := []string{r.Lanes[3].InfoText(), r.Lanes[4].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"1 Exhibition", "Exhibition", "SCRATCHED"}) {
+		if got := []string{r.Lanes[3].InfoText(), r.Lanes[4].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"1 EXH", "EXH", "SCR"}) {
 			t.Errorf("%s: info rows = %q", when, got)
 		}
 		if r.Boats() != 3 {
@@ -164,7 +164,13 @@ func TestExhibitionAndScratched(t *testing.T) {
 		t.Errorf("read back statuses: 3=%q 4=%q 2=%q", got[3].Status, got[4].Status, got[2].Status)
 	}
 	if got[3].Seed == nil || *got[3].Seed != 1 {
-		t.Errorf("seed lost beside Exhibition: %v", got[3].Seed)
+		t.Errorf("seed lost beside EXH: %v", got[3].Seed)
+	}
+	// The codes are status, not info: the Info viewers see leaves them out.
+	for lane, e := range map[int]reader.RaceEntry{2: got[2], 3: got[3], 4: got[4]} {
+		if q := reader.EntryQualifier("M-1x", e); q != "S"+map[int]string{2: "5", 3: "1", 4: "3"}[lane]+". Rower" {
+			t.Errorf("lane %d info shown as %q", lane, q)
+		}
 	}
 
 	// The marks follow the boat; clearing one stops it printing.
@@ -173,7 +179,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 	}
 	f.Settings.Exhibition[101] = false
 	d := mustDraft(t, f)
-	if got := d.Races[2].Lanes[6].InfoText(); got != "Exhibition" {
+	if got := d.Races[2].Lanes[6].InfoText(); got != "EXH" {
 		t.Errorf("moved boat's info row = %q", got)
 	}
 	if got := d.Races[0].Lanes[3].InfoText(); got != "1" {

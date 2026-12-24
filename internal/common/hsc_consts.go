@@ -70,7 +70,7 @@ const (
 	HSCNothingDownloaded     = "Nothing downloaded yet."
 
 	// Seeds tab.
-	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best; leave a seed blank for an unranked crew. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCRATCHED. Everything is saved as you change it."
+	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best; leave a seed blank for an unranked crew. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it."
 	HSCSeedsPlacedNote   = "The draft is built: a seed change prints on the sheet but doesn't move boats (to place an event again from its seeds, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter seeds."
 	HSCEventTitleFormat  = "%s - %s"
