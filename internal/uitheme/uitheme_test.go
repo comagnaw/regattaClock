@@ -205,3 +205,13 @@ func TestCautionBand_FilledAmber(t *testing.T) {
 		t.Errorf("CautionBand should carry exactly one BannerAmber fill, found %d", rects)
 	}
 }
+
+// The chosen-lane outline is yellow on the dark theme, the accent on the light.
+func TestChosenOutline(t *testing.T) {
+	if got := chosenOutline(theme.VariantDark); got != BannerAmber {
+		t.Errorf("dark = %v, want BannerAmber", got)
+	}
+	if got := chosenOutline(theme.VariantLight); got != LogoWaterBlue {
+		t.Errorf("light = %v, want LogoWaterBlue", got)
+	}
+}

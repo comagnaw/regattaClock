@@ -1342,12 +1342,13 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	}
 	// The borders take the theme in force, so a reused card follows a
 	// switch; the heading's light band is the same in both themes.
-	// The chosen crew's lane is outlined in the accent colour.
+	// The chosen crew's lane is outlined: yellow on the dark theme, where
+	// the accent blue is lost on the list's blue selection.
 	for i, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 		line.StrokeWidth = 1
 		if sel.Race == r.Number && i%hsc.Lanes == sel.Lane-1 {
-			line.StrokeColor = uitheme.Color(theme.ColorNamePrimary)
+			line.StrokeColor = uitheme.ChosenOutline()
 			line.StrokeWidth = 2
 		}
 		line.Refresh()
