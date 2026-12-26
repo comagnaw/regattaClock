@@ -158,7 +158,7 @@ const (
 	HSCClassLabel           = "Class"
 	HSCRoundLabel           = "Round"
 	HSCRuleLabel            = "Advance rule"
-	HSCToRaceLabel          = "To race #"
+	HSCToRaceLabel          = "To race"
 	HSCToLaneLabel          = "Lane"
 	HSCMergeIntoLabel       = "Into race #"
 	HSCBoatLabel            = "Crew"
@@ -171,8 +171,10 @@ const (
 	HSCRedealFormat         = "Place %s's crews again from their seeds? Changes made to that event's lanes are lost; the rest of the draft stays."
 	HSCNoUnplaced           = "No crews are unplaced."
 	HSCPlaceNeedsEmpty      = "Choose an empty lane to place a crew in."
-	HSCBadRaceNumber        = "%q isn't a race number."
-	HSCBadLaneNumber        = "%q isn't a lane from 1 to 6."
+	HSCNoneChoice           = "(none)"
+	HSCRoundClashFormat     = "%s already has %s (#%d)."
+	HSCLaneChoiceFormat     = "%d: %s" // lane, what is in it
+	HSCLaneChoiceEmpty      = "(empty)"
 	HSCUnplacedItemFormat   = "%s - %s (%s)" // school, rower, event
 	HSCNoteUnplaced         = "Unplaced"
 	HSCNoteUnplacedDetail   = "Place... to put back"

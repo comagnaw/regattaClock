@@ -1230,13 +1230,13 @@ func TestHSCEditCrews(t *testing.T) {
 	}
 
 	// Move 11 (race 1 lane 3) onto 21 (race 2 lane 3): they swap.
-	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, "2", "3")
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 2, Lane: 3})
 	if got := savedLayout(t, v); got[0][2] != 21 || got[1][2] != 11 || v.draftRaceNum != 2 || v.draftLane != 3 {
 		t.Errorf("after swap: %v, chosen %d/%d", got, v.draftRaceNum, v.draftLane)
 	}
 	// A bad lane changes nothing.
 	before := savedLayout(t, v)
-	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, "1", "9")
+	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 1, Lane: 9})
 	if !reflect.DeepEqual(savedLayout(t, v), before) {
 		t.Error("a bad lane moved a crew")
 	}
@@ -1401,4 +1401,163 @@ func TestEarlierChoicesAndPlaceName(t *testing.T) {
 	if got := []string{placeName(1), placeName(2), placeName(3), placeName(6)}; !reflect.DeepEqual(got, []string{"1st", "2nd", "3rd", "6th"}) {
 		t.Errorf("places = %v", got)
 	}
+}
+
+func TestRoundChoicesAndClash(t *testing.T) {
+	races := []hsc.Race{
+		{Number: 1, Class: "W-Jr-1x", Flight: "Heat 1"},
+		{Number: 2, Class: "W-Jr-1x", Flight: "heat 2"},
+		{Number: 3, Class: "W-Jr-1x", Flight: "Final"},
+		{Number: 4, Class: "M-2x"},
+	}
+	if got := roundChoices(races, "W-Jr-1x", 0); !reflect.DeepEqual(got, []string{
+		"Heat 3", "Semi Final 1", "Petite Final", "Flight 1", common.HSCNoneChoice,
+	}) {
+		t.Errorf("W-Jr-1x rounds = %q", got)
+	}
+	// Relabelling heat 2 frees its number; a fresh class starts at 1.
+	if got := roundChoices(races, "W-Jr-1x", 2)[0]; got != "Heat 2" {
+		t.Errorf("relabelling race 2: first round %q, want Heat 2", got)
+	}
+	if got := roundChoices(races, "M-2x", 0); got[0] != "Heat 1" || got[2] != "Final" {
+		t.Errorf("M-2x rounds = %q", got)
+	}
+	if n := roundClash(races, "W-Jr-1x", "Heat 2", 0); n != 2 {
+		t.Errorf("clash = %d, want race 2", n)
+	}
+	if n := roundClash(races, "W-Jr-1x", "Heat 2", 2); n != 0 {
+		t.Errorf("race 2 clashes with itself: %d", n)
+	}
+	if got := clashText(races, "W-Jr-1x", "Final", 0); got != "W-Jr-1x already has Final (#3)." {
+		t.Errorf("clash text = %q", got)
+	}
+	if clashText(races, "W-Jr-1x", common.HSCNoneChoice, 0) != "" || clashText(races, "M-2x", "", 0) != "" {
+		t.Error("no round warned of a clash")
+	}
+}
+
+func TestClassRuleAndLaneChoices(t *testing.T) {
+	events := []hsc.Event{{Class: "W-1x"}, {Class: "M-1x"}}
+	races := []hsc.Race{{Class: "M-1x"}, {Class: "W-1x & M-1x"}}
+	if got := classChoices(events, races); !reflect.DeepEqual(got, []string{"W-1x", "M-1x", "W-1x & M-1x"}) {
+		t.Errorf("classes = %q", got)
+	}
+	rules := ruleChoices()
+	if rules[0] != "Top 3 to Final" || rules[1] != "Top 3 to Final, Next 3 to Petite Final" ||
+		rules[len(rules)-1] != common.HSCNoneChoice {
+		t.Errorf("rules = %q", rules)
+	}
+	// The rules offered are the ones Build writes.
+	d, err := hsc.Build(hsc.Regatta{Events: []hsc.Event{{ID: 1, Class: "M-1x", Entries: func() []hsc.Entry {
+		var es []hsc.Entry
+		for i := 1; i <= 8; i++ {
+			es = append(es, hsc.Entry{ID: i, EventID: 1, School: "Lakeside Crew"})
+		}
+		return es
+	}()}}}, hsc.Options{Heats: true, PetiteFinals: true})
+	if err != nil || d.Races[0].Progression != rules[1] {
+		t.Errorf("Build's rule %q isn't offered (%v)", d.Races[0].Progression, err)
+	}
+	var r hsc.Race
+	r.Lanes[3] = hsc.Lane{EntryID: 1, School: "Lakeside Crew"}
+	r.Lanes[5] = hsc.Lane{School: "1st", Info: "Heat 2", Placeholder: true}
+	if got := laneChoices(r); !reflect.DeepEqual(got, []string{
+		"1: (empty)", "2: (empty)", "3: Lakeside Crew", "4: (empty)", "5: 1st Heat 2", "6: (empty)",
+	}) {
+		t.Errorf("lanes = %q", got)
+	}
+	if chosenText(common.HSCNoneChoice) != "" || chosenText("Heat 1") != "Heat 1" {
+		t.Error("chosenText")
+	}
+}
+
+// dialogWidgets finds the widgets of type T in the dialog on top.
+func dialogWidgets[T fyne.CanvasObject](t *testing.T, v *hscView) []T {
+	t.Helper()
+	var out []T
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		if w, ok := o.(T); ok {
+			out = append(out, w)
+		}
+		switch c := o.(type) {
+		case *fyne.Container:
+			for _, x := range c.Objects {
+				walk(x)
+			}
+		case fyne.Widget:
+			r := test.TempWidgetRenderer(t, c)
+			for _, x := range r.Objects() {
+				walk(x)
+			}
+		}
+	}
+	if top := v.r.window.Canvas().Overlays().Top(); top != nil {
+		walk(top)
+	}
+	return out
+}
+
+// Relabel's fields are dropdowns that can still be typed in; changing the
+// class re-suggests the round and warns of a clash.
+func TestHSCRelabelFields(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, race 2 M-2x
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	items, read := v.labelFields("M-2x", "", "", 2, true)
+	class := items[0].Widget.(*widget.SelectEntry)
+	round := items[1].Widget.(*widget.SelectEntry)
+	clash := items[3].Widget.(*widget.Label)
+	class.SetText("W-Jr-1x")
+	round.SetText("Heat 1")
+	if clash.Text != "W-Jr-1x already has Heat 1 (#1)." {
+		t.Errorf("clash note = %q", clash.Text)
+	}
+	round.SetText("Heat 2")
+	if clash.Text != "" {
+		t.Errorf("clash note on a new round = %q", clash.Text)
+	}
+	items[2].Widget.(*widget.SelectEntry).SetText(common.HSCNoneChoice)
+	if c, r, p := read(); c != "W-Jr-1x" || r != "Heat 2" || p != "" {
+		t.Errorf("read = %q %q %q", c, r, p)
+	}
+	if items, _ := v.labelFields("M-2x", "", "", 0, false); len(items) != 3 {
+		t.Errorf("Add Race has %d fields, want class, round and the note", len(items))
+	}
+}
+
+// Move / Swap picks a race and a lane from dropdowns; the lanes follow the
+// race and show what is in each.
+func TestHSCMoveBoatDialog(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x: 11 lane 3, 12 lane 4; race 2 M-2x: 21 lane 3
+	v.selectLane(1, 3)
+	v.moveBoat(1)
+	sel := dialogWidgets[*widget.Select](t, v)
+	if len(sel) != 2 {
+		t.Fatalf("selects = %d", len(sel))
+	}
+	race, lane := sel[0], sel[1]
+	if race.SelectedIndex() != 0 || lane.Selected != "3: Lakeside Crew" {
+		t.Errorf("starts on race %d, lane %q", race.SelectedIndex(), lane.Selected)
+	}
+	race.SetSelectedIndex(1)
+	if lane.Options[0] != "1: (empty)" || lane.SelectedIndex() != 2 {
+		t.Errorf("race 2 lanes %q, chosen %d", lane.Options, lane.SelectedIndex())
+	}
+	lane.SetSelectedIndex(0)
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	if got := savedLayout(t, v); got[1][0] != 11 || got[0][2] != 0 || v.draftRaceNum != 2 || v.draftLane != 1 {
+		t.Errorf("after move: %v, chosen %d/%d", got, v.draftRaceNum, v.draftLane)
+	}
+}
+
+// dialogButton is the dialog's button labelled text.
+func dialogButton(t *testing.T, v *hscView, label string) *widget.Button {
+	t.Helper()
+	for _, b := range dialogWidgets[*widget.Button](t, v) {
+		if b.Text == label {
+			return b
+		}
+	}
+	t.Fatalf("no %q button", label)
+	return nil
 }

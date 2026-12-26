@@ -2,7 +2,6 @@ package regatta
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -218,16 +217,17 @@ func (v *hscView) moveRace(by int) func(n int) {
 }
 
 // addRace adds an empty race after the chosen one, of the class and round
-// the HSC gives.
+// the HSC picks or types.
 func (v *hscView) addRace(n int) {
-	class, round := widget.NewEntry(), widget.NewEntry()
+	class := ""
 	if race, _ := v.chosen(); race != nil {
-		class.SetText(race.Class)
+		class = race.Class
 	}
-	v.form(common.HSCAddRace, []*widget.FormItem{
-		widget.NewFormItem(common.HSCClassLabel, class),
-		widget.NewFormItem(common.HSCRoundLabel, round),
-	}, func() { v.doAddRace(n, class.Text, round.Text) })
+	items, read := v.labelFields(class, "", "", 0, false)
+	v.form(common.HSCAddRace, items, func() {
+		c, r, _ := read()
+		v.doAddRace(n, c, r)
+	})
 }
 
 func (v *hscView) doAddRace(n int, class, round string) {
@@ -243,19 +243,60 @@ func (v *hscView) relabel(n int) {
 	if race == nil {
 		return
 	}
-	class, round, rule := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
-	class.SetText(race.Class)
-	round.SetText(race.Flight)
-	rule.SetText(race.Progression)
-	v.form(common.HSCRelabel, []*widget.FormItem{
-		widget.NewFormItem(common.HSCClassLabel, class),
-		widget.NewFormItem(common.HSCRoundLabel, round),
-		widget.NewFormItem(common.HSCRuleLabel, rule),
-	}, func() { v.doRelabel(n, class.Text, round.Text, rule.Text) })
+	items, read := v.labelFields(race.Class, race.Flight, race.Progression, n, true)
+	v.form(common.HSCRelabel, items, func() {
+		c, r, p := read()
+		v.doRelabel(n, c, r, p)
+	})
 }
 
 func (v *hscView) doRelabel(n int, class, round, rule string) {
 	v.applyEdit(func(f *hsc.File) error { return f.SetRaceLabel(n, class, round, rule) }, n, 0)
+}
+
+// labelFields are the Class, Round and (withRule) Advance rule fields of
+// race except (0 for a new race): dropdowns that can still be typed in.
+// Round suggests the class's next numbers and follows a class change; a
+// note warns when the round repeats one the class already has. read gives
+// the fields as applied.
+func (v *hscView) labelFields(class, round, rule string, except int, withRule bool) (items []*widget.FormItem, read func() (string, string, string)) {
+	var races []hsc.Race
+	var events []hsc.Event
+	if v.draft != nil {
+		races = v.draft.Races
+	}
+	if v.file != nil {
+		events = v.file.Regatta.Events
+	}
+	classField := widget.NewSelectEntry(classChoices(events, races))
+	roundField := widget.NewSelectEntry(roundChoices(races, class, except))
+	ruleField := widget.NewSelectEntry(ruleChoices())
+	clash := text.NoteWrapping("")
+	clash.Importance = widget.WarningImportance
+	update := func() {
+		clash.SetText(clashText(races, classField.Text, roundField.Text, except))
+	}
+	classField.SetText(class)
+	roundField.SetText(round)
+	ruleField.SetText(rule)
+	classField.OnChanged = func(c string) {
+		roundField.SetOptions(roundChoices(races, strings.TrimSpace(c), except))
+		update()
+	}
+	roundField.OnChanged = func(string) { update() }
+	update()
+
+	items = []*widget.FormItem{
+		widget.NewFormItem(common.HSCClassLabel, classField),
+		widget.NewFormItem(common.HSCRoundLabel, roundField),
+	}
+	if withRule {
+		items = append(items, widget.NewFormItem(common.HSCRuleLabel, ruleField))
+	}
+	items = append(items, widget.NewFormItem("", clash))
+	return items, func() (string, string, string) {
+		return classField.Text, chosenText(roundField.Text), chosenText(ruleField.Text)
+	}
 }
 
 // mergeInto moves the chosen race's crews into the race the HSC names: the
@@ -333,29 +374,42 @@ func (v *hscView) doRedeal(n, eventID int) {
 }
 
 // moveBoat moves the chosen crew to another lane, swapping with a crew
-// there.
+// there: the race and lane are picked from dropdowns, each lane showing
+// what is in it.
 func (v *hscView) moveBoat(n int) {
 	lane := v.draftLane
-	toRace, toLane := widget.NewEntry(), widget.NewEntry()
-	toRace.SetText(strconv.Itoa(n))
+	if v.draft == nil {
+		return
+	}
+	titles, nums := raceTitles(v.draft.Races)
+	toLane := widget.NewSelect(nil, nil)
+	toRace := widget.NewSelect(titles, nil)
+	toRace.OnChanged = func(string) {
+		i := toRace.SelectedIndex()
+		if i < 0 {
+			return
+		}
+		at := toLane.SelectedIndex()
+		toLane.SetOptions(laneChoices(v.draft.Races[nums[i]-1]))
+		if at < 0 {
+			at = lane - 1
+		}
+		toLane.SetSelectedIndex(at)
+	}
+	toRace.SetSelectedIndex(n - 1)
 	v.form(common.HSCMoveBoat, []*widget.FormItem{
 		widget.NewFormItem(common.HSCToRaceLabel, toRace),
 		widget.NewFormItem(common.HSCToLaneLabel, toLane),
-	}, func() { v.doMoveBoat(hsc.Spot{Race: n, Lane: lane}, toRace.Text, toLane.Text) })
+	}, func() {
+		if toRace.SelectedIndex() < 0 || toLane.SelectedIndex() < 0 {
+			return
+		}
+		v.doMoveBoat(hsc.Spot{Race: n, Lane: lane}, hsc.Spot{Race: nums[toRace.SelectedIndex()], Lane: toLane.SelectedIndex() + 1})
+	})
 }
 
-func (v *hscView) doMoveBoat(from hsc.Spot, raceText, laneText string) {
-	r, err := raceNumber(raceText)
-	if err != nil {
-		dialog.ShowError(err, v.r.window)
-		return
-	}
-	l, err := strconv.Atoi(strings.TrimSpace(laneText))
-	if err != nil || l < 1 || l > hsc.Lanes {
-		dialog.ShowError(fmt.Errorf(common.HSCBadLaneNumber, laneText), v.r.window)
-		return
-	}
-	v.applyEdit(func(f *hsc.File) error { return f.MoveBoat(from, hsc.Spot{Race: r, Lane: l}) }, r, l)
+func (v *hscView) doMoveBoat(from, to hsc.Spot) {
+	v.applyEdit(func(f *hsc.File) error { return f.MoveBoat(from, to) }, to.Race, to.Lane)
 }
 
 // unplaceBoat takes the chosen crew out of its race, onto the unplaced list.
@@ -490,15 +544,6 @@ func (v *hscView) form(title string, items []*widget.FormItem, apply func()) {
 	}, v.r.window)
 	d.Resize(fyne.NewSize(420, d.MinSize().Height))
 	d.Show()
-}
-
-// raceNumber reads a race number typed in a form.
-func raceNumber(t string) (int, error) {
-	n, err := strconv.Atoi(strings.TrimSpace(t))
-	if err != nil || n < 1 {
-		return 0, fmt.Errorf(common.HSCBadRaceNumber, t)
-	}
-	return n, nil
 }
 
 // tapCell is a lane cell that can be clicked to choose its crew.
