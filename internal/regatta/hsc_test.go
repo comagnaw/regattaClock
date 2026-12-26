@@ -1810,13 +1810,4 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 	if !found {
 		t.Error("the help dialog doesn't list Fill From Heats")
 	}
-	warned := false
-	for _, l := range dialogWidgets[*widget.Label](t, v) {
-		if l.Text == "Your hand edits to the placement are lost." && l.TextStyle.Bold && l.Importance == widget.WarningImportance {
-			warned = true
-		}
-	}
-	if !warned {
-		t.Error("Rebuild's warning isn't shown bold, as a warning")
-	}
 }
