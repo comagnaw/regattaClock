@@ -1,0 +1,151 @@
+package hsc
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+)
+
+// handSplit is what Build made for an event, with its later rounds emptied
+// and its heats' rules cleared - as if the HSC had split the event by hand
+// and added the finals as empty races.
+func handSplit(t *testing.T, boats int) (built Draft, f *File) {
+	t.Helper()
+	d, err := Build(Regatta{Events: []Event{event(1, "W-2x", boats, 100)}}, Options{Heats: true, PetiteFinals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	races := append([]Race(nil), d.Races...)
+	for i := range races {
+		if races[i].Boats() == 0 {
+			races[i].Lanes = [Lanes + 1]Lane{}
+		} else {
+			races[i].Progression = ""
+		}
+	}
+	return d, &File{Placed: &Placement{Races: races}}
+}
+
+// Filling the finals of a hand split gives the lanes and rules Build gives.
+func TestFillFromRacesMatchesBuild(t *testing.T) {
+	for _, c := range []struct {
+		boats          int
+		heats          []int
+		petite, final_ int
+	}{
+		{8, []int{1, 2}, 3, 4},     // two heats
+		{15, []int{1, 2, 3}, 4, 5}, // three heats
+	} {
+		built, f := handSplit(t, c.boats)
+		// The Final first: its heats' rules don't name the Petite Final
+		// until that is filled too.
+		if err := f.FillFromRaces(c.final_, c.heats); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := f.Placed.Races[0].Progression, map[int]string{2: "Top 3 to Final", 3: "Top 2 to Final"}[len(c.heats)]; got != want {
+			t.Errorf("%d boats: rule after the Final = %q", c.boats, got)
+		}
+		if err := f.FillFromRaces(c.petite, c.heats); err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range built.Races {
+			got := f.Placed.Races[i]
+			if got.Lanes != want.Lanes || got.Progression != want.Progression {
+				t.Errorf("%d boats, race %d =\n%+v %q\nwant\n%+v %q", c.boats, i+1, got.Lanes, got.Progression, want.Lanes, want.Progression)
+			}
+		}
+		// Filling again replaces the placeholders, with the same result.
+		if err := f.FillFromRaces(c.final_, c.heats); err != nil || f.Placed.Races[c.final_-1].Lanes != built.Races[c.final_-1].Lanes {
+			t.Errorf("%d boats: refill = %v", c.boats, err)
+		}
+	}
+}
+
+// Two semi-finals fill a Final, labelled as the semis are.
+func TestFillFromSemiFinals(t *testing.T) {
+	d, err := Build(Regatta{Events: []Event{event(1, "W-2x", 20, 100)}}, Options{Heats: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &File{Placed: &Placement{Races: append([]Race(nil), d.Races...)}}
+	final := len(d.Races)
+	f.Placed.Races[final-1].Lanes = [Lanes + 1]Lane{}
+	if err := f.FillFromRaces(final, []int{final - 2, final - 1}); err != nil {
+		t.Fatal(err)
+	}
+	if f.Placed.Races[final-1].Lanes != d.Races[final-1].Lanes {
+		t.Errorf("final from semis = %v, want %v", sources(f.Placed.Races[final-1]), sources(d.Races[final-1]))
+	}
+	if got := f.Placed.Races[final-2].Progression; got != "Top 3 to Final" {
+		t.Errorf("semi rule = %q", got)
+	}
+}
+
+func TestFillFromRacesRefuses(t *testing.T) {
+	_, f := handSplit(t, 8)                                  // heats 1-2, Petite Final 3, Final 4
+	if _, err := f.AddRace(4, "W-2x", "Final"); err != nil { // race 5
+		t.Fatal(err)
+	}
+	f.Placed.Races[2].Lanes[1] = Lane{EntryID: 101, School: "Lakeside Crew"}
+	for name, c := range map[string]struct {
+		target  int
+		sources []int
+		want    error
+	}{
+		"one race":     {4, []int{1}, ErrFillSources},
+		"four races":   {5, []int{1, 2, 3, 4}, ErrFillSources},
+		"a later race": {2, []int{1, 3}, nil},
+		"itself":       {2, []int{1, 2}, nil},
+		"twice":        {4, []int{1, 1}, nil},
+		"no race 0":    {4, []int{0, 1}, nil},
+		"no race 9":    {9, []int{1, 2}, nil},
+		"over a crew":  {3, []int{1, 2}, ErrRaceHasCrews},
+	} {
+		err := f.FillFromRaces(c.target, c.sources)
+		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
+			t.Errorf("%s: err = %v, want %v", name, err, c.want)
+		}
+	}
+	g := NewFile("999", fileRegatta(), fileTime)
+	if err := g.FillFromRaces(1, []int{1, 2}); !errors.Is(err, ErrNotBuilt) {
+		t.Errorf("unbuilt: %v", err)
+	}
+}
+
+func TestSetPlaceholder(t *testing.T) {
+	_, f := handSplit(t, 8)
+	f.Placed.Races[1].Flight = "" // labelled by number
+	if err := f.SetPlaceholder(Spot{4, 2}, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetPlaceholder(Spot{4, 3}, 2, 2); err != nil {
+		t.Fatal(err)
+	}
+	r := f.Placed.Races[3]
+	if got := sources(r)[1:3]; !reflect.DeepEqual(got, []string{"1st Heat 1", "2nd Race 2"}) {
+		t.Errorf("placeholders = %v", got)
+	}
+	if !r.Lanes[2].Placeholder || r.Boats() != 0 {
+		t.Errorf("lane 2 = %+v, boats %d", r.Lanes[2], r.Boats())
+	}
+	// Over a placeholder: replaced.
+	if err := f.SetPlaceholder(Spot{4, 2}, 3, 1); err != nil || f.Placed.Races[3].Lanes[2].School != "3rd" {
+		t.Errorf("replace: %v %+v", err, f.Placed.Races[3].Lanes[2])
+	}
+	for name, err := range map[string]error{
+		"over a crew":  f.SetPlaceholder(Spot{2, 3}, 1, 1),
+		"later race":   f.SetPlaceholder(Spot{3, 1}, 1, 4),
+		"same race":    f.SetPlaceholder(Spot{3, 1}, 1, 3),
+		"place 0":      f.SetPlaceholder(Spot{4, 1}, 0, 1),
+		"place 7":      f.SetPlaceholder(Spot{4, 1}, 7, 1),
+		"no such lane": f.SetPlaceholder(Spot{4, 7}, 1, 1),
+		"no such race": f.SetPlaceholder(Spot{4, 1}, 1, 9),
+	} {
+		if err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if !errors.Is(f.SetPlaceholder(Spot{2, 3}, 1, 1), ErrRaceHasCrews) {
+		t.Error("over a crew: want ErrRaceHasCrews")
+	}
+}

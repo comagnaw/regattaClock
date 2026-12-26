@@ -1340,3 +1340,65 @@ func TestHSCDraftFilter(t *testing.T) {
 		t.Errorf("all: running %d, events %d", v.draftRunning.Length(), v.draftSplit.list.Length())
 	}
 }
+
+// An event split by hand: relabel two races as heats, add a Final after
+// them, and fill it from the heats; then one lane by hand.
+func TestHSCFillFromHeats(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x (11, 12), race 2 M-2x (21)
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	v.doRelabel(2, "W-Jr-1x", "Heat 2", "")
+	v.doAddRace(2, "W-Jr-1x", "Final")
+
+	titles, nums, ticked := fillChoices(v.draft.Races, 3)
+	if !reflect.DeepEqual(nums, []int{1, 2}) || !reflect.DeepEqual(ticked, titles) {
+		t.Fatalf("fill choices %q %v, ticked %q", titles, nums, ticked)
+	}
+	v.doFill(3, nums)
+	final := v.draft.Races[2]
+	var got []string
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		got = append(got, final.Lanes[lane].School+" "+final.Lanes[lane].Info)
+	}
+	if !reflect.DeepEqual(got, []string{"3rd Heat 1", "2nd Heat 2", "1st Heat 1", "1st Heat 2", "2nd Heat 1", "3rd Heat 2"}) {
+		t.Errorf("final lanes = %q", got)
+	}
+	if r := v.draft.Races[0].Progression; r != "Top 3 to Final" {
+		t.Errorf("heat 1 rule = %q", r)
+	}
+	if refs := progressionRefs(v.draft.Races); !strings.Contains(refs[1], "#3") {
+		t.Errorf("rule doesn't point at the Final: %v", refs)
+	}
+	if v.draftRaceNum != 3 {
+		t.Errorf("chosen race %d, want the Final", v.draftRaceNum)
+	}
+
+	// Set Placeholder: off on a crew, on over a placeholder.
+	v.selectLane(1, 3)
+	if !v.edit.placeholder.Disabled() {
+		t.Error("Set Placeholder on over a crew")
+	}
+	v.selectLane(3, 1)
+	if v.edit.placeholder.Disabled() {
+		t.Error("Set Placeholder off over a placeholder")
+	}
+	v.doSetPlaceholder(hsc.Spot{Race: 3, Lane: 1}, 4, 2)
+	if l := v.draft.Races[2].Lanes[1]; l.School != "4th" || l.Info != "Heat 2" || !l.Placeholder {
+		t.Errorf("lane 1 = %+v", l)
+	}
+	if v.draftRaceNum != 3 || v.draftLane != 1 {
+		t.Errorf("chosen %d/%d, want 3/1", v.draftRaceNum, v.draftLane)
+	}
+}
+
+func TestEarlierChoicesAndPlaceName(t *testing.T) {
+	races := []hsc.Race{{Number: 1, Class: "M-1x"}, {Number: 2, Class: "M-1x"}, {Number: 3, Class: "M-1x"}}
+	if _, nums, first := earlierChoices(races, 3); !reflect.DeepEqual(nums, []int{1, 2}) || first != 1 {
+		t.Errorf("earlier than 3: %v first %d", nums, first)
+	}
+	if _, nums, _ := earlierChoices(races, 1); len(nums) != 0 {
+		t.Errorf("earlier than 1: %v", nums)
+	}
+	if got := []string{placeName(1), placeName(2), placeName(3), placeName(6)}; !reflect.DeepEqual(got, []string{"1st", "2nd", "3rd", "6th"}) {
+		t.Errorf("places = %v", got)
+	}
+}
