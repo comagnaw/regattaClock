@@ -44,6 +44,11 @@ type File struct {
 	// longer change it, while timing settings still re-time it.
 	Placed  *Placement `json:"placed,omitempty"`
 	Exports []Export   `json:"exports,omitempty"`
+	// Copy names a copy of the draft (see SaveCopy), and Copied is when it
+	// was made; both are empty for the draft itself. A copy's exports carry
+	// its name, so they never replace the draft's.
+	Copy   string    `json:"copy,omitempty"`
+	Copied time.Time `json:"copied,omitzero"`
 }
 
 // Placement is the draft's races as placed, without start times (those
@@ -199,6 +204,9 @@ func (r Race) hasPlaceholder() bool {
 // NextExportName is the file name the next export gets:
 // "<name> Heat Sheet v<N>.xlsx".
 func (f *File) NextExportName() string {
+	if f.Copy != "" {
+		return fmt.Sprintf("%s%s v%d - %s.xlsx", safeName(f.Regatta.Name), titleSuffix, f.nextVersion(), safeName(f.Copy))
+	}
 	return fmt.Sprintf("%s%s v%d.xlsx", safeName(f.Regatta.Name), titleSuffix, f.nextVersion())
 }
 

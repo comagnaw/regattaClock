@@ -510,6 +510,27 @@ the same HSC window.
        semi-finals and finals are spread across the day on purpose.
      - Move To… edits are lost on a rebuild, like other Draft-tab edits.
 
+     *Decided (author, 2026-12-26): hand edits aren't replayed after a
+     rebuild, and draft copies are the safety net.*
+     - An event-order setting was tried and dropped: events are merged on
+       the Draft tab after the build, so the event list isn't known before
+       it.
+     - Once built, the draft is the source of truth, and **Rebuild** means
+       "start over". Only flights or heats and Petite Finals need one. A
+       regatta never mixes flights and heats.
+     - **Save Copy…** (RegattaCentral tab, beside Open Draft…) saves the
+       whole draft under a name, as `<Regatta> - <name>.hsc.json` beside
+       it. The open draft stays open.
+     - **A rebuild offers a copy first:** the Rebuild confirmation and the
+       format-change prompt have a **Save a copy first** box, ticked, which
+       saves "Before rebuild Dec 26 14:30".
+     - **Draft Copies…** lists the regatta's draft and its copies in the
+       folder, with **Open**. The status line names an open copy.
+     - **A copy's exports carry its name**
+       (`… Heat Sheet v3 - Try heats.xlsx`), so they never replace the
+       draft's.
+     - Deleting old copies is left to Finder / Explorer.
+
      For the coaches' meeting (author, 2026-12-26), a coach's "we're
      scratching" or "that's an exhibition" takes one step:
      - **On the Draft tab:** when a crew is chosen, the edit bar's crew row
