@@ -82,6 +82,10 @@ type hscView struct {
 	seedFind    *widget.Entry
 	seedShown   []int
 	seedMatches []entryMatch
+	// seedRowBg is the highlight behind the entry row last worked on - its
+	// seed field focused, or a box ticked - so the eye can follow it across
+	// a wide window.
+	seedRowBg *canvas.Rectangle
 
 	// Format & Times tab.
 	split      *widget.RadioGroup
@@ -667,11 +671,12 @@ func (v *hscView) showMatches(query string) {
 		shown = shown[:findMax]
 	}
 	for _, m := range shown {
+		bg := entryRowBg()
 		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
 		if !m.entry.Scratched {
-			ctl = v.entryControls(m.entry.ID)
+			ctl = v.entryControlsFor(m.entry.ID, func() { v.highlightSeedRow(bg) })
 		}
-		rows.Add(row(text.Truncating(v.regatta.Events[m.event].Class), text.Truncating(m.school), text.Truncating(m.entry.Stroke), ctl))
+		rows.Add(container.NewStack(bg, row(text.Truncating(v.regatta.Events[m.event].Class), text.Truncating(m.school), text.Truncating(m.entry.Stroke), ctl)))
 	}
 	title := fmt.Sprintf(common.HSCMatchesTitleFmt, matchesText(len(v.seedMatches)), query)
 	if len(v.seedMatches) > findMax {
@@ -697,15 +702,16 @@ func (v *hscView) showSeedEvent() {
 		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
-	for _, e := range ev.Entries {
+	for _, e := range sortedEntries(ev.Entries, v.sheetSchool) {
 		school := v.sheetSchool(e.School)
+		bg := entryRowBg()
 		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
 		if e.Scratched {
 			scratched++
 		} else {
-			ctl = v.entryControls(e.ID)
+			ctl = v.entryControlsFor(e.ID, func() { v.highlightSeedRow(bg) })
 		}
-		rows.Add(row(text.Truncating(school), text.Truncating(e.Stroke), ctl))
+		rows.Add(container.NewStack(bg, row(text.Truncating(school), text.Truncating(e.Stroke), ctl)))
 	}
 	title := fmt.Sprintf(common.HSCEventTitleFormat, ev.Class, entriesText(len(ev.Entries)))
 	if scratched > 0 {
@@ -714,9 +720,54 @@ func (v *hscView) showSeedEvent() {
 	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
 }
 
+// entryRowBg is an entry row's highlight, clear until the row is worked on.
+func entryRowBg() *canvas.Rectangle {
+	return canvas.NewRectangle(color.Transparent)
+}
+
+// highlightSeedRow moves the entry-row highlight to bg.
+func (v *hscView) highlightSeedRow(bg *canvas.Rectangle) {
+	if v.seedRowBg == bg {
+		return
+	}
+	if v.seedRowBg != nil {
+		v.seedRowBg.FillColor = color.Transparent
+		v.seedRowBg.Refresh()
+	}
+	v.seedRowBg = bg
+	bg.FillColor = uitheme.Color(theme.ColorNameSelection)
+	bg.Refresh()
+}
+
+// focusEntry is an Entry that says when it gains focus - clicked or
+// tabbed into.
+type focusEntry struct {
+	widget.Entry
+	onFocus func()
+}
+
+func newFocusEntry(onFocus func()) *focusEntry {
+	e := &focusEntry{onFocus: onFocus}
+	e.ExtendBaseWidget(e)
+	return e
+}
+
+// FocusGained tells onFocus, then focuses the field as usual.
+func (e *focusEntry) FocusGained() {
+	if e.onFocus != nil {
+		e.onFocus()
+	}
+	e.Entry.FocusGained()
+}
+
 // seedEntry is one entry's seed field, saved for the regatta as it changes.
-func (v *hscView) seedEntry(entryID int) *widget.Entry {
-	e := widget.NewEntry()
+func (v *hscView) seedEntry(entryID int) *focusEntry {
+	return v.seedEntryFor(entryID, nil)
+}
+
+// seedEntryFor is seedEntry, calling onFocus when the field gains focus.
+func (v *hscView) seedEntryFor(entryID int, onFocus func()) *focusEntry {
+	e := newFocusEntry(onFocus)
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
 	}
@@ -743,14 +794,23 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 // entryControls is an entry's row of controls: its seed, and the
 // Exhibition and Scratched toggles, each saved as it changes.
 func (v *hscView) entryControls(entryID int) fyne.CanvasObject {
-	seed := v.seedEntry(entryID)
+	return v.entryControlsFor(entryID, nil)
+}
+
+// entryControlsFor is entryControls, calling worked when the seed field
+// gains focus or a box is ticked or unticked: the row is being worked on.
+func (v *hscView) entryControlsFor(entryID int, worked func()) fyne.CanvasObject {
+	if worked == nil {
+		worked = func() {}
+	}
+	seed := v.seedEntryFor(entryID, worked)
 	seedBox := container.NewGridWrap(fyne.NewSize(seedFieldWidth, seed.MinSize().Height), seed)
 	exh := widget.NewCheck(common.HSCExhibitionToggle, nil)
 	exh.SetChecked(v.settings.Exhibition[entryID])
-	exh.OnChanged = func(on bool) { v.markEntry(&v.settings.Exhibition, entryID, on) }
+	exh.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Exhibition, entryID, on) }
 	scr := widget.NewCheck(common.HSCScratchedToggle, nil)
 	scr.SetChecked(v.settings.Scratched[entryID])
-	scr.OnChanged = func(on bool) { v.markEntry(&v.settings.Scratched, entryID, on) }
+	scr.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Scratched, entryID, on) }
 	return container.NewHBox(seedBox, exh, scr)
 }
 
