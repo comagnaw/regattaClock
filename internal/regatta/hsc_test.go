@@ -1976,3 +1976,95 @@ func TestHSCEntriesRowHighlight(t *testing.T) {
 		t.Error("the tick wasn't saved")
 	}
 }
+
+// Up, Down and Enter move between the Entries tab's seed fields; Down or
+// Enter in the Find box goes to the first, Up from the first back to it.
+func TestHSCEntriesKeys(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v) // W-Jr-1x seed fields: Hillview B. Rivers, Lakeside Crew A. Stone
+	v.tabs.SelectIndex(1)
+	_, seeds, _ := entryRows(v)
+	c := r.window.Canvas()
+	key := func(o fyne.Focusable, name fyne.KeyName) { o.TypedKey(&fyne.KeyEvent{Name: name}) }
+
+	c.Focus(seeds[0])
+	key(seeds[0], fyne.KeyDown)
+	if c.Focused() != seeds[1] {
+		t.Fatal("Down didn't move to the next seed")
+	}
+	key(seeds[1], fyne.KeyDown) // the last: stays
+	if c.Focused() != seeds[1] {
+		t.Error("Down from the last seed moved")
+	}
+	key(seeds[1], fyne.KeyUp)
+	if c.Focused() != seeds[0] {
+		t.Error("Up didn't move to the seed above")
+	}
+	seeds[0].SetText("2")
+	key(seeds[0], fyne.KeyReturn)
+	if c.Focused() != seeds[1] || savedSettings(t, v).Seeds[12] != 2 {
+		t.Errorf("Enter: focus %v, seed %v", c.Focused(), savedSettings(t, v).Seeds)
+	}
+	key(seeds[1], fyne.KeyUp)
+	key(seeds[0], fyne.KeyUp)
+	if c.Focused() != v.seedFind {
+		t.Error("Up from the first seed didn't go to Find")
+	}
+	key(v.seedFind, fyne.KeyDown)
+	if c.Focused() != seeds[0] {
+		t.Error("Down from Find didn't go to the first seed")
+	}
+	// Other keys still edit the field.
+	key(seeds[0], fyne.KeyEnd)
+	key(seeds[0], fyne.KeyBackspace)
+	if seeds[0].Text != "" {
+		t.Errorf("Backspace left %q", seeds[0].Text)
+	}
+
+	// Search: Enter in Find goes to the first match's seed.
+	v.seedFind.SetText("lakeside")
+	_, seeds, _ = entryRows(v)
+	c.Focus(v.seedFind)
+	key(v.seedFind, fyne.KeyReturn)
+	if c.Focused() != seeds[0] {
+		t.Error("Enter in Find didn't go to the first match")
+	}
+	v.seedFind.SetText("nobody")
+	c.Focus(v.seedFind)
+	key(v.seedFind, fyne.KeyDown) // no matches: stays
+	if c.Focused() != v.seedFind {
+		t.Error("Down with no matches left Find")
+	}
+}
+
+// Moving down past the bottom of the pane scrolls the row into view.
+func TestHSCEntriesKeysScroll(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	ev := &v.regatta.Events[1]
+	for i := range 40 {
+		ev.Entries = append(ev.Entries, hsc.Entry{ID: 2000 + i, School: fmt.Sprintf("School %02d", i), Stroke: "A. Rower"})
+	}
+	v.tabs.SelectIndex(1)
+	v.seedSplit.list.Select(1)
+	_, seeds, _ := entryRows(v)
+	c := r.window.Canvas()
+	c.Focus(seeds[0])
+	for i := 0; i < len(seeds)-1; i++ {
+		seeds[i].TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	}
+	if c.Focused() != seeds[len(seeds)-1] {
+		t.Fatal("didn't reach the last seed")
+	}
+	if v.seedSplit.detail.Offset.Y == 0 {
+		t.Error("the pane didn't scroll to the last seed")
+	}
+	for i := len(seeds) - 1; i > 0; i-- {
+		seeds[i].TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+	}
+	if v.seedSplit.detail.Offset.Y != 0 {
+		t.Errorf("back at the top, offset %v", v.seedSplit.detail.Offset.Y)
+	}
+}
