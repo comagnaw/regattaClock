@@ -101,6 +101,15 @@ func Wrapping(t string) *widget.Label {
 	return l
 }
 
+// BoldWrapping - a bold Wrapping label, for a line that must stand out from
+// the text around it, such as a warning. The caller may still set
+// Importance.
+func BoldWrapping(t string) *widget.Label {
+	l := Wrapping(t)
+	l.TextStyle = fyne.TextStyle{Bold: true}
+	return l
+}
+
 // Header1 - returns title format of fyne Text
 func Header1(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, 48)

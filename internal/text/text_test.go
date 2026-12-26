@@ -478,3 +478,13 @@ func TestOverlayClockMatchesRaceClockFace(t *testing.T) {
 		t.Errorf("overlay clock style = %+v, want the race clock's %+v", got, want)
 	}
 }
+
+func TestBoldWrapping(t *testing.T) {
+	l := BoldWrapping("a warning")
+	if l.Text != "a warning" || l.Wrapping != fyne.TextWrapWord {
+		t.Errorf("BoldWrapping = %q, wrapping %v", l.Text, l.Wrapping)
+	}
+	if !l.TextStyle.Bold || l.TextStyle.Italic {
+		t.Errorf("TextStyle = %+v, want bold only", l.TextStyle)
+	}
+}

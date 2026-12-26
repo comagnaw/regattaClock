@@ -31,7 +31,7 @@ func (v *hscView) showDraftHelp() {
 
 // helpContent lays out help sections: each a heading, an optional line on
 // how to get to its buttons, then a name column (as wide as its widest
-// name) beside each description.
+// name) beside each description, with its warning in bold under it.
 func helpContent(sections []common.HSCHelpSection) fyne.CanvasObject {
 	nameWidth := float32(0)
 	for _, s := range sections {
@@ -50,9 +50,14 @@ func helpContent(sections []common.HSCHelpSection) fyne.CanvasObject {
 		}
 		for _, it := range s.Items {
 			name := text.BoldLabel(it.Name)
+			what := fyne.CanvasObject(text.Wrapping(it.What))
+			if it.Warning != "" {
+				warn := text.BoldWrapping(it.Warning)
+				warn.Importance = widget.WarningImportance
+				what = container.NewVBox(what, warn)
+			}
 			box.Add(container.NewBorder(nil, nil,
-				container.NewGridWrap(fyne.NewSize(nameWidth, name.MinSize().Height), name), nil,
-				text.Wrapping(it.What)))
+				container.NewGridWrap(fyne.NewSize(nameWidth, name.MinSize().Height), name), nil, what))
 		}
 	}
 	return box
