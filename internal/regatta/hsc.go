@@ -1038,7 +1038,7 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	// Races, boats and notes stay pinned above the events and their lanes;
 	// the edit bar under the buttons acts on what is chosen in By race.
 	top := container.NewVBox(v.draftBand.band,
-		container.NewBorder(nil, nil, nil, container.NewHBox(boats, genders, gotoBox, v.draftView), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)),
+		container.NewBorder(nil, nil, nil, container.NewHBox(boats, genders, gotoBox, v.draftView, v.helpButton()), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)),
 		v.edit.root)
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	v.showDraftPane()
