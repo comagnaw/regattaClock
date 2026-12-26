@@ -1848,3 +1848,29 @@ func TestHSCChosenLaneOutline(t *testing.T) {
 		}
 	}
 }
+
+// The HSC window is headed by the wordmark, at the race tree's size.
+func TestHSCWindowWordmark(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	var img *canvas.Image
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *canvas.Image:
+			if img == nil {
+				img = w
+			}
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(r.window.Content())
+	if img == nil {
+		t.Fatal("no wordmark in the HSC window")
+	}
+	if got := img.MinSize(); got != fyne.NewSize(treeWordmarkWidth, treeWordmarkHeight) {
+		t.Errorf("wordmark size = %v, want the race tree's %vx%v", got, treeWordmarkWidth, treeWordmarkHeight)
+	}
+}

@@ -152,7 +152,17 @@ func (v *hscView) content() fyne.CanvasObject {
 			v.showSeedPane() // marks may have changed on the Draft tab
 		}
 	}
-	return container.NewBorder(text.Header2(common.HSCTitle), nil, nil, nil, v.tabs)
+	// The wordmark and rule head the window as they head the other
+	// personas' race tree, at the same size.
+	header := container.NewVBox(
+		container.New(
+			layout.NewCustomPaddedLayout(viewMargin, 0, 0, 0),
+			container.NewCenter(banner(treeWordmarkWidth, treeWordmarkHeight)),
+		),
+		uitheme.FullBleed(uitheme.Rule(treeRuleThickness, theme.ColorNameForeground)),
+		text.Header2(common.HSCTitle),
+	)
+	return container.NewBorder(header, nil, nil, nil, v.tabs)
 }
 
 // --- RegattaCentral tab -----------------------------------------------------
