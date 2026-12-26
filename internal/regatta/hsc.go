@@ -102,6 +102,7 @@ type hscView struct {
 	buildButton              *widget.Button
 	rebuildButton            *widget.Button
 	exportButton             *widget.Button
+	copyButton               *widget.Button // Save Copy...
 	draftSplit               *eventSplit
 	draftEvents              []draftEvent // the draft's events, in race order
 	draftEvent               string       // the class on show, kept across rebuilds
@@ -190,12 +191,16 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.draftStatus = text.Wrapping(common.HSCNoDraft)
 	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
 	openDraft := widget.NewButton(common.HSCOpenDraftButton, v.openDraft)
+	copies := widget.NewButton(common.HSCDraftCopiesButton, v.showDraftCopies)
+	// Save Copy... sits with the other draft-file actions; the Draft tab's
+	// toolbar has no room, and a rebuild there offers a copy anyway.
+	v.copyButton = widget.NewButton(common.HSCSaveCopyButton, v.saveCopyDialog)
 
 	return container.NewVScroll(container.NewVBox(
 		text.BoldLabel(common.HSCDraftsFolderLabel),
 		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
 		v.draftStatus,
-		container.NewHBox(openDraft),
+		container.NewHBox(openDraft, v.copyButton, copies),
 		widget.NewSeparator(),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
@@ -413,7 +418,11 @@ func (v *hscView) refreshDraftStatus() {
 	if v.file.Placed != nil {
 		state = fmt.Sprintf(common.HSCDraftBuiltFormat, v.file.Placed.Built.Local().Format(common.HSCWhenFormat))
 	}
-	v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftOpenFormat, filepath.Base(v.filePath), state))
+	name := filepath.Base(v.filePath)
+	if v.file.Copy != "" {
+		name = fmt.Sprintf(common.HSCDraftCopyStatusFormat, name, v.file.Copy)
+	}
+	v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftOpenFormat, name, state))
 }
 
 // openError is the message for a draft that couldn't be opened.
@@ -1085,17 +1094,7 @@ func (v *hscView) placed() bool {
 // confirmFormat asks before a format change rebuilds a built draft:
 // rebuild applies it, cancel puts the choice back.
 func (v *hscView) confirmFormat(to string, rebuild, cancel func()) {
-	msg := text.Wrapping(fmt.Sprintf(common.HSCFormatChangeFormat, to))
-	d := dialog.NewCustomConfirm(common.HSCFormatChangeTitle, common.HSCRebuildConfirm, common.CancelButtonText, msg,
-		func(yes bool) {
-			if yes {
-				rebuild()
-			} else {
-				cancel()
-			}
-		}, v.r.window)
-	d.Resize(fyne.NewSize(460, d.MinSize().Height))
-	d.Show()
+	v.confirmRebuildWith(common.HSCFormatChangeTitle, fmt.Sprintf(common.HSCFormatChangeFormat, to), rebuild, cancel)
 }
 
 // enablePetite offers Petite Finals only with heats. Flights clear the
@@ -1770,11 +1769,7 @@ func (v *hscView) buildDraft() {
 
 // confirmRebuild asks before a rebuild discards the placement.
 func (v *hscView) confirmRebuild() {
-	dialog.ShowConfirm(common.HSCRebuildTitle, common.HSCRebuildMessage, func(yes bool) {
-		if yes {
-			v.buildDraft()
-		}
-	}, v.r.window)
+	v.confirmRebuildWith(common.HSCRebuildTitle, common.HSCRebuildMessage, v.buildDraft, nil)
 }
 
 // export writes the next version of the heat sheet beside the draft. The
