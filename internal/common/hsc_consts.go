@@ -263,3 +263,49 @@ var HSCFilterGenders = []string{HSCFilterAllGenders, HSCFilterWomen, HSCFilterMe
 // HSCDraftExtensions - the file-dialog filter for a draft file
 // (".hsc.json"; the dialog filters on the last extension).
 var HSCDraftExtensions = []string{".json"}
+
+// HSCHelpItem is one control in a help list: its name as shown, and what it
+// is for.
+type HSCHelpItem struct {
+	Name, What string
+}
+
+// HSCHelpSection is a group of controls in a help list.
+type HSCHelpSection struct {
+	Title, Intro string
+	Items        []HSCHelpItem
+}
+
+// The Draft tab's help: its buttons, grouped as they sit on the tab.
+const (
+	HSCDraftHelpButton = "What the buttons do"
+	HSCDraftHelpTitle  = "Draft Tab Buttons"
+)
+
+var HSCDraftHelp = []HSCHelpSection{
+	{Title: "The draft", Items: []HSCHelpItem{
+		{HSCBuildButton, "Places every crew into races from the RC download, the format and the seeds. After this, the draft keeps its placement and you edit it by hand."},
+		{HSCRebuildButton, "Places every crew again from scratch. Use it after a big change to the entries or the format. Your hand edits to the placement are lost."},
+		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
+		{HSCViewByEvent + " / " + HSCViewByRace, "By event lists each event's races together. By race is the running order of the day, and is where you edit."},
+		{HSCFilterAllBoats + " / " + HSCFilterAllGenders, "Shows only one boat size (1x, 2x, 4x, 4+, 8+) and/or gender, whatever the level - handy for seeing which races crews could move between."},
+		{HSCGotoRacePlaceholder, "Type a race number and press Enter to jump to it."},
+	}},
+	{Title: "A race", Intro: "In By race, click a race card (outside its crews) to choose the race.", Items: []HSCHelpItem{
+		{HSCMoveUp + " / " + HSCMoveDown, "Moves the race one place earlier or later in the day. Breaks stay between the same race numbers."},
+		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
+		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
+		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},
+		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},
+		{HSCRedeal, "Places the event's crews again by their seeds, leaving the rest of the draft alone. Use it after changing seeds."},
+		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
+	}},
+	{Title: "A crew", Intro: "In By race, click a crew's cell to choose it.", Items: []HSCHelpItem{
+		{HSCMoveBoat, "Moves the crew to another race and lane. If a crew is already there, the two swap."},
+		{HSCUnplace, "Takes the crew out of its race and sets it aside, to place somewhere else later."},
+		{HSCPlace, "Puts a set-aside crew into the empty lane you chose."},
+		{HSCSetPlaceholder, "Writes one \"place from race\" lane by hand (say 4th from Heat 2), when Fill From Heats doesn't cover it."},
+		{HSCExhibitionToggle, "The crew races but takes no place: the sheet prints EXH. Same as on the Entries tab."},
+		{HSCScratchedToggle, "The crew isn't racing but keeps its lane: the sheet prints SCR. Same as on the Entries tab."},
+	}},
+}

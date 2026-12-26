@@ -1648,7 +1648,7 @@ func TestFindEntries(t *testing.T) {
 func TestHSCEntriesFind(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	loadTestRegatta(t, v) // W-Jr-1x: 11 Lakeside Crew A. Stone, 12 Hillview, 13 Hillview (RC scratch); M-2x: 21 Lakeside Crew
+	loadTestRegatta(t, v)      // W-Jr-1x: 11 Lakeside Crew A. Stone, 12 Hillview, 13 Hillview (RC scratch); M-2x: 21 Lakeside Crew
 	v.seedSplit.list.Select(1) // M-2x on show
 	v.seedFind.SetText("lakeside")
 	if n := v.seedSplit.list.Length(); n != 2 {
@@ -1752,5 +1752,62 @@ func TestHSCEntriesFindCap(t *testing.T) {
 	v.seedFind.SetText("rower")
 	if got := detailText(v.seedSplit); !strings.HasPrefix(got, fmt.Sprintf(`%d of %d shown for "rower"`, findMax, findMax+5)) {
 		t.Errorf("capped title = %q", got)
+	}
+}
+
+// The Draft tab's help covers every button on the tab and in its edit bar,
+// by the label it shows.
+func TestHSCDraftHelpCoversButtons(t *testing.T) {
+	_, v := draftEditWindow(t)
+	var names []string
+	for _, s := range common.HSCDraftHelp {
+		for _, it := range s.Items {
+			names = append(names, it.Name)
+			if it.What == "" {
+				t.Errorf("%q has no description", it.Name)
+			}
+		}
+	}
+	inHelp := func(label string) bool {
+		for _, n := range names {
+			if n == label || strings.HasPrefix(n, label+" / ") || strings.HasSuffix(n, " / "+label) {
+				return true
+			}
+		}
+		return false
+	}
+	var buttons []*widget.Button
+	buttons = append(buttons, v.buildButton, v.rebuildButton, v.exportButton, v.edit.place, v.edit.placeholder)
+	buttons = append(buttons, v.edit.race...)
+	buttons = append(buttons, v.edit.lane...)
+	for _, b := range buttons {
+		if !inHelp(b.Text) {
+			t.Errorf("button %q isn't in the help", b.Text)
+		}
+	}
+	for _, c := range []*widget.Check{v.edit.exh, v.edit.scr} {
+		if !inHelp(c.Text) {
+			t.Errorf("check %q isn't in the help", c.Text)
+		}
+	}
+	for _, o := range v.draftView.Options {
+		if !inHelp(o) {
+			t.Errorf("view %q isn't in the help", o)
+		}
+	}
+
+	v.showDraftHelp()
+	top := v.r.window.Canvas().Overlays().Top()
+	if top == nil {
+		t.Fatal("no help dialog")
+	}
+	found := false
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		if l.Text == common.HSCFillFromHeats {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("the help dialog doesn't list Fill From Heats")
 	}
 }
