@@ -150,21 +150,31 @@ type Lane struct {
 	// Placeholder marks a later-round lane not yet filled: its School is a
 	// place, not a boat.
 	Placeholder bool `json:"placeholder,omitempty"`
+	// Event is the boat's own event when it races in another event's race
+	// - merged in, or moved there - and "" otherwise. The sheet prints it in
+	// the info row, as RDs have, which the app's reader takes as the boat's
+	// event. Worked out each time the draft is made, never stored.
+	Event string `json:"-"`
 }
 
-// InfoText is the lane's info row as the sheet prints it: the info, with
-// "EXH" after it for an exhibition boat; just "SCR" for a
+// InfoText is the lane's info row as the sheet prints it: the seed, the
+// boat's own event when it races in another's ("2 M-2x"), then "EXH" for
+// an exhibition boat; just "SCR" for a
 // scratched one.
 func (l Lane) InfoText() string {
-	switch {
-	case l.Scratched:
+	if l.Scratched {
 		return scratchedWord
-	case l.Exhibition && l.Info != "":
-		return l.Info + " " + exhibitionWord
-	case l.Exhibition:
-		return exhibitionWord
 	}
-	return l.Info
+	var parts []string
+	for _, p := range []string{l.Info, l.Event} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if l.Exhibition {
+		parts = append(parts, exhibitionWord)
+	}
+	return strings.Join(parts, " ")
 }
 
 // The words the app's heat sheet reader takes as a lane's status - the

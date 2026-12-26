@@ -183,8 +183,10 @@ func (f *File) MoveRace(from, to int) error {
 }
 
 // MergeRaces moves every boat of race from into the empty lanes of race
-// into, centre lanes first, and removes race from. The merged race's class
-// joins both classes by the event wording rule (see MergeClasses).
+// into, centre lanes first, and removes race from. The merged-in event is a
+// child of the race it joins, as RDs merge them: the race keeps its class,
+// and each merged-in boat prints its own class in its info row (see
+// Lane.Event).
 func (f *File) MergeRaces(into, from int) error {
 	if into == from {
 		return fmt.Errorf("hsc: can't merge race %d with itself", into)
@@ -216,7 +218,6 @@ func (f *File) MergeRaces(into, from int) error {
 	for i, l := range boats {
 		dst.Lanes[free[i]] = l
 	}
-	dst.Class = MergeClasses(dst.Class, src.Class)
 	f.removeRace(from)
 	return nil
 }

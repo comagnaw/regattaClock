@@ -150,6 +150,21 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, r.Number)
 		}
 	}
+	// A boat racing in another event's race carries its own event's class.
+	classOf := map[int]string{}
+	for _, ev := range f.Regatta.Events {
+		for _, e := range ev.Entries {
+			classOf[e.ID] = ev.Class
+		}
+	}
+	for i := range d.Races {
+		for l := range d.Races[i].Lanes {
+			lane := &d.Races[i].Lanes[l]
+			if c := classOf[lane.EntryID]; lane.EntryID != 0 && c != "" && c != d.Races[i].Class {
+				lane.Event = c
+			}
+		}
+	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	return d, nil

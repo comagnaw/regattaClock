@@ -406,8 +406,13 @@ the same HSC window.
    app?** *(Since 2026-12-23 on the main path, not a last option.)*
    - *Build:* edits in the Draft tab's split view, on the saved draft:
      - move a boat to another lane or race, and swap two boats;
-     - merge small events into one race, named by the event wording rule
-       (`M-2/Jr-4+`, `W-1x & M-1x`), and split a race again;
+     - merge small events into one race, and split a race again. *Decided
+       (author, 2026-12-24):* the merged-in event is a child of the race it
+       joins, as RDs merge them (one boat left, or to shorten the day): the
+       race keeps its class, and each merged-in boat prints its own class
+       in its info row ("M-2x", "2 M-2x EXH"), which the app's reader takes
+       as that boat's event. The same applies to any boat moved into
+       another event's race;
      - reorder races, and add or remove a race;
      - re-deal one event from its current seeds;
      - breaks and center changes, as on Format & Times today.
@@ -449,6 +454,59 @@ the same HSC window.
      can't be done in the app.
    - *Passes if:* Al Urquia's real sheet can be reproduced, and the HSC
      finds it no slower than Excel.
+   - *Built (2026-12-24, PoC branch):* the edit model and the Entries tab
+     (3a), the two Draft views (3b, part 1), and the Draft tab edits (3b).
+     In By race, clicking a race card chooses the race and clicking a
+     crew's cell chooses that crew; an edit bar acts on the choice:
+     - race: **Move Up / Down**, **Add Race After…**, **Relabel…**,
+       **Merge Into…** (the chosen race into the one named), **Remove Race…** (only without crews), **Re-deal
+       Event…**;
+     - crew: **Move / Swap…** (to a race and lane), **Unplace**, and
+       **Place…** an unplaced crew in an empty lane. Unplaced crews are
+       counted in the Draft band.
+
+     An edit on a draft that isn't built offers to build it first. After
+     an edit the draft is saved, and the race (and crew) stay chosen and
+     in view; breaks and center changes follow the races they sit
+     between.
+   - *Parked (author, 2026-12-24): merging more crews than one race holds.*
+     Today **Merge Into…** refuses when the chosen race's crews won't fit
+     in the target race's free lanes; that protection stays for now. When
+     an RD merges two races whose crews add up to more than six (at most
+     twelve, so always two races), they want the combined field split.
+
+     *Decided so far:*
+     - **Re-deal** the combined field by the Build rule (seeded crews first,
+       spread across the races, centre lanes first; then the unseeded in
+       RC's order), rather than keeping the target race's crews and sending
+       only the overflow on.
+     - **The target event's seeds come first:** at each seed rank its crew
+       is placed before the merged-in event's.
+     - **Re-deal all of the target event's flights** with the newcomers,
+       not just the target race and one new race, so the event stays
+       balanced.
+     - **No Undo** for now.
+
+     *Still open:*
+     - **A straight Final that overflows:** the author's answer reads as
+       "it becomes heats with a Final added after them", that is, the
+       event is re-planned by the progression reference for the combined
+       count (7–12 crews: two heats feeding a Final, plus a Petite Final
+       when used). To confirm.
+     - **An event racing heats:** merging into a heat ripples through the
+       whole progression. The heat's printed rule ("Top 3 to Final")
+       doesn't apply to the merged-in crews, whose race is their final;
+       splitting the heat makes another heat, which changes the rule (three
+       heats send the top two) and the Final's and Petite Final's
+       placeholder lanes; and the re-deal moves seeded crews between heats.
+       Either refuse it, or re-plan the target event as above with the
+       merged-in crews racing in its heats. To decide.
+     - **Lighter manual tools**, for the cases the app shouldn't guess:
+       **Add Race After…** and **Move / Swap…** already let the HSC build a
+       race by hand, one crew at a time by typed race and lane. Proposed:
+       Move / Swap… with a race dropdown and a lane picker, and **Move Crews
+       To…** to send several ticked crews to another race at once, filling
+       its empty lanes centre first.
    - *Later (author, 2026-12-24): hot-dock warnings.* A **hot dock** is an
      athlete racing in two events close together, who has to get off one
      boat and into another. Coaches raise these at the final coaches'

@@ -624,6 +624,8 @@ func detailText(s *eventSplit) string {
 			}
 		case *container.ThemeOverride:
 			walk(w.Content)
+		case *tapCell:
+			walk(w.content)
 		}
 	}
 	walk(s.detail.Content)
@@ -1081,5 +1083,260 @@ func TestRunningListSetsOnlyBreakHeights(t *testing.T) {
 	v.preview()
 	if len(v.draftBarRows) != 0 {
 		t.Errorf("rows with their own height after the break went = %v", v.draftBarRows)
+	}
+}
+
+// draftEditWindow is the test regatta, flights, timed, built, in By race:
+// race 1 W-Jr-1x (lanes 3, 4: entries 11, 12), race 2 M-2x (lane 3: 21),
+// a break after race 1.
+func draftEditWindow(t *testing.T) (*Regatta, *hscView) {
+	t.Helper()
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
+	v.breaks.changed()
+	v.tabs.SelectIndex(3)
+	v.draftView.SetSelected(common.HSCViewByRace)
+	v.buildDraft()
+	return r, v
+}
+
+// entries is each race's lanes 1-6 as RC entry ids, from the saved draft.
+func savedLayout(t *testing.T, v *hscView) [][hsc.Lanes]int {
+	t.Helper()
+	f, err := hsc.LoadFile(v.filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out [][hsc.Lanes]int
+	for _, r := range f.Placed.Races {
+		var ids [hsc.Lanes]int
+		for l := 1; l <= hsc.Lanes; l++ {
+			ids[l-1] = r.Lanes[l].EntryID
+		}
+		out = append(out, ids)
+	}
+	return out
+}
+
+func TestHSCEditBarChoosing(t *testing.T) {
+	_, v := draftEditWindow(t)
+	if v.edit.note.Visible() || !v.edit.root.Objects[0].Visible() {
+		t.Error("edit bar not shown in By race")
+	}
+	// Clicking lane 3 of race 1 chooses that crew.
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	var cells []*tapCell
+	var walk func(fyne.CanvasObject)
+	walk = func(c fyne.CanvasObject) {
+		switch w := c.(type) {
+		case *tapCell:
+			cells = append(cells, w)
+		case *fyne.Container:
+			for _, x := range w.Objects {
+				walk(x)
+			}
+		}
+	}
+	walk(o)
+	if len(cells) != 3*hsc.Lanes {
+		t.Fatalf("clickable cells = %d, want 18", len(cells))
+	}
+	test.Tap(cells[2]) // row 1, lane 3
+	if v.draftRaceNum != 1 || v.draftLane != 3 {
+		t.Fatalf("chosen race %d lane %d, want 1/3", v.draftRaceNum, v.draftLane)
+	}
+	if v.edit.what.Text != "Race #1, lane 3: Lakeside Crew" {
+		t.Errorf("edit bar says %q", v.edit.what.Text)
+	}
+	if v.edit.up.Disabled() == false || v.edit.down.Disabled() || v.edit.remove.Disabled() == false || v.edit.place.Disabled() == false {
+		t.Error("race 1 with crews: Up and Remove should be off, Down on; Place off on a full lane")
+	}
+	// By event: the bar gives way to a note.
+	v.draftView.SetSelected(common.HSCViewByEvent)
+	if !v.edit.note.Visible() || v.edit.root.Objects[0].Visible() {
+		t.Error("edit bar shown in By event")
+	}
+}
+
+func TestHSCEditRaces(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.selectLane(1, 0)
+
+	// Move race 1 down: race 2 is chosen; the break stays after race 1.
+	v.moveRace(+1)(1)
+	if got := savedLayout(t, v); got[0][2] != 21 || got[1][2] != 11 || v.draftRaceNum != 2 {
+		t.Fatalf("after move down: %v, chosen %d", got, v.draftRaceNum)
+	}
+	if !reflect.DeepEqual(savedSettings(t, v).Breaks, []hscGap{{After: 1, Minutes: 20}}) {
+		t.Errorf("a move shifted the break: %v", savedSettings(t, v).Breaks)
+	}
+
+	// Add an empty race after race 1: the break follows to stay between the
+	// same races, in the file, the window and its break rows.
+	v.doAddRace(1, "W-1x", "Final")
+	if s := savedSettings(t, v); len(s.Breaks) != 1 || s.Breaks[0].After != 1 {
+		t.Errorf("break after an add at 1 = %v, want still after race 1", s.Breaks)
+	}
+	if got := savedLayout(t, v); len(got) != 3 || v.draftRaceNum != 2 || v.draft.Races[1].Class != "W-1x" {
+		t.Fatalf("after add: %d races, chosen %d", len(got), v.draftRaceNum)
+	}
+	v.doRelabel(2, "W-1x", "Exhibition Race", "")
+	if v.draft.Races[1].Flight != "Exhibition Race" {
+		t.Errorf("relabel: %+v", v.draft.Races[1])
+	}
+	v.doRemoveRace(2)
+	if got := savedLayout(t, v); len(got) != 2 {
+		t.Errorf("after remove: %d races", len(got))
+	}
+	if rows, err := v.breaks.read(); err != nil || !reflect.DeepEqual(rows, savedSettings(t, v).Breaks) {
+		t.Errorf("break rows %v differ from the file's %v", rows, savedSettings(t, v).Breaks)
+	}
+
+	// From race 2, Merge Into race 1: race 1 takes race 2's crews.
+	v.doMerge(2, 1)
+	// Race 1 is M-2x's (moved down above): it keeps its class, and the
+	// merged-in W-Jr-1x crews print theirs.
+	if got := savedLayout(t, v); len(got) != 1 || v.draftRaceNum != 1 || v.draft.Races[0].Class != "M-2x" ||
+		v.draft.Races[0].Lanes[2].InfoText() != "W-Jr-1x" || v.draft.Races[0].Lanes[3].InfoText() != "" {
+		t.Errorf("after merge: %v, class %q, lanes 2/3 info %q/%q", got, v.draft.Races[0].Class,
+			v.draft.Races[0].Lanes[2].InfoText(), v.draft.Races[0].Lanes[3].InfoText())
+	}
+}
+
+func TestHSCEditCrews(t *testing.T) {
+	_, v := draftEditWindow(t)
+
+	// Unplace 12 (race 1 lane 4), then place it in race 2 lane 1.
+	v.selectLane(1, 4)
+	v.unplaceBoat(1)
+	if v.draft == nil || len(v.draft.Unplaced) != 1 {
+		t.Fatalf("unplaced = %v", v.draft)
+	}
+	if c := v.draftBand.cols; !strings.Contains(fmt.Sprint(c), common.HSCNoteUnplaced) {
+		t.Errorf("band has no Unplaced column: %q", c)
+	}
+	v.selectLane(2, 1)
+	if v.edit.place.Disabled() {
+		t.Error("Place off on an empty lane with a crew unplaced")
+	}
+	v.doPlace(0, hsc.Spot{Race: 2, Lane: 1})
+	if got := savedLayout(t, v); got[1][0] != 12 || len(v.draft.Unplaced) != 0 {
+		t.Fatalf("after place: %v", got)
+	}
+
+	// Move 11 (race 1 lane 3) onto 21 (race 2 lane 3): they swap.
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, "2", "3")
+	if got := savedLayout(t, v); got[0][2] != 21 || got[1][2] != 11 || v.draftRaceNum != 2 || v.draftLane != 3 {
+		t.Errorf("after swap: %v, chosen %d/%d", got, v.draftRaceNum, v.draftLane)
+	}
+	// A bad lane changes nothing.
+	before := savedLayout(t, v)
+	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, "1", "9")
+	if !reflect.DeepEqual(savedLayout(t, v), before) {
+		t.Error("a bad lane moved a crew")
+	}
+
+	// Re-deal W-Jr-1x from seeds: its crews are both in race 2 now, so the
+	// re-deal stays there - 12, seeded, takes lane 3; 11 lane 4.
+	v.settings.Seeds[12] = 1
+	v.save()
+	v.doRedeal(2, 1)
+	if got := savedLayout(t, v); got[1][2] != 12 || got[1][3] != 11 || got[0][2] != 21 {
+		t.Errorf("after re-deal: %v", got)
+	}
+	if twice, missing := v.file.Check(); len(twice)+len(missing) != 0 {
+		t.Errorf("check after edits: twice %v missing %v", twice, missing)
+	}
+}
+
+// Merge Into from an earlier race: race 1 merges into race 2, which keeps
+// its class, becomes race 1, and stays chosen.
+func TestHSCMergeIntoLater(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x (11, 12), race 2 M-2x (21)
+	v.selectLane(1, 0)
+	v.doMerge(1, 2)
+	got := savedLayout(t, v)
+	if len(got) != 1 || v.draftRaceNum != 1 || v.draft.Races[0].Class != "M-2x" {
+		t.Fatalf("after merging race 1 into race 2: %v, chosen %d, class %q", got, v.draftRaceNum, v.draft.Races[0].Class)
+	}
+	if got[0][2] != 21 {
+		t.Errorf("race 2's own crew moved: %v", got[0])
+	}
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		l := v.draft.Races[0].Lanes[lane]
+		if (l.EntryID == 11 || l.EntryID == 12) && l.InfoText() != "W-Jr-1x" {
+			t.Errorf("merged-in crew %d prints %q, want its class", l.EntryID, l.InfoText())
+		}
+	}
+}
+
+// Merge Into's dropdown lists the other races as the running list titles
+// them, starting on the race just before.
+func TestRaceChoices(t *testing.T) {
+	races := []hsc.Race{
+		{Number: 1, Time: "08:00", Class: "M-1x", Flight: "Heat 1"},
+		{Number: 2, Time: "08:07", Class: "M-1x", Flight: "Heat 2"},
+		{Number: 3, Class: "W-2x"},
+	}
+	titles, nums, first := raceChoices(races, 3)
+	if !reflect.DeepEqual(titles, []string{"#1   08:00   M-1x   Heat 1", "#2   08:07   M-1x   Heat 2"}) ||
+		!reflect.DeepEqual(nums, []int{1, 2}) || first != 1 {
+		t.Errorf("choices from race 3 = %q %v first %d", titles, nums, first)
+	}
+	if titles, nums, first := raceChoices(races, 1); nums[0] != 2 || first != 0 || titles[1] != "#3   --:--   W-2x" {
+		t.Errorf("choices from race 1 = %q %v first %d", titles, nums, first)
+	}
+}
+
+// The filter matches boat size and gender, whatever the level.
+func TestDraftFilterMatches(t *testing.T) {
+	for _, c := range []struct {
+		f     draftFilter
+		class string
+		want  bool
+	}{
+		{draftFilter{}, "W-Jr-4+", true},
+		{draftFilter{boat: "1x"}, "M-1x", true},
+		{draftFilter{boat: "1x"}, "M-Jr-1x", true},
+		{draftFilter{boat: "1x"}, "M-N-1x", true},
+		{draftFilter{boat: "1x"}, "M-2x", false},
+		{draftFilter{boat: "4+"}, "W-2-4+", true},
+		{draftFilter{boat: "4+"}, "W-1-4x", false},
+		{draftFilter{gender: "W"}, "W-Jr-8+", true},
+		{draftFilter{gender: "W"}, "M-Jr-8+", false},
+		{draftFilter{boat: "1x", gender: "M"}, "W-1x", false},
+		{draftFilter{boat: "1x", gender: "M"}, "W-1x & M-1x", true},
+		{draftFilter{boat: "1x"}, "Mixed race", false},
+	} {
+		if got := c.f.matches(c.class); got != c.want {
+			t.Errorf("%+v matches %q = %v, want %v", c.f, c.class, got, c.want)
+		}
+	}
+}
+
+// Filtering narrows both lists; breaks go while it's on; All brings
+// everything back.
+func TestHSCDraftFilter(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
+	v.draftBoats.SetSelected("1x")
+	if v.draftSplit.list.Length() != 1 || v.draftEvents[0].class != "W-Jr-1x" {
+		t.Fatalf("1x: events %d", v.draftSplit.list.Length())
+	}
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Number != 1 {
+		t.Errorf("1x: running lines %d (no break, no M-2x)", v.draftRunning.Length())
+	}
+	v.draftBoats.SetSelected(common.HSCFilterAllBoats)
+	v.draftGenders.SetSelected(common.HSCFilterMen)
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Class != "M-2x" {
+		t.Errorf("men: running lines %d", v.draftRunning.Length())
+	}
+	v.draftGenders.SetSelected(common.HSCFilterAllGenders)
+	if v.draftRunning.Length() != 3 || v.draftSplit.list.Length() != 2 {
+		t.Errorf("all: running %d, events %d", v.draftRunning.Length(), v.draftSplit.list.Length())
 	}
 }

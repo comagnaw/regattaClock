@@ -130,11 +130,55 @@ const (
 	HSCScheduleIgnored       = "Ignored"
 	HSCScheduleIgnoredDetail = "no such race"
 
+	// Draft tab edits (By race): a bar above the running list, acting on the
+	// race or crew chosen in it.
+	HSCEditNothing         = "Click a race to edit it, or a crew in a race to move it."
+	HSCEditRaceFormat      = "Race #%d"
+	HSCEditLaneFormat      = "Race #%d, lane %d: %s"
+	HSCEditEmptyLaneFormat = "Race #%d, lane %d (empty)"
+	HSCEditByEventNote     = "Switch to By race to edit the draft."
+	HSCMoveUp              = "Move Up"
+	HSCMoveDown            = "Move Down"
+	HSCAddRace             = "Add Race After..."
+	HSCRelabel             = "Relabel..."
+	HSCMergeInto           = "Merge Into..."
+	HSCRemoveRace          = "Remove Race..."
+	HSCRedeal              = "Re-deal Event..."
+	HSCMoveBoat            = "Move / Swap..."
+	HSCUnplace             = "Unplace"
+	HSCPlace               = "Place..."
+	HSCClassLabel          = "Class"
+	HSCRoundLabel          = "Round"
+	HSCRuleLabel           = "Advance rule"
+	HSCToRaceLabel         = "To race #"
+	HSCToLaneLabel         = "Lane"
+	HSCMergeIntoLabel      = "Into race #"
+	HSCBoatLabel           = "Crew"
+	HSCApply               = "Apply"
+	HSCBuildFirstTitle     = "Build the Draft?"
+	HSCBuildFirstMessage   = "Edits work on a built draft. Build it now from the settings?"
+	HSCRemoveRaceTitle     = "Remove Race?"
+	HSCRemoveRaceFormat    = "Remove race #%d? It must hold no crews."
+	HSCRedealTitle         = "Re-deal Event?"
+	HSCRedealFormat        = "Place %s's crews again from their seeds? Changes made to that event's lanes are lost; the rest of the draft stays."
+	HSCNoUnplaced          = "No crews are unplaced."
+	HSCPlaceNeedsEmpty     = "Choose an empty lane to place a crew in."
+	HSCBadRaceNumber       = "%q isn't a race number."
+	HSCBadLaneNumber       = "%q isn't a lane from 1 to 6."
+	HSCUnplacedItemFormat  = "%s - %s (%s)" // school, rower, event
+	HSCNoteUnplaced        = "Unplaced"
+	HSCNoteUnplacedDetail  = "Place... to put back"
+
 	// Format & Times when the draft is built.
 	HSCFormatPlacedNote = "The draft is built, so flights or heats and Petite Finals no longer change it; the times still do. To change the format, rebuild the draft on the Draft tab."
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to race #"
+	HSCFilterAllBoats       = "All boats"
+	HSCFilterAllGenders     = "All"
+	HSCFilterWomen          = "Women"
+	HSCFilterMen            = "Men"
+	HSCFilterMoveNote       = "Filtered: Move Up / Down moves a race one place in the full order."
 	HSCViewByEvent          = "By event"
 	HSCViewByRace           = "By race"
 	HSCRaceItemFormat       = "#%d   %s   %s" // number, time, class
@@ -191,6 +235,13 @@ const (
 
 // HSCSchoolListExtensions - the file-dialog filter for the HSC's school list.
 var HSCSchoolListExtensions = []string{".json"}
+
+// HSCFilterBoats - the Draft tab's boat filter: every race of that boat
+// size, whatever its level (1st, 2nd, Jr, N...).
+var HSCFilterBoats = []string{HSCFilterAllBoats, "1x", "2x", "4x", "4+", "8+"}
+
+// HSCFilterGenders - the Draft tab's gender filter.
+var HSCFilterGenders = []string{HSCFilterAllGenders, HSCFilterWomen, HSCFilterMen}
 
 // HSCDraftExtensions - the file-dialog filter for a draft file
 // (".hsc.json"; the dialog filters on the last extension).
