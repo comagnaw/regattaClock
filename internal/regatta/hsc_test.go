@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
@@ -25,6 +26,7 @@ import (
 	"github.com/comagnaw/regattaClock/internal/regattacentral"
 	"github.com/comagnaw/regattaClock/internal/schools"
 	"github.com/comagnaw/regattaClock/internal/secretstore"
+	"github.com/comagnaw/regattaClock/internal/uitheme"
 )
 
 // A made-up regatta in RC's response shape: two events, one with a
@@ -1809,5 +1811,40 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 	}
 	if !found {
 		t.Error("the help dialog doesn't list Fill From Heats")
+	}
+}
+
+// The chosen crew's lane is outlined in ChosenOutline - yellow on the dark
+// theme - and only that lane.
+func TestHSCChosenLaneOutline(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.selectLane(1, 4)
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	var lines []*canvas.Rectangle
+	var walk func(fyne.CanvasObject)
+	walk = func(c fyne.CanvasObject) {
+		switch w := c.(type) {
+		case *tapCell:
+			for _, x := range w.content.(*fyne.Container).Objects {
+				if r, ok := x.(*canvas.Rectangle); ok {
+					lines = append(lines, r)
+				}
+			}
+		case *fyne.Container:
+			for _, x := range w.Objects {
+				walk(x)
+			}
+		}
+	}
+	walk(o)
+	if len(lines) != 3*hsc.Lanes {
+		t.Fatalf("lane borders = %d", len(lines))
+	}
+	for i, l := range lines {
+		chosen := i%hsc.Lanes == 3
+		if (l.StrokeColor == uitheme.ChosenOutline()) != chosen || (l.StrokeWidth == 2) != chosen {
+			t.Errorf("cell %d: stroke %v width %v, chosen %v", i, l.StrokeColor, l.StrokeWidth, chosen)
+		}
 	}
 }

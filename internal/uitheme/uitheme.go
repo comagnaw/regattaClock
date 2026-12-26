@@ -154,6 +154,21 @@ func Color(name fyne.ThemeColorName) color.Color {
 	return s.Theme().Color(name, s.ThemeVariant())
 }
 
+// ChosenOutline - the outline of the thing chosen in a list whose selection
+// is already drawn in the accent blue (a crew's lane on a chosen race
+// card): BannerAmber on the dark theme, where a blue outline is lost on the
+// blue selection; the accent on the light theme, where it stands out.
+func ChosenOutline() color.Color {
+	return chosenOutline(liveVariant())
+}
+
+func chosenOutline(variant fyne.ThemeVariant) color.Color {
+	if variant == theme.VariantLight {
+		return LogoWaterBlue
+	}
+	return BannerAmber
+}
+
 // FullBleed - stretch o out to the window edges. The window canvas insets all
 // content by theme.Padding() on every side (glCanvas is created padded), so a
 // coloured band otherwise stops a few pixels short and leaks the window colour
