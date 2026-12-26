@@ -2223,3 +2223,70 @@ func TestMoveSlotsAndPlural(t *testing.T) {
 		t.Error("plural")
 	}
 }
+
+// eventRounds describes each class's races by round.
+func TestEventRounds(t *testing.T) {
+	races := []hsc.Race{
+		{Class: "W-2x", Flight: "Heat 1"}, {Class: "W-2x", Flight: "Heat 2"}, {Class: "M-1x"},
+		{Class: "W-2x", Flight: "Semi Final 1"}, {Class: "W-2x", Flight: "Semi Final 2"}, {Class: "W-2x", Flight: "Final"},
+	}
+	got := eventRounds(races)
+	if got["W-2x"] != "2 Heats, 2 Semi Finals, Final" || got["M-1x"] != "1 race" {
+		t.Errorf("rounds = %q", got)
+	}
+}
+
+// The event order: before a build the draft follows each move; after, the
+// order waits for a rebuild, which keeps seeds and applies it.
+func TestHSCEventOrder(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v) // W-Jr-1x (event 1), M-2x (event 2)
+	v.split.SetSelected(common.HSCFlights)
+	o := v.order
+	if o.list.Length() != 2 || o.events[0].Class != "W-Jr-1x" || o.rounds["W-Jr-1x"] != "1 race" {
+		t.Fatalf("order = %v, rounds %v", o.events, o.rounds)
+	}
+	for _, b := range o.buttons {
+		if !b.Disabled() {
+			t.Error("move buttons on with no event chosen")
+		}
+	}
+	o.list.Select(1) // M-2x
+	if !o.buttons[1].Disabled() || o.buttons[0].Disabled() {
+		t.Error("the last event: Up should be on, Down off")
+	}
+	test.Tap(o.buttons[2]) // To Top
+	if got := savedSettings(t, v).EventOrder; !reflect.DeepEqual(got, []int{2, 1}) {
+		t.Errorf("saved order = %v", got)
+	}
+	v.preview()
+	if v.draft.Races[0].Class != "M-2x" || o.built.Visible() {
+		t.Errorf("before a build: first race %q, rebuild prompt %v", v.draft.Races[0].Class, o.built.Visible())
+	}
+
+	// Built: a move waits for a rebuild; the rebuild applies it.
+	v.settings.Seeds[12] = 1
+	v.save()
+	v.buildDraft()
+	o.list.Select(1) // W-Jr-1x now
+	test.Tap(o.buttons[2])
+	if !o.built.Visible() || !o.rebuild.Visible() {
+		t.Error("no rebuild prompt after changing a built draft's order")
+	}
+	v.preview()
+	if v.draft.Races[0].Class != "M-2x" {
+		t.Errorf("built draft changed before the rebuild: %q", v.draft.Races[0].Class)
+	}
+	v.buildDraft()
+	v.preview()
+	if v.draft.Races[0].Class != "W-Jr-1x" || o.built.Visible() || savedSettings(t, v).Seeds[12] != 1 {
+		t.Errorf("after rebuild: first %q, prompt %v, seeds %v", v.draft.Races[0].Class, o.built.Visible(), savedSettings(t, v).Seeds)
+	}
+
+	// Reset: RC's order.
+	v.resetEventOrder()
+	if savedSettings(t, v).EventOrder != nil || o.events[0].Class != "W-Jr-1x" {
+		t.Errorf("after reset: %v", savedSettings(t, v).EventOrder)
+	}
+}

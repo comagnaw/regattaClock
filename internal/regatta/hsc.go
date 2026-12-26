@@ -87,6 +87,9 @@ type hscView struct {
 	// a wide window.
 	seedRowBg *canvas.Rectangle
 
+	// order is the Format & Times tab's event order.
+	order *eventOrder
+
 	// Format & Times tab.
 	split      *widget.RadioGroup
 	placedNote *widget.Label // shown once the draft is built
@@ -926,6 +929,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.schedule = newInfoBand()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
+	v.order = v.newEventOrder()
 	v.loadFormatFields()
 
 	// The schedule band stays pinned above the scrolling fields, so it is in
@@ -947,6 +951,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		text.NoteWrapping(common.HSCTimesNote),
 		v.breaks.content(),
 		v.centers.content(),
+		widget.NewSeparator(),
+		v.order.root,
 	)))
 	return v.schedule.parent
 }
@@ -987,6 +993,7 @@ func (v *hscView) refreshSchedule() {
 	if v.schedule == nil {
 		return
 	}
+	defer v.fillEventOrder() // its race counts follow the settings too
 	var d *hsc.Draft
 	var err error
 	if v.file != nil && v.settings.Split != "" {
@@ -1763,6 +1770,10 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
+	if v.order != nil {
+		v.order.changed = false // the order on show is the one built
+		v.fillEventOrder()
+	}
 	v.writeFile()
 	v.applyPlaced()
 	v.preview()

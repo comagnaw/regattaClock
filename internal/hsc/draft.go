@@ -38,6 +38,10 @@ type Options struct {
 	// just doesn't take a place, which the app's results already handle.
 	Exhibition, Scratched map[int]bool
 
+	// EventOrder orders the events by RC event id (see Settings.EventOrder);
+	// nil keeps RC's order.
+	EventOrder []int
+
 	// Heats chooses how an event with more boats than lanes is split, a
 	// choice the HSC makes per regatta:
 	//
@@ -254,7 +258,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		return race
 	}
 
-	for _, ev := range r.Events {
+	for _, ev := range OrderEvents(r.Events, opts.EventOrder) {
 		var racing []Entry
 		for _, e := range ev.Entries {
 			if e.Scratched {

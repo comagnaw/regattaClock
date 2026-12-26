@@ -37,6 +37,10 @@ type Settings struct {
 	// the draft). They follow the boat wherever it is placed.
 	Exhibition map[int]bool `json:"exhibition,omitempty"`
 	Scratched  map[int]bool `json:"scratched,omitempty"`
+	// EventOrder is the order the HSC puts the events in, by RC event id:
+	// Build lays out first rounds, then semi-finals, then finals in it.
+	// Events not in it follow in RC's order. Empty is RC's order.
+	EventOrder []int `json:"eventOrder,omitempty"`
 }
 
 // Gap is a break, or a center change, after a race.
@@ -65,6 +69,7 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		Seeds:      s.Seeds,
 		Exhibition: s.Exhibition,
 		Scratched:  s.Scratched,
+		EventOrder: s.EventOrder,
 		Heats:      s.Split == SplitHeats,
 		FirstStart: strings.TrimSpace(s.FirstStart),
 		Center:     time.Duration(s.CenterMinutes()) * time.Minute,
@@ -80,4 +85,31 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		o.Breaks = append(o.Breaks, Break{After: g.After, Length: time.Duration(g.Minutes) * time.Minute})
 	}
 	return o, nil
+}
+
+// OrderEvents is events in order, by RC event id: those order names first,
+// in its order, then the rest in their own order. Ids order names that
+// aren't events are skipped.
+func OrderEvents(events []Event, order []int) []Event {
+	if len(order) == 0 {
+		return events
+	}
+	at := map[int]int{}
+	for i, ev := range events {
+		at[ev.ID] = i
+	}
+	used := map[int]bool{}
+	out := make([]Event, 0, len(events))
+	for _, id := range order {
+		if i, ok := at[id]; ok && !used[id] {
+			used[id] = true
+			out = append(out, events[i])
+		}
+	}
+	for _, ev := range events {
+		if !used[ev.ID] {
+			out = append(out, ev)
+		}
+	}
+	return out
 }

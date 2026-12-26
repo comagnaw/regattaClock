@@ -510,6 +510,22 @@ the same HSC window.
        semi-finals and finals are spread across the day on purpose.
      - Move To… edits are lost on a rebuild, like other Draft-tab edits.
 
+     **Event order** (author, 2026-12-26), on Format & Times, is the plan
+     for the day; Move To… fine-tunes it after a build.
+     - The list shows each event with the races it gets as the settings
+       stand ("4 Heats, 2 Semi Finals, Final"). **Move Up / Down**, **To
+       Top / To Bottom** and **Reset to RC Order** reorder it.
+     - Build lays out every event's first round in this order, then the
+       semi-finals, then the finals, each in this order, so an event moved
+       to the top leads each block.
+     - It is a setting (RC event IDs in the draft file), so a rebuild keeps
+       it, as it keeps the seeds. Events not in it (one a re-sync adds)
+       follow in RC's order.
+     - Before a build the draft follows each move at once. On a built
+       draft the order is saved, and a note with a **Rebuild Draft…**
+       button says it applies on a rebuild. One rebuild after several
+       moves, rather than a prompt for every move.
+
      For the coaches' meeting (author, 2026-12-26), a coach's "we're
      scratching" or "that's an exhibition" takes one step:
      - **On the Draft tab:** when a crew is chosen, the edit bar's crew row
