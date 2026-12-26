@@ -79,7 +79,7 @@ type hscView struct {
 	// seedFind searches the crews; while it does, seedShown is the events
 	// with a match (indexes into regatta.Events, else all of them), and
 	// seedMatches what it found.
-	seedFind    *widget.Entry
+	seedFind    *focusEntry
 	seedShown   []int
 	seedMatches []entryMatch
 	// seedRowBg is the highlight behind the entry row last worked on - its
@@ -577,7 +577,7 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	)
 	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
 	v.seedNote = text.NoteWrapping(common.HSCSeedsNote)
-	v.seedFind = widget.NewEntry()
+	v.seedFind = newFocusEntry(nil)
 	v.seedFind.SetPlaceHolder(common.HSCFindPlaceholder)
 	v.seedFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.seedFind.SetText("") })
 	v.seedFind.OnChanged = func(string) { v.fillSeeds() }
@@ -605,6 +605,7 @@ func (v *hscView) fillSeeds() {
 		v.seedSplit.list.UnselectAll()
 		v.seedSplit.list.Refresh()
 		v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
+		v.chainSeeds(nil)
 		return
 	}
 	if v.seedEvent >= len(v.regatta.Events) {
@@ -658,6 +659,7 @@ func (v *hscView) showMatches(query string) {
 	query = strings.TrimSpace(query)
 	if len(v.seedMatches) == 0 {
 		v.seedSplit.show(text.Wrapping(fmt.Sprintf(common.HSCNoMatchesFormat, query)))
+		v.chainSeeds(nil)
 		return
 	}
 	ctlSize := v.entryControls(0).MinSize()
@@ -670,11 +672,13 @@ func (v *hscView) showMatches(query string) {
 	if len(shown) > findMax {
 		shown = shown[:findMax]
 	}
+	var seeds []*focusEntry
 	for _, m := range shown {
 		bg := entryRowBg()
 		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
 		if !m.entry.Scratched {
 			ctl = v.entryControlsFor(m.entry.ID, func() { v.highlightSeedRow(bg) })
+			seeds = append(seeds, seedOf(ctl))
 		}
 		rows.Add(container.NewStack(bg, row(text.Truncating(v.regatta.Events[m.event].Class), text.Truncating(m.school), text.Truncating(m.entry.Stroke), ctl)))
 	}
@@ -683,6 +687,7 @@ func (v *hscView) showMatches(query string) {
 		title = fmt.Sprintf(common.HSCMatchesCappedFmt, findMax, len(v.seedMatches), query)
 	}
 	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.chainSeeds(seeds)
 }
 
 // showSeedEvent fills the right pane with the chosen event's entries.
@@ -702,6 +707,7 @@ func (v *hscView) showSeedEvent() {
 		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
+	var seeds []*focusEntry
 	for _, e := range sortedEntries(ev.Entries, v.sheetSchool) {
 		school := v.sheetSchool(e.School)
 		bg := entryRowBg()
@@ -710,6 +716,7 @@ func (v *hscView) showSeedEvent() {
 			scratched++
 		} else {
 			ctl = v.entryControlsFor(e.ID, func() { v.highlightSeedRow(bg) })
+			seeds = append(seeds, seedOf(ctl))
 		}
 		rows.Add(container.NewStack(bg, row(text.Truncating(school), text.Truncating(e.Stroke), ctl)))
 	}
@@ -718,6 +725,7 @@ func (v *hscView) showSeedEvent() {
 		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 	}
 	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.chainSeeds(seeds)
 }
 
 // entryRowBg is an entry row's highlight, clear until the row is worked on.
@@ -740,10 +748,79 @@ func (v *hscView) highlightSeedRow(bg *canvas.Rectangle) {
 }
 
 // focusEntry is an Entry that says when it gains focus - clicked or
-// tabbed into.
+// tabbed into - and hands the Up and Down arrows to onUp and onDown, when
+// set, to move between rows.
 type focusEntry struct {
 	widget.Entry
-	onFocus func()
+	onFocus      func()
+	onUp, onDown func()
+}
+
+// TypedKey moves to the row above or below on Up or Down; other keys edit
+// the field as usual.
+func (e *focusEntry) TypedKey(k *fyne.KeyEvent) {
+	switch {
+	case k.Name == fyne.KeyUp && e.onUp != nil:
+		e.onUp()
+	case k.Name == fyne.KeyDown && e.onDown != nil:
+		e.onDown()
+	default:
+		e.Entry.TypedKey(k)
+	}
+}
+
+// chainSeeds links the seed fields of the rows on show, top to bottom: Up
+// and Down move to the field above or below, and Enter to the one below,
+// each brought into view; the last stays put. Down or Enter in the Find
+// box goes to the first, and Up from the first back to the Find box.
+func (v *hscView) chainSeeds(seeds []*focusEntry) {
+	focus := func(i int) func() {
+		return func() {
+			if i == -1 && v.seedFind != nil {
+				v.r.window.Canvas().Focus(v.seedFind)
+				return
+			}
+			if i < 0 || i >= len(seeds) {
+				return
+			}
+			v.r.window.Canvas().Focus(seeds[i])
+			if i == 0 { // the top: the title and headings come back too
+				v.seedSplit.detail.ScrollToTop()
+				return
+			}
+			scrollIntoView(v.seedSplit.detail, seeds[i])
+		}
+	}
+	for i, s := range seeds {
+		s.onUp, s.onDown = focus(i-1), focus(i+1)
+		s.OnSubmitted = func(string) { focus(i + 1)() }
+	}
+	if v.seedFind != nil {
+		v.seedFind.onDown = focus(0)
+		v.seedFind.OnSubmitted = func(string) { focus(0)() }
+	}
+}
+
+// scrollIntoView scrolls s, if need be, so o is in view.
+func scrollIntoView(s *container.Scroll, o fyne.CanvasObject) {
+	d := fyne.CurrentApp().Driver()
+	top := d.AbsolutePositionForObject(o).Y - d.AbsolutePositionForObject(s).Y
+	bottom := top + o.Size().Height
+	switch {
+	case top < 0:
+		s.Offset.Y += top
+	case bottom > s.Size().Height:
+		s.Offset.Y += bottom - s.Size().Height
+	default:
+		return
+	}
+	s.Offset.Y = max(s.Offset.Y, 0)
+	s.Refresh()
+}
+
+// seedOf is the seed field in an entry's controls.
+func seedOf(controls fyne.CanvasObject) *focusEntry {
+	return controls.(*fyne.Container).Objects[0].(*fyne.Container).Objects[0].(*focusEntry)
 }
 
 func newFocusEntry(onFocus func()) *focusEntry {

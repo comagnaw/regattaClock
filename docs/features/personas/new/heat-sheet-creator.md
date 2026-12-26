@@ -515,6 +515,13 @@ the same HSC window.
      is highlighted across the window, so the eye can follow it from the
      school to the controls.
 
+     Keys on the Entries tab: **Up** and **Down** move between the seed
+     fields, and **Enter** moves down, as in a spreadsheet; the pane
+     scrolls to keep the field in view. **Down** or **Enter** in the Find
+     box goes to the first result's seed, and **Up** from the top seed goes
+     back to Find. **Tab** steps through a row's seed, Exhibition and
+     Scratched, and **Space** ticks a focused box (both Fyne's own).
+
      An edit on a draft that isn't built offers to build it first. After
      an edit the draft is saved, and the race (and crew) stay chosen and
      in view; breaks and center changes follow the races they sit
