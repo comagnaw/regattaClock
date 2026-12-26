@@ -509,6 +509,12 @@ the same HSC window.
          controls, up to 60.
        - Clearing the box brings back the full list.
 
+     The Entries tab lists an event's crews by school name, then stroke;
+     the event itself keeps RC's order, which Build deals unseeded crews
+     in. The row being worked on (its seed field focused, or a box ticked)
+     is highlighted across the window, so the eye can follow it from the
+     school to the controls.
+
      An edit on a draft that isn't built offers to build it first. After
      an edit the draft is saved, and the race (and crew) stay chosen and
      in view; breaks and center changes follow the races they sit

@@ -435,7 +435,33 @@ func findEntries(events []hsc.Event, school func(string) string, query string) [
 			}
 		}
 	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].event != out[j].event {
+			return out[i].event < out[j].event
+		}
+		return schoolLess(out[i].school, out[i].entry.Stroke, out[j].school, out[j].entry.Stroke)
+	})
 	return out
+}
+
+// sortedEntries is an event's entries in school order, by the sheet's name
+// for the school: how the Entries tab lists them. The event keeps RC's
+// order, which Build deals unseeded crews in.
+func sortedEntries(entries []hsc.Entry, school func(string) string) []hsc.Entry {
+	out := append([]hsc.Entry(nil), entries...)
+	sort.SliceStable(out, func(i, j int) bool {
+		return schoolLess(school(out[i].School), out[i].Stroke, school(out[j].School), out[j].Stroke)
+	})
+	return out
+}
+
+// schoolLess orders crews by school, ignoring case, then by stroke.
+func schoolLess(schoolA, strokeA, schoolB, strokeB string) bool {
+	a, b := strings.ToLower(schoolA), strings.ToLower(schoolB)
+	if a != b {
+		return a < b
+	}
+	return strings.ToLower(strokeA) < strings.ToLower(strokeB)
 }
 
 // findActive reports whether query is long enough to search.

@@ -821,7 +821,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	before := v.file.Placed.Races[0].Lanes
 	v.seedSplit.list.Select(0)
 	row := v.entryControls(12).(*fyne.Container).Objects
-	row[0].(*fyne.Container).Objects[0].(*widget.Entry).SetText("1")
+	row[0].(*fyne.Container).Objects[0].(*focusEntry).SetText("1")
 	row[1].(*widget.Check).SetChecked(true)                                           // exhibition
 	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(true) // scratched
 	if s := savedSettings(t, v); s.Seeds[12] != 1 || !s.Exhibition[12] || !s.Scratched[11] {
@@ -1872,5 +1872,107 @@ func TestHSCWindowWordmark(t *testing.T) {
 	}
 	if got := img.MinSize(); got != fyne.NewSize(treeWordmarkWidth, treeWordmarkHeight) {
 		t.Errorf("wordmark size = %v, want the race tree's %vx%v", got, treeWordmarkWidth, treeWordmarkHeight)
+	}
+}
+
+// The Entries tab lists an event's crews by school, then stroke.
+func TestSortedEntries(t *testing.T) {
+	entries := []hsc.Entry{
+		{ID: 1, School: "lakeside", Stroke: "B. Two"},
+		{ID: 2, School: "Hillview", Stroke: "Z. Last"},
+		{ID: 3, School: "Lakeside", Stroke: "A. One"},
+		{ID: 4, School: "RC Name", Stroke: "C. Three"},
+	}
+	sheet := func(rc string) string {
+		if rc == "RC Name" {
+			return "Academy" // the sheet's name sorts it first
+		}
+		return rc
+	}
+	var got []int
+	for _, e := range sortedEntries(entries, sheet) {
+		got = append(got, e.ID)
+	}
+	if !reflect.DeepEqual(got, []int{4, 2, 3, 1}) {
+		t.Errorf("order = %v, want 4 2 3 1", got)
+	}
+	if entries[0].ID != 1 {
+		t.Error("sortedEntries reordered the event itself")
+	}
+}
+
+// entryRows are the Entries tab's right-pane rows: each one's highlight and
+// its seed field and boxes.
+func entryRows(v *hscView) (bgs []*canvas.Rectangle, seeds []*focusEntry, checks [][]*widget.Check) {
+	var walk func(fyne.CanvasObject, int)
+	walk = func(o fyne.CanvasObject, row int) {
+		switch w := o.(type) {
+		case *focusEntry:
+			seeds = append(seeds, w)
+		case *widget.Check:
+			checks[row] = append(checks[row], w)
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c, row)
+			}
+		}
+	}
+	var find func(fyne.CanvasObject)
+	find = func(o fyne.CanvasObject) {
+		c, ok := o.(*fyne.Container)
+		if !ok {
+			return
+		}
+		if len(c.Objects) == 2 {
+			if bg, ok := c.Objects[0].(*canvas.Rectangle); ok {
+				bgs = append(bgs, bg)
+				checks = append(checks, nil)
+				walk(c.Objects[1], len(bgs)-1)
+				return
+			}
+		}
+		for _, x := range c.Objects {
+			find(x)
+		}
+	}
+	find(v.seedSplit.detail.Content)
+	return bgs, seeds, checks
+}
+
+// Working on an entry row - its seed field focused, or a box ticked -
+// highlights the whole row, and only that row.
+func TestHSCEntriesRowHighlight(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v) // W-Jr-1x: Hillview B. Rivers, Hillview C. Marsh (RC scratch), Lakeside Crew A. Stone
+	if got := detailText(v.seedSplit); !strings.Contains(got, "Hillview | B. Rivers") ||
+		strings.Index(got, "B. Rivers") > strings.Index(got, "A. Stone") {
+		t.Errorf("not in school order: %q", got)
+	}
+	v.tabs.SelectIndex(1) // the Entries tab, on show so its fields can take focus
+	bgs, seeds, checks := entryRows(v)
+	if len(bgs) != 3 || len(seeds) != 2 {
+		t.Fatalf("rows %d, seed fields %d", len(bgs), len(seeds))
+	}
+	lit := func() []bool {
+		var out []bool
+		for _, bg := range bgs {
+			out = append(out, bg.FillColor != color.Transparent)
+		}
+		return out
+	}
+	r.window.Canvas().Focus(seeds[1]) // Lakeside Crew, the third row
+	if got := lit(); !reflect.DeepEqual(got, []bool{false, false, true}) {
+		t.Errorf("after focusing Lakeside's seed: %v", got)
+	}
+	if bgs[2].FillColor != uitheme.Color(theme.ColorNameSelection) {
+		t.Errorf("highlight = %v", bgs[2].FillColor)
+	}
+	checks[0][0].SetChecked(true) // Hillview B. Rivers, Exhibition
+	if got := lit(); !reflect.DeepEqual(got, []bool{true, false, false}) {
+		t.Errorf("after ticking Hillview's box: %v", got)
+	}
+	if !v.settings.Exhibition[12] {
+		t.Error("the tick wasn't saved")
 	}
 }
