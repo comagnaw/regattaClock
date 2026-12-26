@@ -592,6 +592,24 @@ func raceTitles(races []hsc.Race) (titles []string, nums []int) {
 	return titles, nums
 }
 
+// moveSlots are the places races can move to: before each race not among
+// them, titled as the running list titles it, then after the last race;
+// befores is the race number each means (len+1 for the end).
+func moveSlots(races []hsc.Race, moving []int) (titles []string, befores []int) {
+	skip := map[int]bool{}
+	for _, n := range moving {
+		skip[n] = true
+	}
+	all, nums := raceTitles(races)
+	for i, n := range nums {
+		if !skip[n] {
+			titles = append(titles, fmt.Sprintf(common.HSCMoveBeforeFormat, all[i]))
+			befores = append(befores, n)
+		}
+	}
+	return append(titles, common.HSCMoveToEnd), append(befores, len(races)+1)
+}
+
 // earlierChoices lists the races before race n for a dropdown, titled as
 // raceChoices titles them, starting on the race just before n.
 func earlierChoices(races []hsc.Race, n int) (titles []string, nums []int, first int) {

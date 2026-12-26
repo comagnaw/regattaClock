@@ -144,8 +144,7 @@ const (
 	HSCEditLaneFormat       = "Race #%d, lane %d: %s"
 	HSCEditEmptyLaneFormat  = "Race #%d, lane %d (empty)"
 	HSCEditByEventNote      = "Switch to By race to edit the draft."
-	HSCMoveUp               = "Move Up"
-	HSCMoveDown             = "Move Down"
+	HSCMoveUpDown           = "Up / Down arrows"
 	HSCAddRace              = "Add Race After..."
 	HSCRelabel              = "Relabel..."
 	HSCMergeInto            = "Merge Into..."
@@ -154,6 +153,14 @@ const (
 	HSCMoveBoat             = "Move / Swap..."
 	HSCUnplace              = "Unplace"
 	HSCPlace                = "Place..."
+	HSCMoveTo               = "Move To..."
+	HSCMoveWhatLabel        = "Move"
+	HSCMoveToLabel          = "To"
+	HSCMoveThisFormat       = "This race only (#%d)"
+	HSCMoveGroupFormat      = "All %s %s - %d races: %s" // class, round (plural), count, numbers
+	HSCMoveBeforeFormat     = "Before %s"                // a race's title
+	HSCMoveToEnd            = "After the last race"
+	HSCMoveOrderWarning     = "%s %s would race before %s %s." // class, later round, class, the round feeding it
 	HSCFillFromHeats        = "Fill From Heats..."
 	HSCFillFromLabel        = "From races"
 	HSCFillFromNote         = "Tick the 2 or 3 heats, or 2 semi-finals, this race takes its crews from. Its lanes get the places in the standard pattern, and the ticked races' advance rule is set to match."
@@ -298,8 +305,9 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCGotoRacePlaceholder, "Type a race number and press Enter to jump to it."},
 	}},
 	{Title: "A race", Intro: "In By race, click a race card (outside its crews) to choose the race.", Items: []HSCHelpItem{
-		{HSCMoveUp + " / " + HSCMoveDown, "Moves the race one place earlier or later in the day. Breaks stay between the same race numbers."},
+		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers."},
 		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
+		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},
 		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},
