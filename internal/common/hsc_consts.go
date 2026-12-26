@@ -187,7 +187,7 @@ const (
 	HSCNoteUnplacedDetail   = "Place... to put back"
 
 	// Format & Times when the draft is built.
-	HSCFormatPlacedNote = "The draft is built, so flights or heats and Petite Finals no longer change it; the times still do. To change the format, rebuild the draft on the Draft tab."
+	HSCFormatPlacedNote = "The draft is built. Changing flights or heats, or Petite Finals, builds it again from your seeds and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to race #"
@@ -206,8 +206,14 @@ const (
 	HSCBreakMinutesFormat   = "%d min"
 	HSCBuildButton          = "Build Draft"
 	HSCRebuildButton        = "Rebuild Draft..."
+	HSCKeptAndLost          = "The draft is built again from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCFormatChangeTitle    = "Change the Format?"
+	HSCFormatChangeFormat   = "The draft is built. Changing to %s builds it again from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCFormatPetiteOn       = "Petite Finals"
+	HSCFormatPetiteOff      = "no Petite Finals"
+	HSCRebuildConfirm       = "Rebuild"
 	HSCRebuildTitle         = "Rebuild the Draft?"
-	HSCRebuildMessage       = "Rebuilding places every boat again from the RegattaCentral download, the format and the seeds. Changes made to the placement are lost."
+	HSCRebuildMessage       = HSCKeptAndLost
 	HSCExportButton         = "Export Heat Sheet"
 	HSCExportedTitle        = "Heat Sheet Exported"
 	HSCExportedFormat       = "Saved %s in %s.\n\nChanges made to it in Excel don't come back into the draft: make them here and export again."
@@ -285,7 +291,7 @@ const (
 var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
 		{HSCBuildButton, "Places every crew into races from the RC download, the format and the seeds. After this, the draft keeps its placement and you edit it by hand."},
-		{HSCRebuildButton, "Places every crew again from scratch. Use it after a big change to the entries or the format. Your hand edits to the placement are lost."},
+		{HSCRebuildButton, "Places every crew again from scratch, from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."},
 		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
 		{HSCViewByEvent + " / " + HSCViewByRace, "By event lists each event's races together. By race is the running order of the day, and is where you edit."},
 		{HSCFilterAllBoats + " / " + HSCFilterAllGenders, "Shows only one boat size (1x, 2x, 4x, 4+, 8+) and/or gender, whatever the level - handy for seeing which races crews could move between."},

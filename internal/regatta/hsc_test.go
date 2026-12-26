@@ -804,10 +804,11 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 		t.Errorf("settings not saved to the file: %+v", s)
 	}
 
-	// Build: the format and seeds lock, Rebuild replaces Build.
+	// Build: the format stays open (a change asks, then rebuilds), the
+	// note says so, and Rebuild replaces Build.
 	v.tabs.SelectIndex(3)
 	v.buildDraft()
-	if v.file.Placed == nil || !v.split.Disabled() || !v.petite.Disabled() || v.placedNote.Hidden {
+	if v.file.Placed == nil || v.split.Disabled() || !v.petite.Disabled() || v.placedNote.Hidden {
 		t.Errorf("after build: placed %v, split disabled %v, note hidden %v", v.file.Placed != nil, v.split.Disabled(), v.placedNote.Hidden)
 	}
 	if v.buildButton.Visible() || !v.rebuildButton.Visible() {
@@ -860,7 +861,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	// Reopening the app opens the draft as it was, with no download.
 	r.startHeatSheetCreator()
 	w := r.heatSheet
-	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || !w.split.Disabled() {
+	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || w.split.Disabled() {
 		t.Fatalf("reopened draft = %+v", w.file)
 	}
 	if !strings.HasPrefix(w.draftStatus.Text, "Draft: Test Spring Regatta.hsc.json - built") {
@@ -2067,4 +2068,80 @@ func TestHSCEntriesKeysScroll(t *testing.T) {
 	if v.seedSplit.detail.Offset.Y != 0 {
 		t.Errorf("back at the top, offset %v", v.seedSplit.detail.Offset.Y)
 	}
+}
+
+// On a built draft, changing flights or heats, or Petite Finals, asks:
+// Rebuild applies it and builds again, keeping seeds and marks; Cancel
+// puts the choice back and leaves the draft alone.
+func TestHSCFormatChangeOnBuiltDraft(t *testing.T) {
+	_, v := draftEditWindow(t) // built with flights: race 1 W-Jr-1x, race 2 M-2x
+	v.settings.Seeds[12] = 1
+	v.markEntry(&v.settings.Exhibition, 11, true) // saves
+	v.preview()
+	v.doAddRace(2, "M-2x", "Extra") // a hand edit: three races
+	if len(v.file.Placed.Races) != 3 {
+		t.Fatalf("races = %d", len(v.file.Placed.Races))
+	}
+	if v.split.Disabled() {
+		t.Fatal("format locked on a built draft")
+	}
+
+	// Cancel: back to Flights, nothing rebuilt.
+	v.split.SetSelected(common.HSCHeats)
+	if got := dialogWidgets[*widget.Label](t, v); len(got) == 0 || !strings.Contains(fmt.Sprint(hscLabelTexts(got)), "Changing to Heats") ||
+		!strings.Contains(fmt.Sprint(hscLabelTexts(got)), "which are kept") {
+		t.Errorf("prompt = %q", hscLabelTexts(got))
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.split.Selected != common.HSCFlights || v.settings.Split != hsc.SplitFlights || len(v.file.Placed.Races) != 3 {
+		t.Errorf("after Cancel: %q, %q, %d races", v.split.Selected, v.settings.Split, len(v.file.Placed.Races))
+	}
+
+	// Rebuild: Heats saved, the hand edit gone, seeds and marks kept.
+	v.split.SetSelected(common.HSCHeats)
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	s := savedSettings(t, v)
+	if s.Split != hsc.SplitHeats || len(v.file.Placed.Races) != 2 {
+		t.Errorf("after Rebuild: %q, %d races", s.Split, len(v.file.Placed.Races))
+	}
+	if s.Seeds[12] != 1 || !s.Exhibition[11] {
+		t.Errorf("rebuild lost seeds or marks: %v %v", s.Seeds, s.Exhibition)
+	}
+	if v.petite.Disabled() {
+		t.Error("Petite Finals not offered with heats")
+	}
+
+	// Petite Finals: Cancel unticks; Rebuild keeps it.
+	v.petite.SetChecked(true)
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.petite.Checked || v.settings.PetiteFinals {
+		t.Error("Cancel left Petite Finals on")
+	}
+	v.petite.SetChecked(true)
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if !savedSettings(t, v).PetiteFinals || !v.petite.Checked {
+		t.Error("Rebuild didn't keep Petite Finals")
+	}
+}
+
+// Before a build, the format changes without asking.
+func TestHSCFormatChangeBeforeBuild(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCHeats)
+	if v.r.window.Canvas().Overlays().Top() != nil {
+		t.Error("asked before the draft was built")
+	}
+	if v.settings.Split != hsc.SplitHeats {
+		t.Errorf("split = %q", v.settings.Split)
+	}
+}
+
+func hscLabelTexts(ls []*widget.Label) []string {
+	var out []string
+	for _, l := range ls {
+		out = append(out, l.Text)
+	}
+	return out
 }

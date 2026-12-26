@@ -497,14 +497,12 @@ func (v *hscView) refreshFolderLabel() {
 // locked until the HSC rebuilds, and the Draft tab offers a rebuild.
 func (v *hscView) applyPlaced() {
 	placed := v.file != nil && v.file.Placed != nil
+	// The format stays open on a built draft: changing it asks, then
+	// rebuilds (onSplit, onPetite).
 	if v.split != nil {
 		if placed {
-			v.split.Disable()
-			v.petite.Disable()
 			v.placedNote.Show()
 		} else {
-			v.split.Enable()
-			v.enablePetite()
 			v.placedNote.Hide()
 		}
 	}
@@ -1050,9 +1048,54 @@ func (b *infoBand) show(msg string, cols []bandCol) {
 }
 
 func (v *hscView) onSplit(sel string) {
-	v.settings.Split = splitValue(sel)
-	v.enablePetite()
-	v.save()
+	next := splitValue(sel)
+	if !v.placed() {
+		v.settings.Split = next
+		v.enablePetite()
+		v.save()
+		return
+	}
+	prev := v.settings.Split
+	revert := func() {
+		handler := v.split.OnChanged
+		v.split.OnChanged = nil
+		v.split.SetSelected(splitLabel(prev))
+		v.split.OnChanged = handler
+	}
+	if next == prev {
+		return
+	}
+	if next == "" { // a built draft keeps a format
+		revert()
+		return
+	}
+	v.confirmFormat(sel, func() {
+		v.settings.Split = next
+		v.enablePetite()
+		v.save()
+		v.buildDraft()
+	}, revert)
+}
+
+// placed reports whether the draft is built.
+func (v *hscView) placed() bool {
+	return v.file != nil && v.file.Placed != nil
+}
+
+// confirmFormat asks before a format change rebuilds a built draft:
+// rebuild applies it, cancel puts the choice back.
+func (v *hscView) confirmFormat(to string, rebuild, cancel func()) {
+	msg := text.Wrapping(fmt.Sprintf(common.HSCFormatChangeFormat, to))
+	d := dialog.NewCustomConfirm(common.HSCFormatChangeTitle, common.HSCRebuildConfirm, common.CancelButtonText, msg,
+		func(yes bool) {
+			if yes {
+				rebuild()
+			} else {
+				cancel()
+			}
+		}, v.r.window)
+	d.Resize(fyne.NewSize(460, d.MinSize().Height))
+	d.Show()
 }
 
 // enablePetite offers Petite Finals only with heats. Flights clear the
@@ -1073,8 +1116,25 @@ func (v *hscView) enablePetite() {
 }
 
 func (v *hscView) onPetite(on bool) {
-	v.settings.PetiteFinals = on
-	v.save()
+	if !v.placed() {
+		v.settings.PetiteFinals = on
+		v.save()
+		return
+	}
+	to := common.HSCFormatPetiteOff
+	if on {
+		to = common.HSCFormatPetiteOn
+	}
+	v.confirmFormat(to, func() {
+		v.settings.PetiteFinals = on
+		v.save()
+		v.buildDraft()
+	}, func() {
+		handler := v.petite.OnChanged
+		v.petite.OnChanged = nil
+		v.petite.SetChecked(!on)
+		v.petite.OnChanged = handler
+	})
 }
 
 func (v *hscView) onFirstStart(t string) {

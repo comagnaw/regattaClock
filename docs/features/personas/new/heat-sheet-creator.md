@@ -394,10 +394,15 @@ the same HSC window.
        settings the app kept in its preferences before drafts had files.
      - Every change is saved to the file as it's made. The app reopens the
        last draft at start, with no download needed.
-     - **Build Draft** fixes the placement. After that, flights or heats,
-       Petite Finals and seeds are locked (with a note saying why) until
-       **Rebuild Draft…**, which asks first. Timing still re-times the
-       draft. A new download isn't applied to a built draft; that is step 4.
+     - **Build Draft** fixes the placement. Seeds stay editable after it
+       (step 3: the printed seed follows, no crew moves). Changing flights
+       or heats, or Petite Finals, on a built draft asks first, then
+       rebuilds it (author, 2026-12-26; they were locked before, and
+       **Rebuild Draft…** couldn't unlock them). A rebuild, either way,
+       keeps the settings (seeds, Exhibition and Scratched, format, times)
+       and replaces only the placement, so changes made on the Draft tab
+       are lost. Timing still re-times the draft. A new download isn't
+       applied to a built draft; that is step 4.
      - **Export Heat Sheet** writes the next version beside the draft. The
        first export builds the draft if it isn't built yet, because a sheet
        that has gone out should fix the placement. The Draft band shows
