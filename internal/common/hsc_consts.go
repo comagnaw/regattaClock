@@ -87,6 +87,13 @@ const (
 	HSCExhibitionToggle  = "Exhibition"
 	HSCScratchedToggle   = "Scratched"
 	HSCSeedInvalid       = "a whole number from 1"
+	HSCFindPlaceholder   = "Find a crew: school, stroke or class"
+	HSCClassHeader       = "Class"
+	HSCOneMatch          = "1 match"
+	HSCMatchesFormat     = "%d matches"
+	HSCMatchesTitleFmt   = "%s for %q" // "3 matches", the search
+	HSCMatchesCappedFmt  = "%d of %d shown for %q - type more to narrow"
+	HSCNoMatchesFormat   = "No crew matches %q."
 
 	// Format & Times tab.
 	HSCSchoolListLabel     = "School list"

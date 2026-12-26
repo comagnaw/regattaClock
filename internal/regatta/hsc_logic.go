@@ -395,6 +395,62 @@ func fillChoices(races []hsc.Race, n int) (titles []string, nums []int, ticked [
 	return titles, nums, heats
 }
 
+// findMinLength is how long a search must be before the Entries tab
+// searches: shorter, it would match most of the regatta.
+const findMinLength = 2
+
+// findMax is the most matches the Entries tab lists at once.
+const findMax = 60
+
+// entryMatch is one crew found by a search on the Entries tab.
+type entryMatch struct {
+	event  int // index into the regatta's events
+	entry  hsc.Entry
+	school string // as the heat sheet names it
+}
+
+// findEntries finds the crews matching query: every word of it, ignoring
+// case, somewhere in the crew's class, school (as the sheet names it, or
+// as RC does) or stroke. A query shorter than findMinLength finds nothing.
+// school maps RC's name to the sheet's.
+func findEntries(events []hsc.Event, school func(string) string, query string) []entryMatch {
+	if !findActive(query) {
+		return nil
+	}
+	words := strings.Fields(strings.ToLower(query))
+	var out []entryMatch
+	for i, ev := range events {
+		for _, e := range ev.Entries {
+			name := school(e.School)
+			hay := strings.ToLower(strings.Join([]string{ev.Class, name, e.School, e.Stroke}, " "))
+			all := true
+			for _, w := range words {
+				if !strings.Contains(hay, w) {
+					all = false
+					break
+				}
+			}
+			if all {
+				out = append(out, entryMatch{event: i, entry: e, school: name})
+			}
+		}
+	}
+	return out
+}
+
+// findActive reports whether query is long enough to search.
+func findActive(query string) bool {
+	return len([]rune(strings.TrimSpace(query))) >= findMinLength
+}
+
+// matchesText is "1 match" or "N matches".
+func matchesText(n int) string {
+	if n == 1 {
+		return common.HSCOneMatch
+	}
+	return fmt.Sprintf(common.HSCMatchesFormat, n)
+}
+
 // classChoices lists the classes a race can be given: the regatta's events
 // in event order, then any other class already in the draft (a mix the
 // HSC typed).
