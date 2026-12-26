@@ -116,6 +116,33 @@ func rule(n int, to string, petite bool) string {
 	return r
 }
 
+// RuleChoices are the advance rules the reference uses, worded as Build and
+// FillFromRaces write them, for the HSC to pick from.
+func RuleChoices() []string {
+	return []string{
+		rule(3, roundFinal, false),
+		rule(3, roundFinal, true),
+		rule(2, roundFinal, false),
+		rule(2, roundFinal, true),
+		rule(3, roundSemi, false),
+	}
+}
+
+// RoundKind is a round the HSC can give a race; a numbered one is written
+// with its number ("Heat 2").
+type RoundKind struct {
+	Name     string
+	Numbered bool
+}
+
+// RoundKinds are the rounds the HSC can give a race, in the order they are
+// offered.
+func RoundKinds() []RoundKind {
+	return []RoundKind{
+		{roundHeat, true}, {roundSemi, true}, {roundFinal, false}, {roundPetite, false}, {"Flight", true},
+	}
+}
+
 // progressionFor is the plan for an event racing heats with the given number
 // of boats. ok is false when the reference has no progression for it: six
 // boats or fewer race a straight final, and more than 24 is beyond the table.

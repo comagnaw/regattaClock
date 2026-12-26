@@ -481,6 +481,19 @@ the same HSC window.
      round as labelled at the time ("Heat 2"), so relabel the heats before
      filling.
 
+     The dialogs offer choices rather than blank fields (author,
+     2026-12-26). **Class**, **Round** and **Advance rule** are dropdowns
+     that can still be typed in:
+     - Class lists the regatta's events.
+     - Round suggests the class's next unused numbers ("Heat 3" after Heat
+       1 and 2). A number is fixed once picked, since placeholders name
+       their race by its round, and a note warns when the round repeats
+       one the class already has.
+     - Advance rule lists the reference wording Build writes.
+
+     **Move / Swap…** picks its race and lane from dropdowns, each lane
+     showing what's in it.
+
      An edit on a draft that isn't built offers to build it first. After
      an edit the draft is saved, and the race (and crew) stay chosen and
      in view; breaks and center changes follow the races they sit

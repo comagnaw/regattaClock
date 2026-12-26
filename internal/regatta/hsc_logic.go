@@ -348,14 +348,13 @@ func (f draftFilter) filterRows(rows []draftRow) []draftRow {
 // each line's race number, and the index to show first: the race just
 // before n (or the first one).
 func raceChoices(races []hsc.Race, n int) (titles []string, nums []int, first int) {
-	for _, r := range races {
-		if r.Number == n {
+	all, allNums := raceTitles(races)
+	for i, m := range allNums {
+		if m == n {
 			continue
 		}
-		name, _ := rowText(draftRow{race: &r})
-		titles = append(titles, strings.TrimSpace(name+"   "+r.Flight))
-		nums = append(nums, r.Number)
-		if r.Number == n-1 {
+		titles, nums = append(titles, all[i]), append(nums, m)
+		if m == n-1 {
 			first = len(nums) - 1
 		}
 	}
@@ -394,6 +393,121 @@ func fillChoices(races []hsc.Race, n int) (titles []string, nums []int, ticked [
 		return titles, nums, semis
 	}
 	return titles, nums, heats
+}
+
+// classChoices lists the classes a race can be given: the regatta's events
+// in event order, then any other class already in the draft (a mix the
+// HSC typed).
+func classChoices(events []hsc.Event, races []hsc.Race) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(c string) {
+		if c = strings.TrimSpace(c); c != "" && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	for _, ev := range events {
+		add(ev.Class)
+	}
+	for _, r := range races {
+		add(r.Class)
+	}
+	return out
+}
+
+// roundChoices suggests rounds for a race of class: each numbered round at
+// the next number class hasn't used ("Heat 3" after Heat 1 and Heat 2),
+// the finals it hasn't used, then none. Race except (the one being
+// relabelled; 0 for none) doesn't count as using its round. The numbers
+// are only suggestions: once picked, a round keeps its number.
+func roundChoices(races []hsc.Race, class string, except int) []string {
+	used := map[string]bool{}
+	for _, r := range races {
+		if r.Class == class && r.Number != except {
+			used[strings.ToLower(strings.TrimSpace(r.Flight))] = true
+		}
+	}
+	var out []string
+	for _, k := range hsc.RoundKinds() {
+		if !k.Numbered {
+			if !used[strings.ToLower(k.Name)] {
+				out = append(out, k.Name)
+			}
+			continue
+		}
+		n := 1
+		for used[strings.ToLower(fmt.Sprintf("%s %d", k.Name, n))] {
+			n++
+		}
+		out = append(out, fmt.Sprintf("%s %d", k.Name, n))
+	}
+	return append(out, common.HSCNoneChoice)
+}
+
+// roundClash is the number of another race of class with round, other than
+// race except; 0 if there is none or round is empty.
+func roundClash(races []hsc.Race, class, round string, except int) int {
+	round = strings.ToLower(strings.TrimSpace(round))
+	if round == "" {
+		return 0
+	}
+	for _, r := range races {
+		if r.Number != except && r.Class == strings.TrimSpace(class) && strings.ToLower(strings.TrimSpace(r.Flight)) == round {
+			return r.Number
+		}
+	}
+	return 0
+}
+
+// clashText warns when a race would repeat its class's round.
+func clashText(races []hsc.Race, class, round string, except int) string {
+	if n := roundClash(races, class, chosenText(round), except); n != 0 {
+		return fmt.Sprintf(common.HSCRoundClashFormat, strings.TrimSpace(class), strings.TrimSpace(round), n)
+	}
+	return ""
+}
+
+// ruleChoices is the advance rules to pick from, then none.
+func ruleChoices() []string {
+	return append(hsc.RuleChoices(), common.HSCNoneChoice)
+}
+
+// chosenText is a field's text as applied: "(none)" is empty.
+func chosenText(t string) string {
+	if strings.TrimSpace(t) == common.HSCNoneChoice {
+		return ""
+	}
+	return t
+}
+
+// laneChoices lists race r's lanes for a dropdown, each with what is in
+// it: "3: Lakeside Crew", "4: (empty)", "5: 1st Heat 2".
+func laneChoices(r hsc.Race) []string {
+	out := make([]string, hsc.Lanes)
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		l := r.Lanes[lane]
+		what := l.School
+		switch {
+		case l.Placeholder:
+			what = strings.TrimSpace(l.School + " " + l.Info)
+		case what == "":
+			what = common.HSCLaneChoiceEmpty
+		}
+		out[lane-1] = fmt.Sprintf(common.HSCLaneChoiceFormat, lane, what)
+	}
+	return out
+}
+
+// raceTitles lists every race for a dropdown, titled as the running list
+// titles them.
+func raceTitles(races []hsc.Race) (titles []string, nums []int) {
+	for _, r := range races {
+		name, _ := rowText(draftRow{race: &r})
+		titles = append(titles, strings.TrimSpace(name+"   "+r.Flight))
+		nums = append(nums, r.Number)
+	}
+	return titles, nums
 }
 
 // earlierChoices lists the races before race n for a dropdown, titled as
