@@ -7,6 +7,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/comagnaw/regattaClock/internal/common"
@@ -41,11 +42,14 @@ type editBar struct {
 
 func (v *hscView) newEditBar() *editBar {
 	e := &editBar{what: text.Truncating(common.HSCEditNothing), note: text.Note(common.HSCEditByEventNote)}
-	e.up = widget.NewButton(common.HSCMoveUp, func() { v.withRace(v.moveRace(-1)) })
-	e.down = widget.NewButton(common.HSCMoveDown, func() { v.withRace(v.moveRace(+1)) })
+	// Up and down are arrow buttons, so the race row fits the window with
+	// Move To... beside them; the ? help names them.
+	e.up = widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { v.withRace(v.moveRace(-1)) })
+	e.down = widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { v.withRace(v.moveRace(+1)) })
 	e.remove = widget.NewButton(common.HSCRemoveRace, func() { v.withRace(v.removeRace) })
 	e.race = []*widget.Button{
 		e.up, e.down,
+		widget.NewButton(common.HSCMoveTo, func() { v.withRace(v.moveTo) }),
 		widget.NewButton(common.HSCAddRace, func() { v.withRace(v.addRace) }),
 		widget.NewButton(common.HSCRelabel, func() { v.withRace(v.relabel) }),
 		widget.NewButton(common.HSCMergeInto, func() { v.withRace(v.mergeInto) }),
@@ -259,6 +263,89 @@ func (v *hscView) moveRace(by int) func(n int) {
 	return func(n int) {
 		v.applyEdit(func(f *hsc.File) error { return f.MoveRace(n, n+by) }, n+by, 0)
 	}
+}
+
+// moveTo moves the chosen race - or its event's whole round, say its four
+// heats - to a slot picked from a dropdown, warning if a round would then
+// race before the round that feeds it.
+func (v *hscView) moveTo(n int) {
+	if v.draft == nil || n < 1 || n > len(v.draft.Races) {
+		return
+	}
+	races := v.draft.Races
+	race := races[n-1]
+	group := hsc.RoundGroup(races, n)
+	choices := []string{fmt.Sprintf(common.HSCMoveThisFormat, n)}
+	if len(group) > 1 {
+		choices = append(choices, fmt.Sprintf(common.HSCMoveGroupFormat, race.Class,
+			plural(hsc.RoundBase(race.Flight)), len(group), raceList(group)))
+	}
+	what := widget.NewRadioGroup(choices, nil)
+	what.Required = true
+	to := widget.NewSelect(nil, nil)
+	warn := text.NoteWrapping("")
+	warn.Importance = widget.WarningImportance
+	var befores []int
+	moving := func() []int {
+		if what.Selected == choices[0] {
+			return []int{n}
+		}
+		return group
+	}
+	check := func() {
+		warn.SetText("")
+		if i := to.SelectedIndex(); i >= 0 {
+			if out, _, err := hsc.MovedRaces(races, moving(), befores[i]); err == nil {
+				if later, earlier := hsc.OutOfOrder(out, race.Class); later != "" {
+					warn.SetText(fmt.Sprintf(common.HSCMoveOrderWarning, race.Class, later, race.Class, earlier))
+				}
+			}
+		}
+	}
+	fill := func() {
+		var titles []string
+		titles, befores = moveSlots(races, moving())
+		to.SetOptions(titles)
+		to.SetSelectedIndex(0)
+		check()
+	}
+	what.OnChanged = func(string) { fill() }
+	to.OnChanged = func(string) { check() }
+	what.SetSelected(choices[len(choices)-1]) // the whole round, when there is one
+	v.form(common.HSCMoveTo, []*widget.FormItem{
+		widget.NewFormItem(common.HSCMoveWhatLabel, what),
+		widget.NewFormItem(common.HSCMoveToLabel, to),
+		widget.NewFormItem("", warn),
+	}, func() {
+		if i := to.SelectedIndex(); i >= 0 {
+			v.doMoveTo(moving(), befores[i])
+		}
+	})
+}
+
+// doMoveTo moves races to just before race before, choosing the first of
+// them where it lands.
+func (v *hscView) doMoveTo(move []int, before int) {
+	if v.draft == nil {
+		return
+	}
+	_, first, err := hsc.MovedRaces(v.draft.Races, move, before)
+	if err != nil {
+		dialog.ShowError(err, v.r.window)
+		return
+	}
+	v.applyEdit(func(f *hsc.File) error {
+		_, err := f.MoveRaces(move, before)
+		return err
+	}, first, 0)
+}
+
+// plural is a round's name for several races: "Heats", "Semi Finals".
+func plural(round string) string {
+	if round == "" || strings.HasSuffix(round, "s") {
+		return round
+	}
+	return round + "s"
 }
 
 // addRace adds an empty race after the chosen one, of the class and round

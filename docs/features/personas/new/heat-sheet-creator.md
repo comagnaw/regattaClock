@@ -463,7 +463,7 @@ the same HSC window.
      (3a), the two Draft views (3b, part 1), and the Draft tab edits (3b).
      In By race, clicking a race card chooses the race and clicking a
      crew's cell chooses that crew; an edit bar acts on the choice:
-     - race: **Move Up / Down**, **Add Race After…**, **Relabel…**,
+     - race: **Move Up / Down** (arrow buttons), **Move To…**, **Add Race After…**, **Relabel…**,
        **Merge Into…** (the chosen race into the one named), **Remove Race…** (only without crews), **Re-deal
        Event…**, **Fill From Heats…**;
      - crew: **Move / Swap…** (to a race and lane), **Unplace**,
@@ -498,6 +498,17 @@ the same HSC window.
 
      **Move / Swap…** picks its race and lane from dropdowns, each lane
      showing what's in it.
+
+     **Move To…** (author, 2026-12-26) moves the chosen race, or all of
+     its event's races in that round (say its four heats), to a slot
+     picked from a dropdown: "Before #N …" or after the last race.
+     - The races keep their order and are put back together; breaks stay
+       at their positions.
+     - A note warns, without blocking, if a round would then race before
+       the round feeding it.
+     - An event's whole set of rounds isn't offered, since its heats,
+       semi-finals and finals are spread across the day on purpose.
+     - Move To… edits are lost on a rebuild, like other Draft-tab edits.
 
      For the coaches' meeting (author, 2026-12-26), a coach's "we're
      scratching" or "that's an exhibition" takes one step:

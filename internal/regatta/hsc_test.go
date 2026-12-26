@@ -1784,6 +1784,12 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 	buttons = append(buttons, v.edit.race...)
 	buttons = append(buttons, v.edit.lane...)
 	for _, b := range buttons {
+		if b.Text == "" { // the up / down arrows, named in the help by HSCMoveUpDown
+			if !inHelp(common.HSCMoveUpDown) {
+				t.Error("the arrow buttons aren't in the help")
+			}
+			continue
+		}
 		if !inHelp(b.Text) {
 			t.Errorf("button %q isn't in the help", b.Text)
 		}
@@ -2144,4 +2150,76 @@ func hscLabelTexts(ls []*widget.Label) []string {
 		out = append(out, l.Text)
 	}
 	return out
+}
+
+// Move To moves a race, or its event's whole round, to a slot picked from
+// the dropdown, and warns when a round would race before the one feeding it.
+func TestHSCMoveTo(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x (11, 12), race 2 M-2x (21)
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	v.doAddRace(1, "W-Jr-1x", "Heat 2") // race 2; M-2x is race 3
+	v.doAddRace(3, "W-Jr-1x", "Final")  // race 4
+	v.selectLane(2, 0)
+	v.moveTo(2)
+
+	radios := dialogWidgets[*widget.RadioGroup](t, v)
+	sel := dialogWidgets[*widget.Select](t, v)
+	if len(radios) != 1 || len(sel) != 1 {
+		t.Fatalf("radios %d, selects %d", len(radios), len(sel))
+	}
+	what, to := radios[0], sel[0]
+	if !reflect.DeepEqual(what.Options, []string{"This race only (#2)", "All W-Jr-1x Heats - 2 races: #1, #2"}) ||
+		what.Selected != what.Options[1] {
+		t.Errorf("choices %q, selected %q", what.Options, what.Selected)
+	}
+	// The heats' own slots aren't offered; the end is.
+	if len(to.Options) != 3 || !strings.HasPrefix(to.Options[0], "Before #3") || to.Options[2] != common.HSCMoveToEnd {
+		t.Errorf("slots = %q", to.Options)
+	}
+	// To the end: the Final would race before them.
+	to.SetSelectedIndex(2)
+	warned := false
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		if l.Text == "W-Jr-1x Final would race before W-Jr-1x Heat 1." {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Errorf("no order warning: %q", hscLabelTexts(dialogWidgets[*widget.Label](t, v)))
+	}
+	// Before the Final instead: after M-2x, no warning.
+	to.SetSelectedIndex(1)
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	var got []string
+	for _, r := range v.draft.Races {
+		got = append(got, r.Class+" "+r.Flight)
+	}
+	if !reflect.DeepEqual(got, []string{"M-2x ", "W-Jr-1x Heat 1", "W-Jr-1x Heat 2", "W-Jr-1x Final"}) {
+		t.Errorf("after the move = %q", got)
+	}
+	if v.draftRaceNum != 2 {
+		t.Errorf("chosen race %d, want the first heat at #2", v.draftRaceNum)
+	}
+	if !reflect.DeepEqual(savedSettings(t, v).Breaks, []hscGap{{After: 1, Minutes: 20}}) {
+		t.Errorf("the break moved: %v", savedSettings(t, v).Breaks)
+	}
+
+	// A race with no round offers only itself.
+	v.selectLane(1, 0)
+	v.moveTo(1)
+	radios = dialogWidgets[*widget.RadioGroup](t, v)
+	if got := radios[len(radios)-1].Options; len(got) != 1 {
+		t.Errorf("M-2x choices = %q", got)
+	}
+}
+
+func TestMoveSlotsAndPlural(t *testing.T) {
+	races := []hsc.Race{{Number: 1, Class: "A"}, {Number: 2, Class: "B"}, {Number: 3, Class: "C"}}
+	titles, befores := moveSlots(races, []int{2})
+	if !reflect.DeepEqual(befores, []int{1, 3, 4}) || titles[2] != common.HSCMoveToEnd || !strings.HasPrefix(titles[0], "Before #1") {
+		t.Errorf("slots %q %v", titles, befores)
+	}
+	if plural("Heat") != "Heats" || plural("Semi Final") != "Semi Finals" || plural("") != "" {
+		t.Error("plural")
+	}
 }
