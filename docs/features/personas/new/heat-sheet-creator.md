@@ -494,6 +494,21 @@ the same HSC window.
      **Move / Swap…** picks its race and lane from dropdowns, each lane
      showing what's in it.
 
+     For the coaches' meeting (author, 2026-12-26), a coach's "we're
+     scratching" or "that's an exhibition" takes one step:
+     - **On the Draft tab:** when a crew is chosen, the edit bar's crew row
+       has **Exhibition** and **Scratched** check boxes. They write the
+       same marks as the Entries tab, and the crew stays chosen.
+     - **On the Entries tab:** a **Find** box, "school, stroke or class",
+       searches every crew.
+       - Every word typed must match (ignoring case) the crew's class, its
+         school as the sheet names it or as RC does, or its stroke, so
+         "lakeside 2x" finds Lakeside's 2x crews.
+       - The events list narrows to the events with a match, and the right
+         pane lists the matches with their seed, Exhibition and Scratched
+         controls, up to 60.
+       - Clearing the box brings back the full list.
+
      An edit on a draft that isn't built offers to build it first. After
      an edit the draft is saved, and the race (and crew) stay chosen and
      in view; breaks and center changes follow the races they sit

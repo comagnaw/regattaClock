@@ -29,9 +29,14 @@ type editBar struct {
 	place *widget.Button
 	// placeholder writes a later round's placeholder in an empty lane.
 	placeholder *widget.Button
-	up          *widget.Button
-	down        *widget.Button
-	remove      *widget.Button
+	// exh and scr mark the chosen crew, as on the Entries tab: what a coach
+	// says while the draft is on show. syncing is set while they are
+	// ticked to match the crew, so that doesn't count as a change.
+	exh, scr *widget.Check
+	syncing  bool
+	up       *widget.Button
+	down     *widget.Button
+	remove   *widget.Button
 }
 
 func (v *hscView) newEditBar() *editBar {
@@ -50,6 +55,8 @@ func (v *hscView) newEditBar() *editBar {
 	}
 	e.place = widget.NewButton(common.HSCPlace, func() { v.withRace(v.placeBoat) })
 	e.placeholder = widget.NewButton(common.HSCSetPlaceholder, func() { v.withRace(v.setPlaceholder) })
+	e.exh = widget.NewCheck(common.HSCExhibitionToggle, func(on bool) { v.markChosen(&v.settings.Exhibition, on) })
+	e.scr = widget.NewCheck(common.HSCScratchedToggle, func(on bool) { v.markChosen(&v.settings.Scratched, on) })
 	e.lane = []*widget.Button{
 		widget.NewButton(common.HSCMoveBoat, func() { v.withRace(v.moveBoat) }),
 		widget.NewButton(common.HSCUnplace, func() { v.withRace(v.unplaceBoat) }),
@@ -64,6 +71,8 @@ func (v *hscView) newEditBar() *editBar {
 	}
 	laneButtons.Add(e.place)
 	laneButtons.Add(e.placeholder)
+	laneButtons.Add(e.exh)
+	laneButtons.Add(e.scr)
 	// What is chosen takes the width the crew buttons leave, clipping if
 	// it must, so it never runs under them.
 	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
@@ -128,6 +137,21 @@ func (v *hscView) refreshEditBar() {
 		v.draft != nil && len(v.draft.Unplaced) > 0)
 	enable(e.placeholder, race != nil && lane != 0 && race.Number > 1 &&
 		(race.Lanes[lane].School == "" || race.Lanes[lane].Placeholder))
+	crew := 0
+	if race != nil && lane != 0 {
+		crew = race.Lanes[lane].EntryID
+	}
+	e.syncing = true
+	e.exh.SetChecked(crew != 0 && v.settings.Exhibition[crew])
+	e.scr.SetChecked(crew != 0 && v.settings.Scratched[crew])
+	e.syncing = false
+	for _, c := range []*widget.Check{e.exh, e.scr} {
+		if crew != 0 {
+			c.Enable()
+		} else {
+			c.Disable()
+		}
+	}
 }
 
 // chosen is the race and lane chosen in the running list, as drawn.
@@ -206,6 +230,27 @@ func (v *hscView) applyEdit(do func(f *hsc.File) error, race, lane int) {
 	v.refreshSchedule()
 	v.preview()
 	v.scrollToRace(race)
+	v.refreshEditBar()
+}
+
+// markChosen marks or unmarks the chosen crew - Exhibition or Scratched -
+// as the Entries tab does, then redraws the draft with the crew still
+// chosen.
+func (v *hscView) markChosen(marks *map[int]bool, on bool) {
+	if v.edit == nil || v.edit.syncing {
+		return
+	}
+	race, lane := v.chosen()
+	if race == nil || lane == 0 || race.Lanes[lane].EntryID == 0 {
+		return
+	}
+	n := race.Number
+	v.markEntry(marks, race.Lanes[lane].EntryID, on)
+	v.draftRaceNum, v.draftLane = n, lane
+	v.preview()
+	v.scrollToRace(n)
+	v.draftLane = lane
+	v.draftRunning.Refresh()
 	v.refreshEditBar()
 }
 

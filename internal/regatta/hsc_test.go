@@ -1561,3 +1561,196 @@ func dialogButton(t *testing.T, v *hscView, label string) *widget.Button {
 	t.Fatalf("no %q button", label)
 	return nil
 }
+
+// Exhibition and Scratched in the Draft tab's edit bar mark the chosen
+// crew, as the Entries tab does, and keep it chosen.
+func TestHSCDraftMarksChosenCrew(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x: 11 lane 3, 12 lane 4
+	v.selectLane(1, 0)
+	if !v.edit.exh.Disabled() || !v.edit.scr.Disabled() {
+		t.Error("marks on with no crew chosen")
+	}
+	v.selectLane(1, 4)
+	if v.edit.exh.Disabled() || v.edit.exh.Checked {
+		t.Fatal("Exhibition not offered for crew 12")
+	}
+	v.edit.exh.SetChecked(true)
+	if !v.settings.Exhibition[12] || !savedSettings(t, v).Exhibition[12] {
+		t.Error("Exhibition not saved")
+	}
+	if got := v.draft.Races[0].Lanes[4].InfoText(); got != "EXH" {
+		t.Errorf("lane 4 info = %q, want EXH", got)
+	}
+	if v.draftRaceNum != 1 || v.draftLane != 4 || !v.edit.exh.Checked {
+		t.Errorf("chosen %d/%d, ticked %v", v.draftRaceNum, v.draftLane, v.edit.exh.Checked)
+	}
+	v.edit.scr.SetChecked(true)
+	if got := v.draft.Races[0].Lanes[4].InfoText(); got != "SCR" {
+		t.Errorf("lane 4 info = %q, want SCR", got)
+	}
+	// Another crew: the boxes follow it, without marking it.
+	v.selectLane(1, 3)
+	if v.edit.exh.Checked || v.edit.scr.Checked || v.settings.Exhibition[11] || v.settings.Scratched[11] {
+		t.Error("crew 11 shows or got crew 12's marks")
+	}
+	v.selectLane(1, 4)
+	v.edit.scr.SetChecked(false)
+	if v.settings.Scratched[12] || !v.settings.Exhibition[12] {
+		t.Errorf("unticking Scratched: scr %v exh %v", v.settings.Scratched[12], v.settings.Exhibition[12])
+	}
+}
+
+// A search matches every word, ignoring case, in a crew's class, school
+// (the sheet's name or RC's) or stroke.
+func TestFindEntries(t *testing.T) {
+	events := []hsc.Event{
+		{Class: "W-Jr-1x", Entries: []hsc.Entry{{ID: 11, School: "Lakeside HS", Stroke: "A. Stone"}, {ID: 12, School: "Hillview", Stroke: "B. Smith"}}},
+		{Class: "M-2x", Entries: []hsc.Entry{{ID: 21, School: "Lakeside HS", Stroke: "D. Smith"}}},
+	}
+	sheet := func(rc string) string {
+		if rc == "Lakeside HS" {
+			return "Lakeside Crew"
+		}
+		return rc
+	}
+	ids := func(q string) []int {
+		var out []int
+		for _, m := range findEntries(events, sheet, q) {
+			out = append(out, m.entry.ID)
+		}
+		return out
+	}
+	for q, want := range map[string][]int{
+		"lakeside":      {11, 21},
+		"LAKESIDE crew": {11, 21}, // the sheet's name
+		"hs 2x":         {21},     // RC's name, and the class
+		"smith":         {12, 21},
+		"jr smith":      {12},
+		"m-2x":          {21},
+		"nobody":        nil,
+		"l":             nil, // too short to search
+		"  ":            nil,
+	} {
+		if got := ids(q); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q found %v, want %v", q, got, want)
+		}
+	}
+	if m := findEntries(events, sheet, "stone"); m[0].school != "Lakeside Crew" || m[0].event != 0 {
+		t.Errorf("match = %+v", m[0])
+	}
+	if matchesText(1) != "1 match" || matchesText(3) != "3 matches" {
+		t.Error("matchesText")
+	}
+}
+
+// The Find box narrows the events list to those with a match and lists the
+// matches, with their controls; clearing it brings the event back.
+func TestHSCEntriesFind(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v) // W-Jr-1x: 11 Lakeside Crew A. Stone, 12 Hillview, 13 Hillview (RC scratch); M-2x: 21 Lakeside Crew
+	v.seedSplit.list.Select(1) // M-2x on show
+	v.seedFind.SetText("lakeside")
+	if n := v.seedSplit.list.Length(); n != 2 {
+		t.Errorf("events with a match = %d, want 2", n)
+	}
+	got := detailText(v.seedSplit)
+	if !strings.HasPrefix(got, `2 matches for "lakeside"`) || !strings.Contains(got, "A. Stone") ||
+		!strings.Contains(got, "D. Brook") || strings.Contains(got, "B. Rivers") {
+		t.Errorf("matches = %q", got)
+	}
+	o := v.seedSplit.list.CreateItem()
+	v.seedSplit.list.UpdateItem(0, o)
+	if sub := o.(*fyne.Container).Objects[1].(*widget.Label).Text; sub != "1 match" {
+		t.Errorf("W-Jr-1x item = %q", sub)
+	}
+
+	// Mark a match: saved as from the event's list.
+	checks := []*widget.Check{}
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Check:
+			checks = append(checks, w)
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(v.seedSplit.detail.Content)
+	if len(checks) != 4 {
+		t.Fatalf("checks = %d, want Exhibition and Scratched for 2 crews", len(checks))
+	}
+	checks[3].SetChecked(true) // D. Brook, Scratched
+	if !savedSettings(t, v).Scratched[21] {
+		t.Error("Scratched from the matches not saved")
+	}
+
+	// Hillview: the RC scratch is listed, without controls.
+	v.seedFind.SetText("hillview")
+	if got := detailText(v.seedSplit); !strings.Contains(got, "C. Marsh") || !strings.Contains(got, common.HSCScratched) {
+		t.Errorf("hillview = %q", got)
+	}
+	v.seedFind.SetText("nobody")
+	if got := detailText(v.seedSplit); got != `No crew matches "nobody".` || v.seedSplit.list.Length() != 0 {
+		t.Errorf("no match = %q, %d events", got, v.seedSplit.list.Length())
+	}
+
+	// Choosing an event while searching shows all of it.
+	v.seedFind.SetText("stone")
+	v.seedSplit.list.Select(0)
+	if got := detailText(v.seedSplit); !strings.HasPrefix(got, "W-Jr-1x - 3 entries") {
+		t.Errorf("event from a search = %q", got)
+	}
+	// Clearing: every event, and the event last on show.
+	v.seedFind.SetText("")
+	if n := v.seedSplit.list.Length(); n != 2 {
+		t.Errorf("events after clearing = %d", n)
+	}
+	if got := detailText(v.seedSplit); !strings.HasPrefix(got, "W-Jr-1x - 3 entries") {
+		t.Errorf("after clearing = %q", got)
+	}
+}
+
+// A mark made on the Draft tab shows on the Entries tab when it comes back
+// into view.
+func TestHSCEntriesShowDraftMarks(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.selectLane(1, 4)
+	v.edit.exh.SetChecked(true)
+	v.tabs.SelectIndex(1)
+	found := false
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Check:
+			if w.Text == common.HSCExhibitionToggle && w.Checked {
+				found = true
+			}
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(v.seedSplit.detail.Content)
+	if !found {
+		t.Error("the Entries tab doesn't show the Draft tab's Exhibition mark")
+	}
+}
+
+// The matches list stops at findMax rows and says so.
+func TestHSCEntriesFindCap(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	ev := &v.regatta.Events[1]
+	for i := 0; i < findMax+5; i++ {
+		ev.Entries = append(ev.Entries, hsc.Entry{ID: 1000 + i, School: "Lakeside Crew", Stroke: fmt.Sprintf("Z%d. Rower", i)})
+	}
+	v.seedFind.SetText("rower")
+	if got := detailText(v.seedSplit); !strings.HasPrefix(got, fmt.Sprintf(`%d of %d shown for "rower"`, findMax, findMax+5)) {
+		t.Errorf("capped title = %q", got)
+	}
+}

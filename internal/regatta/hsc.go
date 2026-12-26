@@ -76,6 +76,12 @@ type hscView struct {
 	seedSplit *eventSplit
 	seedNote  *widget.Label
 	seedEvent int // the event on show, an index into regatta.Events
+	// seedFind searches the crews; while it does, seedShown is the events
+	// with a match (indexes into regatta.Events, else all of them), and
+	// seedMatches what it found.
+	seedFind    *widget.Entry
+	seedShown   []int
+	seedMatches []entryMatch
 
 	// Format & Times tab.
 	split      *widget.RadioGroup
@@ -141,6 +147,9 @@ func (v *hscView) content() fyne.CanvasObject {
 		t.Content.Refresh()
 		if t.Text == common.HSCTabDraft {
 			v.preview()
+		}
+		if t.Text == common.HSCTabSeeds {
+			v.showSeedPane() // marks may have changed on the Draft tab
 		}
 	}
 	return container.NewBorder(text.Header2(common.HSCTitle), nil, nil, nil, v.tabs)
@@ -520,10 +529,19 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 			if v.regatta == nil {
 				return 0
 			}
-			return len(v.regatta.Events)
+			return len(v.seedShown)
 		},
 		func(i int) (string, string) {
-			ev := v.regatta.Events[i]
+			ev := v.regatta.Events[v.seedShown[i]]
+			if v.seedMatches != nil {
+				n := 0
+				for _, m := range v.seedMatches {
+					if m.event == v.seedShown[i] {
+						n++
+					}
+				}
+				return ev.Class, matchesText(n)
+			}
 			racing, seeded := 0, 0
 			for _, e := range ev.Entries {
 				if e.Scratched {
@@ -536,16 +554,39 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 			}
 			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
 		},
-		func(i int) { v.seedEvent = i; v.showSeedEvent() },
+		func(i int) {
+			if i < len(v.seedShown) {
+				v.seedEvent = v.seedShown[i]
+				v.showSeedEvent()
+			}
+		},
 	)
 	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
 	v.seedNote = text.NoteWrapping(common.HSCSeedsNote)
-	return container.NewBorder(v.seedNote, nil, nil, nil, v.seedSplit.split)
+	v.seedFind = widget.NewEntry()
+	v.seedFind.SetPlaceHolder(common.HSCFindPlaceholder)
+	v.seedFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.seedFind.SetText("") })
+	v.seedFind.OnChanged = func(string) { v.fillSeeds() }
+	return container.NewBorder(container.NewVBox(v.seedNote, v.seedFind), nil, nil, nil, v.seedSplit.split)
+}
+
+// sheetSchool is the heat sheet's name for an RC school, from the school
+// list when it knows it.
+func (v *hscView) sheetSchool(rcName string) string {
+	if v.schoolList != nil {
+		if m := v.schoolList.Match(rcName); m.Known {
+			return m.School
+		}
+	}
+	return rcName
 }
 
 // fillSeeds lists the downloaded regatta's events on the left and shows the
 // chosen one's entries, with a seed field each, on the right.
+// While a search is on, the list narrows to the events with a match and
+// the right pane lists the matches.
 func (v *hscView) fillSeeds() {
+	v.seedShown, v.seedMatches = nil, nil
 	if v.regatta == nil {
 		v.seedSplit.list.UnselectAll()
 		v.seedSplit.list.Refresh()
@@ -555,10 +596,78 @@ func (v *hscView) fillSeeds() {
 	if v.seedEvent >= len(v.regatta.Events) {
 		v.seedEvent = 0
 	}
+	query := ""
+	if v.seedFind != nil {
+		query = v.seedFind.Text
+	}
+	if findActive(query) {
+		v.seedMatches = findEntries(v.regatta.Events, v.sheetSchool, query)
+		if v.seedMatches == nil {
+			v.seedMatches = []entryMatch{} // searching, with nothing found
+		}
+		for _, m := range v.seedMatches {
+			if n := len(v.seedShown); n == 0 || v.seedShown[n-1] != m.event {
+				v.seedShown = append(v.seedShown, m.event)
+			}
+		}
+	} else {
+		for i := range v.regatta.Events {
+			v.seedShown = append(v.seedShown, i)
+		}
+	}
 	v.seedSplit.list.Refresh()
 	v.seedSplit.fit()
+	if v.seedMatches != nil {
+		v.seedSplit.list.UnselectAll()
+		v.showMatches(query)
+		return
+	}
 	v.seedSplit.list.Select(v.seedEvent) // shows it
 	v.showSeedEvent()
+}
+
+// showSeedPane redraws the right pane as it is: the matches, or the event.
+func (v *hscView) showSeedPane() {
+	if v.regatta == nil || v.seedSplit == nil {
+		return
+	}
+	if v.seedMatches != nil {
+		v.fillSeeds()
+		return
+	}
+	v.showSeedEvent()
+}
+
+// showMatches lists the crews a search found, across events, each with
+// its controls as in an event's list - up to findMax of them.
+func (v *hscView) showMatches(query string) {
+	query = strings.TrimSpace(query)
+	if len(v.seedMatches) == 0 {
+		v.seedSplit.show(text.Wrapping(fmt.Sprintf(common.HSCNoMatchesFormat, query)))
+		return
+	}
+	ctlSize := v.entryControls(0).MinSize()
+	row := func(a, b, c, d fyne.CanvasObject) fyne.CanvasObject {
+		return container.NewBorder(nil, nil, nil, container.NewGridWrap(ctlSize, d), container.NewGridWithColumns(3, a, b, c))
+	}
+	rows := container.NewVBox(row(text.BoldLabel(common.HSCClassHeader), text.BoldLabel(common.HSCSchoolHeader),
+		text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
+	shown := v.seedMatches
+	if len(shown) > findMax {
+		shown = shown[:findMax]
+	}
+	for _, m := range shown {
+		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
+		if !m.entry.Scratched {
+			ctl = v.entryControls(m.entry.ID)
+		}
+		rows.Add(row(text.Truncating(v.regatta.Events[m.event].Class), text.Truncating(m.school), text.Truncating(m.entry.Stroke), ctl))
+	}
+	title := fmt.Sprintf(common.HSCMatchesTitleFmt, matchesText(len(v.seedMatches)), query)
+	if len(v.seedMatches) > findMax {
+		title = fmt.Sprintf(common.HSCMatchesCappedFmt, findMax, len(v.seedMatches), query)
+	}
+	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
 }
 
 // showSeedEvent fills the right pane with the chosen event's entries.
@@ -579,12 +688,7 @@ func (v *hscView) showSeedEvent() {
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
 	for _, e := range ev.Entries {
-		school := e.School
-		if v.schoolList != nil {
-			if m := v.schoolList.Match(e.School); m.Known {
-				school = m.School
-			}
-		}
+		school := v.sheetSchool(e.School)
 		ctl := fyne.CanvasObject(text.Note(common.HSCScratched))
 		if e.Scratched {
 			scratched++
@@ -621,7 +725,7 @@ func (v *hscView) seedEntry(entryID int) *widget.Entry {
 			delete(v.settings.Seeds, entryID)
 		}
 		v.save()
-		v.seedSplit.list.RefreshItem(v.seedEvent) // its seeded count
+		v.seedSplit.list.Refresh() // the event's seeded count
 	}
 	return e
 }
