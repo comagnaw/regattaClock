@@ -928,7 +928,7 @@ func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
 			parts = append(parts, s)
 		}
 	}
-	return strings.Join(parts, " | "), c.stripe.FillColor != color.Transparent
+	return strings.Join(parts, " | "), c.frame.root.Visible() // in the chosen event's box
 }
 
 // By race is the whole draft as one running list, breaks in place; the
@@ -2588,6 +2588,48 @@ func TestNoMove(t *testing.T) {
 	} {
 		if got := noMove(c.moving, c.before); got != c.want {
 			t.Errorf("noMove(%v, %d) = %v", c.moving, c.before, got)
+		}
+	}
+}
+
+// A run of the event's races, with a break strip inside it, is one box; a
+// race of the event elsewhere is a box of its own.
+func TestEventRunAt(t *testing.T) {
+	race := func(class string) draftRow { return draftRow{race: &hsc.Race{Class: class}} }
+	bar := draftRow{bar: &hsc.BreakBar{After: 1}}
+	rows := []draftRow{race("A"), bar, race("A"), race("A"), race("B"), race("A"), bar, race("B")}
+	want := []eventRun{
+		{true, true, false}, {true, false, false}, {true, false, false}, {true, false, true},
+		{}, {true, true, true}, {}, {},
+	}
+	for i := range rows {
+		if got := eventRunAt(rows, i, "A"); got != want[i] {
+			t.Errorf("row %d = %+v, want %+v", i, got, want[i])
+		}
+	}
+	if got := eventRunAt(rows, 0, ""); got.on {
+		t.Error("no event chosen, but a box")
+	}
+}
+
+// The chosen event's cards show their part of the box; the others none.
+func TestHSCEventBox(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
+	v.selectLane(1, 0)
+	v.draftRunning.Refresh()
+	for _, c := range v.draftCards {
+		if at := fyne.CurrentApp().Driver().AbsolutePositionForObject(c.root); at.IsZero() {
+			continue
+		}
+		switch {
+		case c.raceNum == 1:
+			if !c.frame.root.Visible() || !c.frame.first || !c.frame.last {
+				t.Errorf("race 1: box %v first %v last %v", c.frame.root.Visible(), c.frame.first, c.frame.last)
+			}
+		case c.raceNum == 2 || c.barAfter == 1:
+			if c.frame.root.Visible() {
+				t.Errorf("race %d / break %d boxed", c.raceNum, c.barAfter)
+			}
 		}
 	}
 }

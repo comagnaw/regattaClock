@@ -1410,6 +1410,8 @@ type raceCard struct {
 	onHead     func(race int)
 	onHeadDrag func(race int, pos fyne.Position)
 	barAfter   int                    // for a break strip, the race before it
+	frame      *eventFrame            // this card\'s part of the chosen event\'s box
+	run        eventRun               // how the card sits in a run of the event\'s races
 	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
 	drop       hsc.Spot               // the lane a dragged crew would drop on
 	root       *fyne.Container
@@ -1444,6 +1446,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
 				c.drop = v.drag.target
+				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -1554,7 +1557,8 @@ func newRaceCard() *raceCard {
 	c.race = container.NewBorder(nil, nil, c.stripe, nil,
 		container.NewVBox(handle, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
 	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
-	c.root = container.NewStack(c.race, container.NewVBox(c.bar))
+	c.frame = newEventFrame()
+	c.root = container.NewStack(c.race, container.NewVBox(c.bar), c.frame.root)
 	return c
 }
 
@@ -1568,6 +1572,7 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 		c.barTxt.SetText(name + "   (" + sub + ")")
 		c.race.Hide()
 		c.bar.Show()
+		c.frame.set(c.run)
 		return
 	}
 	c.bar.Hide()
@@ -1589,10 +1594,8 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 		c.cells[1][lane-1].SetText(l.InfoText())
 		c.cells[2][lane-1].SetText(l.Rower)
 	}
-	c.stripe.FillColor = color.Transparent
-	if r.Class == event {
-		c.stripe.FillColor = uitheme.Color(theme.ColorNamePrimary)
-	}
+	c.stripe.FillColor = color.Transparent // the event box marks the event now
+	c.frame.set(c.run)
 	// The borders take the theme in force, so a reused card follows a
 	// switch; the heading's light band is the same in both themes.
 	// The chosen crew's lane is outlined: yellow on the dark theme, where

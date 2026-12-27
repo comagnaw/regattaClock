@@ -749,6 +749,12 @@ dragged tile names what moves and warns, like Move To…, when a round
 would race before the one feeding it. A click on the heading still
 chooses the race; Esc cancels; the drop is `MoveRaces`.*
 
+*The chosen event is marked by a box, not a left stripe (author,
+2026-12-27): each run of its adjacent races shares one outline, with
+break strips inside the run included, and a race of the event elsewhere
+in the day gets its own box. Light on the dark theme, the accent on the
+light theme; the chosen crew keeps the yellow.*
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from
