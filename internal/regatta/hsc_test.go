@@ -1146,15 +1146,21 @@ func TestHSCEditBarChoosing(t *testing.T) {
 		}
 	}
 	walk(o)
-	if len(cells) != 3*hsc.Lanes {
-		t.Fatalf("clickable cells = %d, want 18", len(cells))
+	if len(cells) != 1+3*hsc.Lanes {
+		t.Fatalf("clickable cells = %d, want the heading and 18 lane cells", len(cells))
 	}
-	test.Tap(cells[2]) // row 1, lane 3
+	card := v.draftCards[o]
+	test.Tap(card.taps[0][2]) // row 1, lane 3
 	if v.draftRaceNum != 1 || v.draftLane != 3 {
 		t.Fatalf("chosen race %d lane %d, want 1/3", v.draftRaceNum, v.draftLane)
 	}
 	if v.edit.what.Text != "Race #1, lane 3: Lakeside Crew" {
 		t.Errorf("edit bar says %q", v.edit.what.Text)
+	}
+	// Clicking the heading chooses the race, without a crew.
+	test.Tap(cells[0])
+	if v.draftRaceNum != 1 || v.draftLane != 0 {
+		t.Errorf("heading click: race %d lane %d, want 1/0", v.draftRaceNum, v.draftLane)
 	}
 	if v.edit.up.Disabled() == false || v.edit.down.Disabled() || v.edit.remove.Disabled() == false || v.edit.place.Disabled() == false {
 		t.Error("race 1 with crews: Up and Remove should be off, Down on; Place off on a full lane")
@@ -1828,23 +1834,7 @@ func TestHSCChosenLaneOutline(t *testing.T) {
 	v.selectLane(1, 4)
 	o := v.draftRunning.CreateItem()
 	v.draftRunning.UpdateItem(0, o)
-	var lines []*canvas.Rectangle
-	var walk func(fyne.CanvasObject)
-	walk = func(c fyne.CanvasObject) {
-		switch w := c.(type) {
-		case *tapCell:
-			for _, x := range w.content.(*fyne.Container).Objects {
-				if r, ok := x.(*canvas.Rectangle); ok {
-					lines = append(lines, r)
-				}
-			}
-		case *fyne.Container:
-			for _, x := range w.Objects {
-				walk(x)
-			}
-		}
-	}
-	walk(o)
+	lines := v.draftCards[o].lines // the lane borders, row by row
 	if len(lines) != 3*hsc.Lanes {
 		t.Fatalf("lane borders = %d", len(lines))
 	}
@@ -2477,5 +2467,127 @@ func TestHSCEditBarRaceTip(t *testing.T) {
 	v.selectLane(1, 3)
 	if got := v.edit.what.Text; got != "Race #1, lane 3: Lakeside Crew" {
 		t.Errorf("crew chosen: %q", got)
+	}
+}
+
+// cardAt is the window position of a point in the card showing race (or,
+// with race 0, the break strip after bar), frac of the way down it.
+func cardAt(t *testing.T, v *hscView, race, bar int, frac float32) fyne.Position {
+	t.Helper()
+	dr := fyne.CurrentApp().Driver()
+	for _, c := range v.draftCards {
+		if (race != 0 && c.raceNum == race) || (race == 0 && c.raceNum == 0 && c.barAfter == bar) {
+			at := dr.AbsolutePositionForObject(c.root)
+			if at.IsZero() {
+				continue
+			}
+			return at.Add(fyne.NewPos(c.root.Size().Width/2, c.root.Size().Height*frac))
+		}
+	}
+	t.Fatalf("race %d / bar %d isn't on show", race, bar)
+	return fyne.Position{}
+}
+
+// Dragging a race's heading into the gap between cards moves the race; its
+// own place is no move.
+func TestHSCDragRace(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
+	v.dragRace(2, cardAt(t, v, 2, 0, 0.1))
+	if !v.drag.active || !v.drag.race || v.drag.label.Text != "#2  M-2x" {
+		t.Fatalf("race drag didn't start: %+v %q", v.drag.active, v.drag.label.Text)
+	}
+	if v.drag.before != 0 || v.drag.gap.Visible() {
+		t.Errorf("its own place is a target: before %d", v.drag.before)
+	}
+	v.dragRace(2, cardAt(t, v, 0, 1, 0.5)) // the break strip after race 1: before race 2, no move
+	if v.drag.before != 0 {
+		t.Errorf("over the break: before %d, want no move", v.drag.before)
+	}
+	v.dragRace(2, cardAt(t, v, 1, 0, 0.2)) // the top of race 1
+	if v.drag.before != 1 || !v.drag.gap.Visible() {
+		t.Fatalf("over race 1's top: before %d, gap %v", v.drag.before, v.drag.gap.Visible())
+	}
+	v.dropCrew()
+	var got []string
+	for _, r := range v.draft.Races {
+		got = append(got, r.Class)
+	}
+	if !reflect.DeepEqual(got, []string{"M-2x", "W-Jr-1x"}) || v.draftRaceNum != 1 {
+		t.Errorf("after the drop: %q, chosen %d", got, v.draftRaceNum)
+	}
+	if v.drag.active || v.drag.gap.Visible() || v.drag.ghost.Visible() {
+		t.Error("the drag didn't end")
+	}
+	if !reflect.DeepEqual(savedSettings(t, v).Breaks, []hscGap{{After: 1, Minutes: 20}}) {
+		t.Errorf("the break moved: %v", savedSettings(t, v).Breaks)
+	}
+}
+
+// With Shift held, the drag takes the event's whole round; the ghost warns
+// when the drop would put a round before the one feeding it.
+func TestHSCDragRaceRound(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	v.doAddRace(1, "W-Jr-1x", "Heat 2")        // race 2; M-2x race 3
+	v.doAddRace(3, "W-Jr-1x", "Final")         // race 4
+	v.r.window.Resize(fyne.NewSize(900, 1500)) // every card on show
+	v.draftRunning.ScrollToTop()
+	shift := fyne.KeyModifier(0)
+	dragModifiers = func() fyne.KeyModifier { return shift }
+	t.Cleanup(func() { dragModifiers = func() fyne.KeyModifier { return 0 } })
+
+	shift = fyne.KeyModifierShift
+	v.dragRace(1, cardAt(t, v, 1, 0, 0.1))
+	if !reflect.DeepEqual(v.drag.moving, []int{1, 2}) || v.drag.label.Text != "All W-Jr-1x Heats (2 races)" {
+		t.Fatalf("Shift: moving %v, ghost %q", v.drag.moving, v.drag.label.Text)
+	}
+	v.dragRace(1, cardAt(t, v, 4, 0, 0.9)) // below the Final
+	if v.drag.before != 5 || !strings.Contains(v.drag.warn.Text, "Final would race before") || !v.drag.warn.Visible() {
+		t.Errorf("below the Final: before %d, warning %q", v.drag.before, v.drag.warn.Text)
+	}
+	v.dragRace(1, cardAt(t, v, 4, 0, 0.1)) // above the Final: fine
+	if v.drag.before != 4 || v.drag.warn.Visible() {
+		t.Errorf("above the Final: before %d, warning %q", v.drag.before, v.drag.warn.Text)
+	}
+	// Shift let go: just the race picked up.
+	shift = 0
+	v.dragRace(1, cardAt(t, v, 4, 0, 0.1))
+	if !reflect.DeepEqual(v.drag.moving, []int{1}) || v.drag.label.Text != "#1  W-Jr-1x  Heat 1" {
+		t.Errorf("no Shift: moving %v, ghost %q", v.drag.moving, v.drag.label.Text)
+	}
+	shift = fyne.KeyModifierShift
+	v.dragRace(1, cardAt(t, v, 4, 0, 0.1))
+	v.dropCrew()
+	var got []string
+	for _, r := range v.draft.Races {
+		got = append(got, r.Class+" "+r.Flight)
+	}
+	if !reflect.DeepEqual(got, []string{"M-2x ", "W-Jr-1x Heat 1", "W-Jr-1x Heat 2", "W-Jr-1x Final"}) {
+		t.Errorf("after the drop: %q", got)
+	}
+
+	// Esc cancels a race drag too.
+	v.dragRace(1, cardAt(t, v, 1, 0, 0.1))
+	v.dragRace(1, cardAt(t, v, 4, 0, 0.9))
+	v.r.window.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	v.dropCrew()
+	if v.draft.Races[0].Class != "M-2x" || v.drag.gap.Visible() {
+		t.Error("Esc didn't cancel the race drag")
+	}
+}
+
+func TestNoMove(t *testing.T) {
+	for _, c := range []struct {
+		moving []int
+		before int
+		want   bool
+	}{
+		{[]int{3}, 3, true}, {[]int{3}, 4, true}, {[]int{3}, 2, false},
+		{[]int{3, 4}, 5, true}, {[]int{3, 4}, 6, false},
+		{[]int{3, 5}, 3, false}, // spread out: gathering them is a move
+	} {
+		if got := noMove(c.moving, c.before); got != c.want {
+			t.Errorf("noMove(%v, %d) = %v", c.moving, c.before, got)
+		}
 	}
 }

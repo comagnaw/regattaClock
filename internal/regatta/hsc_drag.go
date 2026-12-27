@@ -1,13 +1,17 @@
 package regatta
 
 import (
+	"fmt"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/hsc"
 	"github.com/comagnaw/regattaClock/internal/text"
 	"github.com/comagnaw/regattaClock/internal/uitheme"
@@ -34,6 +38,27 @@ type crewDrag struct {
 	// keys is the window's key handler before the drag, put back after it:
 	// while dragging, Esc cancels.
 	keys func(*fyne.KeyEvent)
+
+	// A race drag (race set): the race picked up, its round's group, the
+	// races moving (the group with Shift held), and the race number they
+	// would go before - 0 for no move. gap marks that place; warn says
+	// when it would put a round before the one feeding it.
+	race    bool
+	moving  []int
+	group   []int
+	raceNum int
+	before  int
+	gap     *canvas.Rectangle
+	warn    *canvas.Text
+}
+
+// dragModifiers are the keys held down during a drag. Tests replace it:
+// the test driver can't report them.
+var dragModifiers = func() fyne.KeyModifier {
+	if d, ok := fyne.CurrentApp().Driver().(desktop.Driver); ok {
+		return d.CurrentKeyModifiers()
+	}
+	return 0
 }
 
 // Auto-scroll: within dragEdge of the list's top or bottom the list scrolls
@@ -45,15 +70,23 @@ const (
 )
 
 func newCrewDrag() *crewDrag {
-	d := &crewDrag{label: text.Bold("")}
+	d := &crewDrag{label: text.Bold(""), warn: text.Bold("")}
 	bg := canvas.NewRectangle(uitheme.Color(theme.ColorNameButton))
 	bg.StrokeWidth = 2
 	bg.CornerRadius = 4
-	d.ghost = container.NewStack(bg, container.NewPadded(d.label))
+	d.ghost = container.NewStack(bg, container.NewPadded(container.NewVBox(d.label, d.warn)))
 	d.ghost.Hide()
-	d.layer = container.NewWithoutLayout(d.ghost)
+	d.gap = canvas.NewRectangle(uitheme.ChosenOutline())
+	d.gap.Hide()
+	d.layer = container.NewWithoutLayout(d.gap, d.ghost)
 	return d
 }
+
+// ghostOffset puts the ghost below and right of the pointer.
+const ghostOffset = float32(14)
+
+// gapHeight is the bar marking where a dragged race would go.
+const gapHeight = float32(4)
 
 // dragCrew follows a drag that started on race's lane: the first call starts
 // it - for a lane with a crew or a placeholder - and every call moves the
@@ -68,38 +101,92 @@ func (v *hscView) dragCrew(race, lane int, pos fyne.Position) {
 		if l.School == "" {
 			return // an empty lane has nothing to drag
 		}
-		d.active, d.from, d.target = true, hsc.Spot{Race: race, Lane: lane}, hsc.Spot{}
-		d.label.Text = l.School
-		d.label.Color = uitheme.Color(theme.ColorNameForeground)
-		d.label.Refresh()
-		bg := d.ghost.Objects[0].(*canvas.Rectangle)
-		bg.FillColor, bg.StrokeColor = uitheme.Color(theme.ColorNameButton), uitheme.ChosenOutline()
-		d.ghost.Resize(d.ghost.MinSize())
-		d.ghost.Show()
+		d.active, d.race, d.from, d.target = true, false, hsc.Spot{Race: race, Lane: lane}, hsc.Spot{}
+		v.startDrag(l.School)
 		v.selectLane(race, lane)
-		v.startAutoScroll()
-		c := v.r.window.Canvas()
-		d.keys = c.OnTypedKey()
-		c.SetOnTypedKey(func(k *fyne.KeyEvent) {
-			if k.Name == fyne.KeyEscape {
-				v.cancelDrag()
-				return
-			}
-			if d.keys != nil {
-				d.keys(k)
-			}
-		})
 	}
-	d.pointer = pos
-	layerAt := fyne.CurrentApp().Driver().AbsolutePositionForObject(d.layer)
-	size := d.ghost.Size()
-	d.ghost.Move(fyne.NewPos(pos.X-layerAt.X-size.Width/2, pos.Y-layerAt.Y-size.Height/2))
-	v.retarget()
+	v.follow(pos)
 }
 
-// retarget outlines the lane under the pointer, redrawing the list only
-// when that lane changes.
+// startDrag shows the ghost with title, starts auto-scroll, and takes Esc
+// to cancel.
+func (v *hscView) startDrag(title string) {
+	d := v.drag
+	d.setGhost(title, "")
+	bg := d.ghost.Objects[0].(*canvas.Rectangle)
+	bg.FillColor, bg.StrokeColor = uitheme.Color(theme.ColorNameButton), uitheme.ChosenOutline()
+	d.gap.FillColor = uitheme.ChosenOutline()
+	d.ghost.Show()
+	v.startAutoScroll()
+	c := v.r.window.Canvas()
+	d.keys = c.OnTypedKey()
+	c.SetOnTypedKey(func(k *fyne.KeyEvent) {
+		if k.Name == fyne.KeyEscape {
+			v.cancelDrag()
+			return
+		}
+		if d.keys != nil {
+			d.keys(k)
+		}
+	})
+}
+
+// setGhost sets the ghost's title and warning line, sized to fit.
+func (d *crewDrag) setGhost(title, warn string) {
+	d.label.Text, d.label.Color = title, uitheme.Color(theme.ColorNameForeground)
+	d.warn.Text, d.warn.Color = warn, uitheme.Color(theme.ColorNameWarning)
+	if warn == "" {
+		d.warn.Hide()
+	} else {
+		d.warn.Show()
+	}
+	d.label.Refresh()
+	d.warn.Refresh()
+	d.ghost.Resize(d.ghost.MinSize())
+}
+
+// follow moves the ghost to the pointer at pos and finds the target under it.
+func (v *hscView) follow(pos fyne.Position) {
+	d := v.drag
+	d.pointer = pos
+	layerAt := fyne.CurrentApp().Driver().AbsolutePositionForObject(d.layer)
+	v.retarget() // sizes the ghost for what it now says
+	// Below and right of the pointer, so the lane or gap it points at stays
+	// in sight; left of it where the right edge would cut it off.
+	x := pos.X - layerAt.X + ghostOffset
+	if w := d.ghost.Size().Width; x+w > d.layer.Size().Width {
+		x = pos.X - layerAt.X - ghostOffset - w
+	}
+	d.ghost.Move(fyne.NewPos(max(0, x), pos.Y-layerAt.Y+ghostOffset))
+}
+
+// dragRace follows a drag on a race card's heading: the race moves, or
+// with Shift held its event's whole round, into the gap between two cards.
+func (v *hscView) dragRace(race int, pos fyne.Position) {
+	d := v.drag
+	if !d.active {
+		if v.draft == nil || race < 1 || race > len(v.draft.Races) {
+			return
+		}
+		d.active, d.race, d.raceNum, d.before = true, true, race, 0
+		d.group = hsc.RoundGroup(v.draft.Races, race)
+		v.startDrag("")
+		v.selectLane(race, 0)
+	}
+	d.moving = []int{d.raceNum}
+	if dragModifiers()&fyne.KeyModifierShift != 0 && len(d.group) > 1 {
+		d.moving = d.group
+	}
+	v.follow(pos)
+}
+
+// retarget finds what the pointer is over: for a crew the lane, outlined;
+// for a race the gap between cards, marked.
 func (v *hscView) retarget() {
+	if v.drag.race {
+		v.retargetRace()
+		return
+	}
 	t := v.laneAt(v.drag.pointer)
 	if t == v.drag.from {
 		t = hsc.Spot{} // its own lane is no move
@@ -108,6 +195,87 @@ func (v *hscView) retarget() {
 		v.drag.target = t
 		v.draftRunning.Refresh()
 	}
+}
+
+// retargetRace marks the gap under the pointer, if moving the races there
+// changes the day, and says in the ghost what moves and any round it would
+// put out of order.
+func (v *hscView) retargetRace() {
+	d := v.drag
+	races := v.draft.Races
+	r := races[d.raceNum-1]
+	title := raceTitle(r)
+	if len(d.moving) > 1 {
+		title = fmt.Sprintf(common.HSCDragRoundFormat, r.Class, plural(hsc.RoundBase(r.Flight)), len(d.moving))
+	}
+	before, y := v.gapAt(d.pointer)
+	warn := ""
+	if before != 0 && noMove(d.moving, before) {
+		before = 0
+	}
+	if before != 0 {
+		out, _, err := hsc.MovedRaces(races, d.moving, before)
+		if err != nil {
+			before = 0
+		} else if later, earlier := hsc.OutOfOrder(out, r.Class); later != "" {
+			warn = fmt.Sprintf(common.HSCMoveOrderWarning, r.Class, later, r.Class, earlier)
+		}
+	}
+	d.before = before
+	d.setGhost(title, warn)
+	if before == 0 {
+		d.gap.Hide()
+		return
+	}
+	dr := fyne.CurrentApp().Driver()
+	layerAt, listAt := dr.AbsolutePositionForObject(d.layer), dr.AbsolutePositionForObject(v.draftRunning)
+	d.gap.Resize(fyne.NewSize(v.draftRunning.Size().Width, gapHeight))
+	d.gap.Move(fyne.NewPos(listAt.X-layerAt.X, y-layerAt.Y-gapHeight/2))
+	d.gap.Show()
+}
+
+// noMove reports whether putting moving before race before leaves the day
+// as it is: moving already runs together, just there.
+func noMove(moving []int, before int) bool {
+	for i := 1; i < len(moving); i++ {
+		if moving[i] != moving[i-1]+1 {
+			return false // spread out: gathering them is a move
+		}
+	}
+	return before == moving[0] || before == moving[len(moving)-1]+1
+}
+
+// gapAt is the place between cards at pos in the window: the race number a
+// race dropped there goes before, and the gap's height in the window. Over
+// a race card's top half that is the race; its bottom half, the race after;
+// a break strip, the race after the break. 0 off the list.
+func (v *hscView) gapAt(pos fyne.Position) (before int, y float32) {
+	dr := fyne.CurrentApp().Driver()
+	listAt, listSize := dr.AbsolutePositionForObject(v.draftRunning), v.draftRunning.Size()
+	if !inside(pos, listAt, listSize) {
+		return 0, 0
+	}
+	for _, c := range v.draftCards {
+		at := dr.AbsolutePositionForObject(c.root)
+		h := c.root.Size().Height
+		if at.IsZero() || pos.Y < at.Y || pos.Y >= at.Y+h {
+			continue
+		}
+		switch {
+		case c.raceNum != 0 && pos.Y < at.Y+h/2:
+			return c.raceNum, at.Y
+		case c.raceNum != 0:
+			return c.raceNum + 1, at.Y + h
+		case c.barAfter != 0:
+			return c.barAfter + 1, at.Y + h/2
+		}
+	}
+	return 0, 0
+}
+
+// raceTitle is a race as the ghost names it: "#14 W-2x Heat 2".
+func raceTitle(r hsc.Race) string {
+	return strings.TrimSpace(fmt.Sprintf(common.HSCDragRaceFormat, r.Number, r.Class, r.Flight))
 }
 
 // laneAt is the race and lane of the crew cell at pos in the window, among
@@ -200,6 +368,16 @@ func (v *hscView) dropCrew() {
 	if !d.active {
 		return // cancelled with Esc, or never started
 	}
+	if d.race {
+		moving, before := d.moving, d.before
+		v.endDrag()
+		if before == 0 {
+			v.draftRunning.Refresh()
+			return
+		}
+		v.doMoveTo(moving, before)
+		return
+	}
 	from, to := d.from, d.target
 	v.endDrag()
 	if to.Race == 0 {
@@ -223,7 +401,8 @@ func (v *hscView) cancelDrag() {
 // back.
 func (v *hscView) endDrag() {
 	d := v.drag
-	d.active, d.target = false, hsc.Spot{}
+	d.active, d.target, d.race, d.before = false, hsc.Spot{}, false, 0
+	d.gap.Hide()
 	if d.done != nil {
 		d.ticker.Stop()
 		close(d.done)

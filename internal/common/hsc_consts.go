@@ -172,7 +172,10 @@ const (
 	HSCDraftCopyLineFormat   = "%s - saved %s, %s" // name, when, races
 	HSCOpenButton            = "Open"
 	HSCDraftCopyOpenNow      = "Open now"
-	HSCDraftCopyStatusFormat = "%s (copy: %s)" // the status line, the copy's name
+	HSCDraftCopyStatusFormat = "%s (copy: %s)"        // the status line, the copy's name
+	HSCDragRaceFormat        = "#%d  %s  %s"          // number, class, round
+	HSCDragRoundFormat       = "All %s %s (%d races)" // class, round (plural), count
+	HSCDragRace              = "Drag a race"
 	HSCDragCrew              = "Drag a crew"
 	HSCMoveTo                = "Move To..."
 	HSCMoveWhatLabel         = "Move"
@@ -328,6 +331,7 @@ var HSCDraftHelp = []HSCHelpSection{
 	{Title: "A race", Intro: "In By race, click a race card (outside its crews) to choose the race.", Items: []HSCHelpItem{
 		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers."},
 		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
+		{HSCDragRace, "Press on a race's heading and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Esc cancels."},
 		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},
