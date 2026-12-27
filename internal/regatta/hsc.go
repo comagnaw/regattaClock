@@ -79,9 +79,10 @@ type hscView struct {
 	// seedFind searches the crews; while it does, seedShown is the events
 	// with a match (indexes into regatta.Events, else all of them), and
 	// seedMatches what it found.
-	seedFind    *focusEntry
-	seedShown   []int
-	seedMatches []entryMatch
+	seedFind     *focusEntry
+	seedFindLine *canvas.Rectangle // outlines the Find box while it searches
+	seedShown    []int
+	seedMatches  []entryMatch
 	// seedRowBg is the highlight behind the entry row last worked on - its
 	// seed field focused, or a box ticked - so the eye can follow it across
 	// a wide window.
@@ -588,8 +589,12 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	v.seedFind = newFocusEntry(nil)
 	v.seedFind.SetPlaceHolder(common.HSCFindPlaceholder)
 	v.seedFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.seedFind.SetText("") })
-	v.seedFind.OnChanged = func(string) { v.fillSeeds() }
-	return container.NewBorder(container.NewVBox(v.seedNote, v.seedFind), nil, nil, nil, v.seedSplit.split)
+	v.seedFind.OnChanged = func(t string) {
+		v.fillSeeds()
+		showFindLine(v.seedFindLine, findActive(t))
+	}
+	v.seedFindLine = newFindLine()
+	return container.NewBorder(container.NewVBox(v.seedNote, container.NewStack(v.seedFind, v.seedFindLine)), nil, nil, nil, v.seedSplit.split)
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -688,7 +693,16 @@ func (v *hscView) showMatches(query string) {
 			ctl = v.entryControlsFor(m.entry.ID, func() { v.highlightSeedRow(bg) })
 			seeds = append(seeds, seedOf(ctl))
 		}
-		rows.Add(container.NewStack(bg, row(text.Truncating(v.regatta.Events[m.event].Class), text.Truncating(m.school), text.Truncating(m.entry.Stroke), ctl)))
+		// The text the search found is drawn in amber, as on the Draft tab.
+		cells := make([]fyne.CanvasObject, 3)
+		for i, s := range []string{v.regatta.Events[m.event].Class, m.school, m.entry.Stroke} {
+			l := text.Truncating(s)
+			if foundIn(s, query) {
+				l.Importance = widget.WarningImportance
+			}
+			cells[i] = l
+		}
+		rows.Add(container.NewStack(bg, row(cells[0], cells[1], cells[2], ctl)))
 	}
 	title := fmt.Sprintf(common.HSCMatchesTitleFmt, matchesText(len(v.seedMatches)), query)
 	if len(v.seedMatches) > findMax {
@@ -1225,9 +1239,7 @@ func (v *hscView) filterRow() fyne.CanvasObject {
 	v.draftFind.SetPlaceHolder(common.HSCDraftFindPlaceholder)
 	v.draftFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.draftFind.SetText("") })
 	v.draftFind.OnChanged = v.onDraftFind
-	v.draftFindLine = canvas.NewRectangle(color.Transparent)
-	v.draftFindLine.CornerRadius = theme.InputRadiusSize()
-	v.draftFindLine.Hide()
+	v.draftFindLine = newFindLine()
 	block := container.NewHBox(fixed(raceNumWidth+raceTimeWidth+theme.Padding(), v.draftGoto),
 		fixed(raceInfoWidth, v.draftRaceFilter))
 	return sheetRow(block, container.NewStack(v.draftFind, v.draftFindLine), 0)
@@ -1273,14 +1285,28 @@ func (v *hscView) showFilterState() {
 		v.draftRaceFilter.Importance = imp
 		v.draftRaceFilter.Refresh()
 	}
-	if findActive(v.filter.find) {
-		v.draftFindLine.StrokeColor = uitheme.Color(theme.ColorNameWarning)
-		v.draftFindLine.StrokeWidth = 2
-		v.draftFindLine.Show()
+	showFindLine(v.draftFindLine, findActive(v.filter.find))
+}
+
+// newFindLine is the amber outline a search box wears while it filters.
+func newFindLine() *canvas.Rectangle {
+	r := canvas.NewRectangle(color.Transparent)
+	r.CornerRadius = theme.InputRadiusSize()
+	r.StrokeWidth = 2
+	r.Hide()
+	return r
+}
+
+// showFindLine shows or hides a search box's outline, in the theme's
+// warning colour.
+func showFindLine(r *canvas.Rectangle, on bool) {
+	if on {
+		r.StrokeColor = uitheme.Color(theme.ColorNameWarning)
+		r.Show()
 	} else {
-		v.draftFindLine.Hide()
+		r.Hide()
 	}
-	v.draftFindLine.Refresh()
+	r.Refresh()
 }
 
 // showRaceFilter opens the class menu under the Race button.

@@ -808,6 +808,9 @@ on.
   search gets an amber outline, so the HSC can see the list is narrowed.
 - The crews the search finds are drawn in the same amber - school, info
   and stroke - so they stand out among a race's six lanes.
+- The Entries tab's Find does the same (author, 2026-12-27): its box is
+  outlined in amber while it searches, and in each match the class,
+  school or stroke holding a searched word is drawn in amber.
 - The crew search waits for a quarter-second pause in typing, and a
   refill redraws the list once. Fyne's Select, ScrollTo and Refresh each
   redraw every card on screen, and the first version did all of them on

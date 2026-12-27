@@ -582,6 +582,18 @@ func schoolLess(schoolA, strokeA, schoolB, strokeB string) bool {
 	return strings.ToLower(strokeA) < strings.ToLower(strokeB)
 }
 
+// foundIn reports whether s holds any word of the search query, so the
+// Entries tab's matches show which of class, school and stroke matched.
+func foundIn(s, query string) bool {
+	s = strings.ToLower(s)
+	for _, w := range strings.Fields(strings.ToLower(query)) {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // findActive reports whether query is long enough to search.
 func findActive(query string) bool {
 	return len([]rune(strings.TrimSpace(query))) >= findMinLength
