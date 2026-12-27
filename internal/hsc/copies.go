@@ -1,0 +1,98 @@
+package hsc
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Copies of a draft: whole draft files saved beside it under a name the HSC
+// gives ("Before merging 1x"), so a rebuild or an experiment can be undone
+// by opening the copy. A rebuild never replays edits; copies are the safety
+// net.
+
+// ErrCopyExists is returned by SaveCopy when a copy of that name is there
+// already and replace isn't set.
+var ErrCopyExists = errors.New("hsc: a copy of that name already exists")
+
+// CopyFileName is the file a copy named name of the regatta's draft is
+// saved as: "Al Urquia - Before merging 1x.hsc.json".
+func CopyFileName(regattaName, name string) string {
+	return safeName(regattaName) + " - " + safeName(name) + FileExt
+}
+
+// SaveCopy writes the whole draft - download, settings, placement, exports -
+// as a copy named name in dir, and returns its path. The draft itself is
+// unchanged. A copy of that name already there is replaced only with
+// replace; otherwise ErrCopyExists.
+func (f *File) SaveCopy(dir, name string, at time.Time, replace bool) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", fmt.Errorf("hsc: a copy needs a name")
+	}
+	path := filepath.Join(dir, CopyFileName(f.Regatta.Name, name))
+	if _, err := os.Stat(path); err == nil && !replace {
+		return path, ErrCopyExists
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return "", err
+	}
+	var c File
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return "", err
+	}
+	c.Copy, c.Copied = name, at
+	if err := c.SaveFile(path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// DraftInfo is one draft file of a regatta in a folder, for a list of the
+// draft and its copies.
+type DraftInfo struct {
+	Path  string
+	Copy  string    // "" for the draft itself
+	Saved time.Time // when the copy was made; the file's time for the draft
+	Races int       // races placed; 0 before a build
+}
+
+// RegattaDrafts lists the draft files in dir for RC regatta id: the draft
+// itself first, then its copies, newest first. Files that aren't drafts, or
+// are another regatta's, are skipped.
+func RegattaDrafts(dir, id string) ([]DraftInfo, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*"+FileExt))
+	if err != nil {
+		return nil, err
+	}
+	var out []DraftInfo
+	for _, p := range paths {
+		f, err := LoadFile(p)
+		if err != nil || f.RegattaID != id {
+			continue
+		}
+		d := DraftInfo{Path: p, Copy: f.Copy, Saved: f.Copied}
+		if f.Copy == "" {
+			if st, err := os.Stat(p); err == nil {
+				d.Saved = st.ModTime()
+			}
+		}
+		if f.Placed != nil {
+			d.Races = len(f.Placed.Races)
+		}
+		out = append(out, d)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if (out[i].Copy == "") != (out[j].Copy == "") {
+			return out[i].Copy == ""
+		}
+		return out[i].Saved.After(out[j].Saved)
+	})
+	return out, nil
+}

@@ -2223,3 +2223,102 @@ func TestMoveSlotsAndPlural(t *testing.T) {
 		t.Error("plural")
 	}
 }
+
+// Save Copy writes the draft beside itself and keeps it open; the same name
+// asks before replacing.
+func TestHSCSaveCopy(t *testing.T) {
+	_, v := draftEditWindow(t)
+	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
+	t.Cleanup(func() { now = time.Now })
+	dir := filepath.Dir(v.filePath)
+	open := v.filePath
+
+	if !v.saveCopy("Before merging", true) {
+		t.Fatal("not saved")
+	}
+	path := filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, "Before merging"))
+	c, err := hsc.LoadFile(path)
+	if err != nil || c.Copy != "Before merging" || len(c.Placed.Races) != len(v.file.Placed.Races) {
+		t.Fatalf("copy = %v, %v", c, err)
+	}
+	if v.filePath != open || v.file.Copy != "" {
+		t.Error("saving a copy changed the open draft")
+	}
+	test.Tap(dialogButton(t, v, "OK")) // "Saved as ..."
+
+	// Same name: asks; Yes replaces.
+	v.doAddRace(2, "M-2x", "Extra")
+	if v.saveCopy("Before merging", true) {
+		t.Error("replaced without asking")
+	}
+	test.Tap(dialogButton(t, v, "Yes"))
+	if c, _ := hsc.LoadFile(path); len(c.Placed.Races) != 3 {
+		t.Errorf("replaced copy has %d races, want 3", len(c.Placed.Races))
+	}
+}
+
+// A rebuild saves a copy first unless unticked: the copy holds the draft
+// from before the rebuild, hand edits and all.
+func TestHSCRebuildSavesCopy(t *testing.T) {
+	_, v := draftEditWindow(t)
+	now = func() time.Time { return time.Date(2026, 12, 26, 15, 0, 0, 0, time.Local) }
+	t.Cleanup(func() { now = time.Now })
+	v.doAddRace(2, "M-2x", "Extra") // three races
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if len(v.file.Placed.Races) != 2 {
+		t.Fatalf("rebuilt draft has %d races", len(v.file.Placed.Races))
+	}
+	name := fmt.Sprintf(common.HSCCopyRebuildFormat, now().Format(common.HSCCopyWhenFormat))
+	c, err := hsc.LoadFile(filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, name)))
+	if err != nil || len(c.Placed.Races) != 3 {
+		t.Fatalf("pre-rebuild copy: %v, %v", c, err)
+	}
+
+	// Unticked: no copy.
+	now = func() time.Time { return time.Date(2026, 12, 26, 16, 0, 0, 0, time.Local) }
+	v.confirmRebuild()
+	for _, c := range dialogWidgets[*widget.Check](t, v) {
+		if c.Text == common.HSCCopyFirst {
+			c.SetChecked(false)
+		}
+	}
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	name = fmt.Sprintf(common.HSCCopyRebuildFormat, now().Format(common.HSCCopyWhenFormat))
+	if _, err := os.Stat(filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, name))); err == nil {
+		t.Error("a copy was saved with the box unticked")
+	}
+}
+
+// Draft Copies lists the draft and its copies; opening a copy makes it the
+// working draft, the status says so, and its exports carry its name.
+func TestHSCDraftCopies(t *testing.T) {
+	_, v := draftEditWindow(t)
+	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
+	t.Cleanup(func() { now = time.Now })
+	original := v.filePath
+	v.saveCopy("Try heats", false)
+
+	v.showDraftCopies()
+	var lines []string
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		lines = append(lines, l.Text)
+	}
+	joined := strings.Join(lines, " | ")
+	if !strings.Contains(joined, "The draft - saved") || !strings.Contains(joined, "Try heats - saved Dec 26 14:30, 2 races") {
+		t.Errorf("copies list = %q", joined)
+	}
+	if b := dialogButton(t, v, common.HSCDraftCopyOpenNow); !b.Disabled() {
+		t.Error("the open draft's button isn't marked open")
+	}
+	test.Tap(dialogButton(t, v, common.HSCOpenButton))
+	if v.file.Copy != "Try heats" || v.filePath == original {
+		t.Fatalf("open draft = %q at %s", v.file.Copy, v.filePath)
+	}
+	if !strings.Contains(v.draftStatus.Text, "(copy: Try heats)") {
+		t.Errorf("status = %q", v.draftStatus.Text)
+	}
+	if got := v.file.NextExportName(); !strings.HasSuffix(got, " - Try heats.xlsx") {
+		t.Errorf("copy's export = %q", got)
+	}
+}
