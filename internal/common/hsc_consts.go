@@ -214,6 +214,11 @@ const (
 	HSCPlaceNeedsEmpty       = "Choose an empty lane to place a crew in."
 	HSCNoneChoice            = "(none)"
 	HSCRoundClashFormat      = "%s already has %s (#%d)."
+	HSCFinalClashFormat      = "%s already has %s (#%d) - relabel #%d (say Heat 1) if it's now a heat."
+	HSCPlaceLabel            = "Place"
+	HSCPlaceAfterClassFormat = "After %s's last race (#%d)"
+	HSCPlaceAfterChosenFmt   = "After the chosen race (#%d)"
+	HSCFillNextFormat        = "Next: Fill From Heats... on #%d to add the 1st / Heat 2 places."
 	HSCLaneChoiceFormat      = "%d: %s" // lane, what is in it
 	HSCLaneChoiceEmpty       = "(empty)"
 	HSCUnplacedItemFormat    = "%s - %s (%s)" // school, rower, event
@@ -327,7 +332,7 @@ var HSCDraftHelp = []HSCHelpSection{
 	}},
 	{Title: "Race", Intro: "Click a race's grey block - its #, Time and Race - to choose the race.", Items: []HSCHelpItem{
 		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers. An event's heats (or semi-finals, flights) are renumbered to stay in running order, and the finals' placeholders follow; the edit bar says when."},
-		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
+		{HSCAddRace, "Adds an empty race - for example a second heat when you split an event, or its Final. Pick another class and it goes after that class's last race unless you choose the chosen race instead. A Final can be added even if the class still has its old straight final: relabel that one (say Heat 1). Then use Fill From Heats... on the new Final."},
 		{HSCDragRace, "Press on a race's grey block (#, Time, Race) and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
 		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are; numbered rounds are renumbered to stay in running order. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},

@@ -120,6 +120,7 @@ type hscView struct {
 	draftFindLine   *canvas.Rectangle // outlines the crew search while it filters
 	draftLane       int               // the crew's lane chosen in draftRaceNum; 0 for none
 	edit            *editBar
+	refitForm       func()         // re-sizes the open edit dialog to its content
 	filter          draftFilter    // the running list's class and crew filters
 	draftRaceFilter *widget.Button // Race: the class filter's menu
 	draftFind       *widget.Entry  // the crew filter
@@ -1767,7 +1768,7 @@ func (v *hscView) scrollToRace(n int) {
 	if i < 0 {
 		return
 	}
-	v.draftRaceNum = n // keeping a race in view isn't choosing another
+	v.draftRaceNum = n     // keeping a race in view isn't choosing another
 	gap := theme.Padding() // the list's separator between rows
 	raceH := v.draftRunning.MinSize().Height
 	at, total := float32(0), float32(0)
