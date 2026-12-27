@@ -111,9 +111,13 @@ type hscView struct {
 	draftCards      map[fyne.CanvasObject]*raceCard
 	drag            *crewDrag // a crew being dragged in By race
 	draftGoto       *widget.Entry
-	draftRefs       map[int]string // each race's advance rule with its target races
-	draftBarRows    map[int]bool   // running-list rows given a break strip's height
-	draftLane       int            // the crew's lane chosen in draftRaceNum; 0 for none
+	draftRefs       map[int]string    // each race's advance rule with its target races
+	draftBarRows    map[int]bool      // running-list rows given a break strip's height
+	draftBarH       float32           // a break strip's height, measured once
+	draftSelects    int               // running-list selections, to tell when Select did nothing
+	draftFindTimer  *time.Timer       // the crew search waits for a pause in typing
+	draftFindLine   *canvas.Rectangle // outlines the crew search while it filters
+	draftLane       int               // the crew's lane chosen in draftRaceNum; 0 for none
 	edit            *editBar
 	filter          draftFilter    // the running list's class and crew filters
 	draftRaceFilter *widget.Button // Race: the class filter's menu
@@ -1220,16 +1224,63 @@ func (v *hscView) filterRow() fyne.CanvasObject {
 	v.draftFind = widget.NewEntry()
 	v.draftFind.SetPlaceHolder(common.HSCDraftFindPlaceholder)
 	v.draftFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.draftFind.SetText("") })
-	v.draftFind.OnChanged = func(t string) {
-		if findActive(t) != findActive(v.filter.find) || findActive(t) {
-			v.filter.find = t
-			v.fillDraft()
-		}
-		v.filter.find = t
-	}
+	v.draftFind.OnChanged = v.onDraftFind
+	v.draftFindLine = canvas.NewRectangle(color.Transparent)
+	v.draftFindLine.CornerRadius = theme.InputRadiusSize()
+	v.draftFindLine.Hide()
 	block := container.NewHBox(fixed(raceNumWidth+raceTimeWidth+theme.Padding(), v.draftGoto),
 		fixed(raceInfoWidth, v.draftRaceFilter))
-	return sheetRow(block, v.draftFind, 0)
+	return sheetRow(block, container.NewStack(v.draftFind, v.draftFindLine), 0)
+}
+
+// draftFindDelay is how long the crew search waits after a keystroke before
+// filtering, so typing a school's name redraws the list once, not per
+// letter. Tests set it to 0.
+var draftFindDelay = 250 * time.Millisecond
+
+// onDraftFind filters by the crew search once typing pauses.
+func (v *hscView) onDraftFind(string) {
+	if v.draftFindTimer != nil {
+		v.draftFindTimer.Stop()
+	}
+	apply := func() {
+		t := v.draftFind.Text // the latest, should an older wait fire late
+		was := findActive(v.filter.find)
+		v.filter.find = t
+		if was || findActive(t) {
+			v.fillDraft()
+		}
+		v.showFilterState()
+	}
+	if draftFindDelay == 0 {
+		apply()
+		return
+	}
+	v.draftFindTimer = time.AfterFunc(draftFindDelay, func() { fyne.Do(apply) })
+}
+
+// showFilterState colours the filters that are narrowing the list: the
+// Race button filled, the crew search outlined, in the warning colour.
+func (v *hscView) showFilterState() {
+	if v.draftRaceFilter == nil {
+		return
+	}
+	imp := widget.MediumImportance
+	if v.filter.class != "" || v.filter.boat != "" || v.filter.gender != "" {
+		imp = widget.WarningImportance
+	}
+	if v.draftRaceFilter.Importance != imp {
+		v.draftRaceFilter.Importance = imp
+		v.draftRaceFilter.Refresh()
+	}
+	if findActive(v.filter.find) {
+		v.draftFindLine.StrokeColor = uitheme.Color(theme.ColorNameWarning)
+		v.draftFindLine.StrokeWidth = 2
+		v.draftFindLine.Show()
+	} else {
+		v.draftFindLine.Hide()
+	}
+	v.draftFindLine.Refresh()
 }
 
 // showRaceFilter opens the class menu under the Race button.
@@ -1279,6 +1330,7 @@ func (v *hscView) setRaceFilter(f draftFilter) {
 	v.filter = f
 	v.draftRaceFilter.SetText(f.label())
 	v.fillDraft()
+	v.showFilterState()
 }
 
 // fillDraft fills the running list, keeping the race and crew chosen if
@@ -1308,10 +1360,20 @@ func (v *hscView) fillDraft() {
 		return
 	}
 	v.draftEvent = v.draft.Races[race-1].Class
-	v.scrollToRace(race) // keep the race on show
 	v.draftRaceNum, v.draftLane = race, lane
-	v.draftRunning.Refresh()
+	v.showRow(v.rowOf(race)) // keep the race on show
 	v.refreshEditBar()
+}
+
+// showRow chooses running-list line i and keeps it in view with a single
+// redraw. Fyne's Select, ScrollTo and Refresh each redraw every card on
+// screen, so a refill doing all three stalled as the crew search was typed.
+func (v *hscView) showRow(i int) {
+	before := v.draftSelects
+	v.draftRunning.Select(i) // scrolls and redraws, unless i is already chosen
+	if v.draftSelects == before {
+		v.draftRunning.Refresh()
+	}
 }
 
 // rowOf is race n's line in the running list, or -1 when it isn't shown.
@@ -1396,6 +1458,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 		},
 	)
 	v.draftRunning.OnSelected = func(i widget.ListItemID) {
+		v.draftSelects++
 		if i < len(v.draftRows) && v.draftRows[i].race != nil {
 			if n := v.draftRows[i].race.Number; n != v.draftRaceNum {
 				v.draftRaceNum, v.draftLane = n, 0 // another race: no crew chosen
@@ -1624,8 +1687,8 @@ func raceRule(r hsc.Race, refs map[int]string) string {
 	return r.Progression
 }
 
-// refreshRunning redraws the running list, giving break strips their own,
-// shorter height.
+// refreshRunning gives break strips their own, shorter height; the caller
+// redraws the list.
 func (v *hscView) refreshRunning() {
 	if v.draftRunning == nil {
 		return
@@ -1633,7 +1696,10 @@ func (v *hscView) refreshRunning() {
 	// Race rows keep the list's own height (its card's); only break strips,
 	// a handful, get theirs. Each height change re-lays the whole list, so
 	// setting one per race made a large regatta's Draft tab stall.
-	barH := newRaceCard().bar.MinSize().Height
+	if v.draftBarH == 0 {
+		v.draftBarH = newRaceCard().bar.MinSize().Height
+	}
+	barH := v.draftBarH
 	raceH := v.draftRunning.MinSize().Height
 	bars := map[int]bool{}
 	for i, row := range v.draftRows {
@@ -1648,7 +1714,6 @@ func (v *hscView) refreshRunning() {
 		}
 	}
 	v.draftBarRows = bars
-	v.draftRunning.Refresh()
 }
 
 // scrollToRace brings race n to the top of the running list.

@@ -2310,7 +2310,10 @@ func TestHSCDraftCopies(t *testing.T) {
 	}
 }
 
-func init() { dragTicker = false } // tests step auto-scroll themselves
+func init() {
+	dragTicker = false // tests step auto-scroll themselves
+	draftFindDelay = 0 // and filter as soon as the crew search changes
+}
 
 // laneCenter is the window position of the middle of race's lane cell in
 // the running list, from the card showing it.

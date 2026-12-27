@@ -804,6 +804,14 @@ on.
   combines with the Race filter.
 - The All boats and All / Women / Men dropdowns at the top are gone, and
   so is the saved view preference.
+- An active filter is coloured: the Race button turns amber and the crew
+  search gets an amber outline, so the HSC can see the list is narrowed.
+- The crew search waits for a quarter-second pause in typing, and a
+  refill redraws the list once. Fyne's Select, ScrollTo and Refresh each
+  redraw every card on screen, and the first version did all of them on
+  every keystroke (about 195 ms a letter on a 75-race draft in the test
+  renderer, enough for a pinwheel on Windows). It is now about 54 ms per
+  pause.
 
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
