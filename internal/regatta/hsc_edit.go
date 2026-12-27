@@ -28,9 +28,12 @@ type editBar struct {
 	// renumbered says which rounds the last edit renumbered, until the next
 	// edit.
 	renumbered *widget.Label
-	race       []*widget.Button
-	lane       []*widget.Button
-	place      *widget.Button
+	// raceLine is the chosen race in full: number, time, class, round and
+	// advance rule with the races it sends boats to.
+	raceLine *widget.Label
+	race     []*widget.Button
+	lane     []*widget.Button
+	place    *widget.Button
 	// placeholder writes a later round's placeholder in an empty lane.
 	placeholder *widget.Button
 	// exh and scr mark the chosen crew, as on the Entries tab: what a coach
@@ -86,7 +89,9 @@ func (v *hscView) newEditBar() *editBar {
 	// What is chosen takes the width the crew buttons leave, clipping if
 	// it must, so it never runs under them.
 	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
-	e.root = container.NewVBox(raceRow, laneRow, e.renumbered, e.note)
+	// The chosen race in full - its advance rule is cut short on the card.
+	e.raceLine = text.Truncating("")
+	e.root = container.NewVBox(raceRow, laneRow, e.raceLine, e.renumbered, e.note)
 	return e
 }
 
@@ -102,6 +107,7 @@ func (v *hscView) refreshEditBar() {
 			o.Hide()
 		}
 		e.renumbered.Hide()
+		e.raceLine.Hide()
 		e.note.Show()
 		if v.file == nil {
 			e.note.Hide()
@@ -116,6 +122,11 @@ func (v *hscView) refreshEditBar() {
 		o.Show()
 	}
 	race, lane := v.chosen()
+	e.raceLine.Hide()
+	if race != nil {
+		e.raceLine.SetText(raceLineText(*race, v.draftRefs))
+		e.raceLine.Show()
+	}
 	switch {
 	case race == nil && v.filter.on():
 		e.what.SetText(common.HSCFilterMoveNote)
@@ -281,6 +292,20 @@ func (v *hscView) showRenumbered(renames []hsc.Rename) {
 	} else {
 		v.edit.renumbered.Show()
 	}
+}
+
+// raceLineText is a race in full for the edit bar: "#14  09:31  W-2x
+// Heat 2  -  Top 3 to Final (#61)".
+func raceLineText(r hsc.Race, refs map[int]string) string {
+	parts := []string{fmt.Sprintf("#%d", r.Number), raceTime(r), r.Class}
+	if r.Flight != "" {
+		parts = append(parts, r.Flight)
+	}
+	line := strings.Join(parts, "   ")
+	if rule := raceRule(r, refs); rule != "" {
+		line += "   -   " + rule
+	}
+	return line
 }
 
 // renumberedText describes renames, event by event.

@@ -683,12 +683,12 @@ func TestHSCDraftSplit(t *testing.T) {
 	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
 		t.Fatalf("draft events = %+v", v.draftEvents)
 	}
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") || !strings.Contains(got, "A. Stone") {
+	if got := detailText(v.draftSplit); !strings.Contains(got, "| 1 | 08:00 | W-Jr-1x") || !strings.Contains(got, "A. Stone") {
 		t.Errorf("first event = %q", got)
 	}
 	v.draftSplit.list.Select(1)
 	v.preview() // rebuilt: M-2x stays on show
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#2   08:07   M-2x") || !strings.Contains(got, "D. Brook") {
+	if got := detailText(v.draftSplit); !strings.Contains(got, "| 2 | 08:07 | M-2x") || !strings.Contains(got, "D. Brook") {
 		t.Errorf("after a rebuild = %q", got)
 	}
 	v.firstStart.SetText("8:xx")
@@ -911,9 +911,10 @@ func TestRaceOrderRows(t *testing.T) {
 	}
 }
 
-// cardText is the running list's line i as shown: a race card's heading,
-// then its lanes' schools; or a break strip's text. marked reports the
-// event stripe.
+// cardText is the running list's line i as shown: a race card's block -
+// "#1 | 08:00 | W-Jr-1x", then its round and advance rule when it has them
+// - then its lanes' schools; or a break strip's text. marked reports the
+// chosen event's box.
 func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
 	t.Helper()
 	o := v.draftRunning.CreateItem()
@@ -922,7 +923,12 @@ func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
 	if c.race.Hidden {
 		return c.barTxt.Text, false
 	}
-	parts := []string{c.head.Text, c.prog.Text}
+	parts := []string{"#" + c.num.Text, c.time.Text}
+	for _, l := range c.info {
+		if l.Text != "" {
+			parts = append(parts, l.Text)
+		}
+	}
 	for lane := range hsc.Lanes {
 		if s := c.cells[0][lane].Text; s != "" {
 			parts = append(parts, s)
@@ -956,9 +962,9 @@ func TestHSCDraftByRace(t *testing.T) {
 		text   string
 		marked bool
 	}{
-		{"#1   08:00   W-Jr-1x | 2 boats | Lakeside Crew | Hillview", false},
+		{"#1 | 08:00 | W-Jr-1x | Lakeside Crew | Hillview", false},
 		{"Break   08:07 - 08:27   (20 min)", false},
-		{"#2   08:27   M-2x | 1 boat | Lakeside Crew", true}, // M-2x is the event chosen
+		{"#2 | 08:27 | M-2x | Lakeside Crew", true}, // M-2x is the event chosen
 	} {
 		if got, marked := cardText(t, v, i); got != want.text || marked != want.marked {
 			t.Errorf("line %d = %q marked %v, want %q marked %v", i, got, marked, want.text, want.marked)
@@ -989,7 +995,7 @@ func TestHSCDraftByRace(t *testing.T) {
 		t.Fatal("by event doesn't show the event's races")
 	}
 	v.draftGoto.OnSubmitted("1")
-	if got := detailText(v.draftSplit); !strings.HasPrefix(got, laneHeads+"#1   08:00   W-Jr-1x") {
+	if got := detailText(v.draftSplit); !strings.Contains(got, "| 1 | 08:00 | W-Jr-1x") {
 		t.Errorf("go to race 1 by event = %q", got)
 	}
 
@@ -1147,7 +1153,7 @@ func TestHSCEditBarChoosing(t *testing.T) {
 	}
 	walk(o)
 	if len(cells) != 1+3*hsc.Lanes {
-		t.Fatalf("clickable cells = %d, want the heading and 18 lane cells", len(cells))
+		t.Fatalf("clickable cells = %d, want the race block and 18 lane cells", len(cells))
 	}
 	card := v.draftCards[o]
 	test.Tap(card.taps[0][2]) // row 1, lane 3
@@ -1157,8 +1163,8 @@ func TestHSCEditBarChoosing(t *testing.T) {
 	if v.edit.what.Text != "Race #1, lane 3: Lakeside Crew" {
 		t.Errorf("edit bar says %q", v.edit.what.Text)
 	}
-	// Clicking the heading chooses the race, without a crew.
-	test.Tap(cells[0])
+	// Clicking the race block chooses the race, without a crew.
+	test.Tap(card.handle)
 	if v.draftRaceNum != 1 || v.draftLane != 0 {
 		t.Errorf("heading click: race %d lane %d, want 1/0", v.draftRaceNum, v.draftLane)
 	}
