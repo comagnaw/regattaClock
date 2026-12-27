@@ -1757,16 +1757,35 @@ func (v *hscView) refreshRunning() {
 	v.draftBarRows = bars
 }
 
-// scrollToRace brings race n to the top of the running list.
+// scrollToRace brings race n to the middle of the running list and
+// chooses it. Fyne's ScrollTo scrolls only as far as it must, leaving a
+// race further down at the bottom edge; this sets the offset itself, from
+// the cards' and break strips' heights. Near either end of the day the
+// race sits as close to the middle as the list allows.
 func (v *hscView) scrollToRace(n int) {
-	for i, row := range v.draftRows {
-		if row.race != nil && row.race.Number == n {
-			v.draftRaceNum = n // keeping a race in view isn't choosing another
-			v.draftRunning.ScrollTo(i)
-			v.draftRunning.Select(i)
-			return
-		}
+	i := v.rowOf(n)
+	if i < 0 {
+		return
 	}
+	v.draftRaceNum = n // keeping a race in view isn't choosing another
+	gap := theme.Padding() // the list's separator between rows
+	raceH := v.draftRunning.MinSize().Height
+	at, total := float32(0), float32(0)
+	for k, row := range v.draftRows {
+		h := raceH
+		if row.bar != nil && v.draftBarH > 0 {
+			h = v.draftBarH
+		}
+		if k < i {
+			at += h + gap
+		}
+		total += h + gap
+	}
+	view := v.draftRunning.Size().Height
+	off := at - (view-raceH)/2
+	off = max(0, min(off, total-gap-view))
+	v.draftRunning.ScrollToOffset(off)
+	v.draftRunning.Select(i) // in view now, so Select doesn't scroll again
 }
 
 // eventSplit is a list of events on the left and the chosen one's detail on
