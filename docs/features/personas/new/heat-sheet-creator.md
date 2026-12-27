@@ -844,6 +844,22 @@ already shown by the outlined card and cell.
   After…**, Remove Race… is **Remove…**. The help's sections are **Race**
   and **Crew**.
 
+*Adding a race for another event (author, 2026-12-27).* Found splitting
+an 8+ straight final into heats from a 4x race:
+
+- The Round list hid Final because the 8+ still had its built straight
+  final labelled Final. Final and Petite Final are now always offered, and
+  repeating one warns "W-8+ already has Final (#14) - relabel #14 (say
+  Heat 1) if it's now a heat." It warns, never blocks, as the HSC may add
+  the Final before relabelling the old one.
+- Add After… has a **Place** choice when the class picked is another one
+  that already races: after that class's last race (the default), or
+  after the chosen race. A new 8+ Final no longer lands among the 4x.
+- A Final or Petite Final added to an event with heats or semi-finals is
+  empty; the edit bar says "Next: Fill From Heats… on #N".
+- The edit dialogs grow to fit a warning or a choice that appears while
+  they are open.
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

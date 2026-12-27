@@ -630,7 +630,9 @@ func classChoices(events []hsc.Event, races []hsc.Race) []string {
 
 // roundChoices suggests rounds for a race of class: each numbered round at
 // the next number class hasn't used ("Heat 3" after Heat 1 and Heat 2),
-// the finals it hasn't used, then none. Race except (the one being
+// the finals, then none. A final is offered even when class has one: a
+// straight final split into heats still carries the label until it is
+// relabelled, and the clash note says so. Race except (the one being
 // relabelled; 0 for none) doesn't count as using its round. The numbers
 // are only suggestions: once picked, a round keeps its number.
 func roundChoices(races []hsc.Race, class string, except int) []string {
@@ -643,9 +645,7 @@ func roundChoices(races []hsc.Race, class string, except int) []string {
 	var out []string
 	for _, k := range hsc.RoundKinds() {
 		if !k.Numbered {
-			if !used[strings.ToLower(k.Name)] {
-				out = append(out, k.Name)
-			}
+			out = append(out, k.Name)
 			continue
 		}
 		n := 1
@@ -674,10 +674,52 @@ func roundClash(races []hsc.Race, class, round string, except int) int {
 
 // clashText warns when a race would repeat its class's round.
 func clashText(races []hsc.Race, class, round string, except int) string {
-	if n := roundClash(races, class, chosenText(round), except); n != 0 {
-		return fmt.Sprintf(common.HSCRoundClashFormat, strings.TrimSpace(class), strings.TrimSpace(round), n)
+	n := roundClash(races, class, chosenText(round), except)
+	switch {
+	case n == 0:
+		return ""
+	case isFinal(round):
+		return fmt.Sprintf(common.HSCFinalClashFormat, strings.TrimSpace(class), strings.TrimSpace(round), n, n)
 	}
-	return ""
+	return fmt.Sprintf(common.HSCRoundClashFormat, strings.TrimSpace(class), strings.TrimSpace(round), n)
+}
+
+// isFinal reports whether round is a Final or Petite Final.
+func isFinal(round string) bool {
+	for _, k := range hsc.RoundKinds() {
+		if !k.Numbered && strings.EqualFold(strings.TrimSpace(round), k.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// lastRaceOf is class's last race in running order; 0 when it has none.
+func lastRaceOf(races []hsc.Race, class string) int {
+	last := 0
+	for _, r := range races {
+		if r.Class == strings.TrimSpace(class) {
+			last = r.Number
+		}
+	}
+	return last
+}
+
+// feedsFinal reports whether class has a numbered round other than
+// flights - heats or semi-finals - that a final would take boats from.
+func feedsFinal(races []hsc.Race, class string) bool {
+	for _, r := range races {
+		if r.Class != strings.TrimSpace(class) {
+			continue
+		}
+		base := hsc.RoundBase(r.Flight)
+		for _, k := range hsc.RoundKinds() {
+			if k.Numbered && k.Name != "Flight" && strings.EqualFold(base, k.Name) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ruleChoices is the advance rules to pick from, then none.

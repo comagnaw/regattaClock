@@ -444,25 +444,64 @@ func plural(round string) string {
 	return round + "s"
 }
 
-// addRace adds an empty race after the chosen one, of the class and round
-// the HSC picks or types.
+// addRace adds an empty race of the class and round the HSC picks or
+// types. It goes after the chosen race - or, for another class that
+// already races, after that class's last race by default, so an 8+ Final
+// added from a 4x race lands with the 8+ event.
 func (v *hscView) addRace(n int) {
 	class := ""
 	if race, _ := v.chosen(); race != nil {
 		class = race.Class
 	}
-	items, read := v.labelFields(class, "", "", 0, false)
+	var races []hsc.Race
+	if v.draft != nil {
+		races = v.draft.Races
+	}
+	place := widget.NewRadioGroup(nil, nil)
+	place.Required = true
+	var afters []int
+	follow := func(c string) {
+		chosen := fmt.Sprintf(common.HSCPlaceAfterChosenFmt, n)
+		afters = []int{n}
+		opts := []string{chosen}
+		if c = strings.TrimSpace(c); c != class {
+			if last := lastRaceOf(races, c); last != 0 && last != n {
+				opts = []string{fmt.Sprintf(common.HSCPlaceAfterClassFormat, c, last), chosen}
+				afters = []int{last, n}
+			}
+		}
+		place.Options = opts
+		place.SetSelected(opts[0])
+		place.Refresh()
+		v.refit()
+	}
+	items, read := v.labelFields(class, "", "", 0, false, follow)
+	follow(class)
+	items = append(items[:2:2], append([]*widget.FormItem{widget.NewFormItem(common.HSCPlaceLabel, place)}, items[2:]...)...)
 	v.form(common.HSCAddRaceTitle, items, func() {
 		c, r, _ := read()
-		v.doAddRace(n, c, r)
+		after := n
+		for i, o := range place.Options {
+			if o == place.Selected {
+				after = afters[i]
+			}
+		}
+		v.doAddRace(after, c, r)
 	})
 }
 
+// doAddRace adds the race after race n and chooses it. A Final or Petite
+// Final added to an event with heats or semi-finals is empty: the note
+// points at Fill From Heats.
 func (v *hscView) doAddRace(n int, class, round string) {
 	v.applyEdit(func(f *hsc.File) error {
 		_, err := f.AddRace(n, class, round)
 		return err
 	}, n+1, 0)
+	if v.edit != nil && v.draft != nil && isFinal(round) && feedsFinal(v.draft.Races, class) {
+		v.edit.renumbered.SetText(fmt.Sprintf(common.HSCFillNextFormat, n+1))
+		v.edit.renumbered.Show()
+	}
 }
 
 // relabel changes the chosen race's class, round and advance rule.
@@ -487,7 +526,10 @@ func (v *hscView) doRelabel(n int, class, round, rule string) {
 // Round suggests the class's next numbers and follows a class change; a
 // note warns when the round repeats one the class already has. read gives
 // the fields as applied.
-func (v *hscView) labelFields(class, round, rule string, except int, withRule bool) (items []*widget.FormItem, read func() (string, string, string)) {
+//
+// onClass, when given, is told each class the field takes, the first
+// included.
+func (v *hscView) labelFields(class, round, rule string, except int, withRule bool, onClass ...func(string)) (items []*widget.FormItem, read func() (string, string, string)) {
 	var races []hsc.Race
 	var events []hsc.Event
 	if v.draft != nil {
@@ -503,6 +545,7 @@ func (v *hscView) labelFields(class, round, rule string, except int, withRule bo
 	clash.Importance = widget.WarningImportance
 	update := func() {
 		clash.SetText(clashText(races, classField.Text, roundField.Text, except))
+		v.refit()
 	}
 	classField.SetText(class)
 	roundField.SetText(round)
@@ -510,6 +553,9 @@ func (v *hscView) labelFields(class, round, rule string, except int, withRule bo
 	classField.OnChanged = func(c string) {
 		roundField.SetOptions(roundChoices(races, strings.TrimSpace(c), except))
 		update()
+		for _, f := range onClass {
+			f(c)
+		}
 	}
 	roundField.OnChanged = func(string) { update() }
 	update()
@@ -770,8 +816,17 @@ func (v *hscView) form(title string, items []*widget.FormItem, apply func()) {
 			apply()
 		}
 	}, v.r.window)
-	d.Resize(fyne.NewSize(420, d.MinSize().Height))
+	v.refitForm = func() { d.Resize(fyne.NewSize(420, d.MinSize().Height)) }
+	v.refitForm()
 	d.Show()
+}
+
+// refit re-sizes the open edit dialog to its content, after a warning or
+// another choice appears in it.
+func (v *hscView) refit() {
+	if v.refitForm != nil {
+		v.refitForm()
+	}
 }
 
 // tapCell is a lane cell that can be clicked to choose its crew.

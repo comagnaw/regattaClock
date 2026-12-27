@@ -1427,7 +1427,7 @@ func TestRoundChoicesAndClash(t *testing.T) {
 		{Number: 4, Class: "M-2x"},
 	}
 	if got := roundChoices(races, "W-Jr-1x", 0); !reflect.DeepEqual(got, []string{
-		"Heat 3", "Semi Final 1", "Petite Final", "Flight 1", common.HSCNoneChoice,
+		"Heat 3", "Semi Final 1", "Final", "Petite Final", "Flight 1", common.HSCNoneChoice, // Final though it has one
 	}) {
 		t.Errorf("W-Jr-1x rounds = %q", got)
 	}
@@ -1444,7 +1444,10 @@ func TestRoundChoicesAndClash(t *testing.T) {
 	if n := roundClash(races, "W-Jr-1x", "Heat 2", 2); n != 0 {
 		t.Errorf("race 2 clashes with itself: %d", n)
 	}
-	if got := clashText(races, "W-Jr-1x", "Final", 0); got != "W-Jr-1x already has Final (#3)." {
+	if got := clashText(races, "W-Jr-1x", "Heat 1", 0); got != "W-Jr-1x already has Heat 1 (#1)." {
+		t.Errorf("clash text = %q", got)
+	}
+	if got := clashText(races, "W-Jr-1x", "Final", 0); got != "W-Jr-1x already has Final (#3) - relabel #3 (say Heat 1) if it's now a heat." {
 		t.Errorf("clash text = %q", got)
 	}
 	if clashText(races, "W-Jr-1x", common.HSCNoneChoice, 0) != "" || clashText(races, "M-2x", "", 0) != "" {
@@ -2793,5 +2796,34 @@ func TestHSCGotoCentres(t *testing.T) {
 	v.draftGoto.OnSubmitted("75")
 	if got := centre(75); got < view*0.6 || got > view {
 		t.Errorf("race 75's middle at %v of a %v list, want near the bottom", got, view)
+	}
+}
+
+// Add After for another class that already races puts the race after that
+// class's last race by default, with the chosen race still offered; for
+// the chosen race's own class it goes after the chosen race. A Final added
+// to an event with heats points at Fill From Heats.
+func TestHSCAddRaceElsewhere(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	v.doAddRace(2, "W-4x", "") // race 3, another class
+	v.selectLane(3, 0)
+	v.addRace(3)
+	place := dialogWidgets[*widget.RadioGroup](t, v)[0]
+	if !reflect.DeepEqual(place.Options, []string{"After the chosen race (#3)"}) {
+		t.Errorf("own class: %q", place.Options)
+	}
+	class, round := dialogWidgets[*widget.SelectEntry](t, v)[0], dialogWidgets[*widget.SelectEntry](t, v)[1]
+	class.SetText("W-Jr-1x")
+	if !reflect.DeepEqual(place.Options, []string{"After W-Jr-1x's last race (#1)", "After the chosen race (#3)"}) || place.Selected != place.Options[0] {
+		t.Errorf("other class: %q, selected %q", place.Options, place.Selected)
+	}
+	round.SetText("Final")
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	if v.draft.Races[1].Class != "W-Jr-1x" || v.draft.Races[1].Flight != "Final" || v.draftRaceNum != 2 {
+		t.Errorf("race 2 = %+v, chosen %d", v.draft.Races[1], v.draftRaceNum)
+	}
+	if want := "Next: Fill From Heats... on #2 to add the 1st / Heat 2 places."; !v.edit.renumbered.Visible() || v.edit.renumbered.Text != want {
+		t.Errorf("note = %q (shown %v)", v.edit.renumbered.Text, v.edit.renumbered.Visible())
 	}
 }
