@@ -24,7 +24,6 @@ import (
 type editBar struct {
 	root *fyne.Container
 	what *widget.Label // what is chosen
-	note *widget.Label // in By event: where editing happens
 	// renumbered says which rounds the last edit renumbered, until the next
 	// edit.
 	renumbered *widget.Label
@@ -47,7 +46,7 @@ type editBar struct {
 }
 
 func (v *hscView) newEditBar() *editBar {
-	e := &editBar{what: text.Truncating(common.HSCEditNothing), note: text.Note(common.HSCEditByEventNote)}
+	e := &editBar{what: text.Truncating(common.HSCEditNothing)}
 	e.renumbered = text.NoteWrapping("")
 	e.renumbered.Importance = widget.WarningImportance
 	e.renumbered.Hide()
@@ -91,30 +90,25 @@ func (v *hscView) newEditBar() *editBar {
 	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
 	// The chosen race in full - its advance rule is cut short on the card.
 	e.raceLine = text.Truncating("")
-	e.root = container.NewVBox(raceRow, laneRow, e.raceLine, e.renumbered, e.note)
+	e.root = container.NewVBox(raceRow, laneRow, e.raceLine, e.renumbered)
 	return e
 }
 
-// refreshEditBar shows the bar in By race only, says what is chosen, and
+// refreshEditBar shows the bar once there is a draft, says what is chosen, and
 // enables the edits that apply to it.
 func (v *hscView) refreshEditBar() {
 	e := v.edit
 	if e == nil {
 		return
 	}
-	if !v.draftByRace || v.file == nil {
+	if v.file == nil {
 		for _, o := range e.root.Objects[:2] {
 			o.Hide()
 		}
 		e.renumbered.Hide()
 		e.raceLine.Hide()
-		e.note.Show()
-		if v.file == nil {
-			e.note.Hide()
-		}
 		return
 	}
-	e.note.Hide()
 	if e.renumbered.Text != "" {
 		e.renumbered.Show()
 	}
@@ -200,20 +194,13 @@ func (v *hscView) selectLane(race, lane int) {
 	v.refreshEditBar()
 }
 
-// followEvent highlights class in the events list, and marks its races,
-// without moving the running list: the race chosen stays in view.
+// followEvent boxes class's races, without moving the running list: the
+// race chosen stays in view.
 func (v *hscView) followEvent(class string) {
 	if class == v.draftEvent {
 		return
 	}
 	v.draftEvent = class
-	for i, ev := range v.draftEvents {
-		if ev.class == class {
-			v.draftFollowing = true
-			v.draftSplit.list.Select(i)
-			v.draftFollowing = false
-		}
-	}
 	v.draftRunning.Refresh()
 }
 

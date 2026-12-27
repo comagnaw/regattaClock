@@ -671,30 +671,31 @@ func TestHSCSeedsSplit(t *testing.T) {
 	}
 }
 
-// The Draft tab lists the draft's events with their races; the event on
-// show stays chosen when the draft is rebuilt.
-func TestHSCDraftSplit(t *testing.T) {
+// The Draft tab is the running list of races; the race chosen stays chosen
+// when the draft is rebuilt.
+func TestHSCDraftRunningList(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
 	loadTestRegatta(t, v)
 	v.split.SetSelected(common.HSCFlights)
 	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
 	v.preview()
-	if len(v.draftEvents) != 2 || v.draftEvents[0].class != "W-Jr-1x" || v.draftEvents[1].class != "M-2x" {
-		t.Fatalf("draft events = %+v", v.draftEvents)
+	if v.draftRunning.Length() != 2 || v.draftRaceNum != 1 {
+		t.Fatalf("running lines %d, race chosen %d; want 2 and the first", v.draftRunning.Length(), v.draftRaceNum)
 	}
-	if got := detailText(v.draftSplit); !strings.Contains(got, "| 1 | 08:00 | W-Jr-1x") || !strings.Contains(got, "A. Stone") {
-		t.Errorf("first event = %q", got)
+	if got, _ := cardText(t, v, 1); got != "#2 | 08:07 | M-2x | Lakeside Crew" {
+		t.Errorf("line 2 = %q", got)
 	}
-	v.draftSplit.list.Select(1)
-	v.preview() // rebuilt: M-2x stays on show
-	if got := detailText(v.draftSplit); !strings.Contains(got, "| 2 | 08:07 | M-2x") || !strings.Contains(got, "D. Brook") {
-		t.Errorf("after a rebuild = %q", got)
+	v.selectLane(2, 0)
+	v.preview() // rebuilt: race 2 stays chosen
+	if v.draftRaceNum != 2 || v.draftEvent != "M-2x" {
+		t.Errorf("after a rebuild: race %d, event %q", v.draftRaceNum, v.draftEvent)
 	}
 	v.firstStart.SetText("8:xx")
 	v.preview() // no draft: nothing listed
-	if len(v.draftEvents) != 0 || v.draftSplit.list.Length() != 0 {
-		t.Errorf("events after a failed draft = %d", len(v.draftEvents))
+	if v.draftRunning.Length() != 0 || v.draftRaceNum != 0 {
+		t.Errorf("lines after a failed draft = %d", v.draftRunning.Length())
 	}
 }
 
@@ -937,9 +938,8 @@ func cardText(t *testing.T, v *hscView, i int) (txt string, marked bool) {
 	return strings.Join(parts, " | "), c.frame.root.Visible() // in the chosen event's box
 }
 
-// By race is the whole draft as one running list, breaks in place; the
-// events on the left jump to their races and mark them; "Go to race #"
-// works in both views; the choice is remembered.
+// The running list is the whole draft, breaks in place, the chosen race's
+// event boxed; Go to chooses a race, clearing filters that hide it.
 func TestHSCDraftByRace(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
@@ -950,13 +950,12 @@ func TestHSCDraftByRace(t *testing.T) {
 	v.breaks.changed()
 	v.tabs.SelectIndex(3)
 
-	v.draftSplit.list.Select(1) // by event, on M-2x
-	v.draftView.SetSelected(common.HSCViewByRace)
-	if v.draftSplit.right.Objects[0] != v.draftRunPane {
-		t.Fatal("by race doesn't show the running list")
+	if v.draftRunning.Length() != 3 { // race 1, the break, race 2
+		t.Fatalf("running lines %d", v.draftRunning.Length())
 	}
-	if v.draftSplit.list.Length() != 2 || v.draftRunning.Length() != 3 { // 2 events; race 1, the break, race 2
-		t.Fatalf("events %d, running lines %d", v.draftSplit.list.Length(), v.draftRunning.Length())
+	v.draftGoto.OnSubmitted("2")
+	if v.draftEvent != "M-2x" || v.draftRaceNum != 2 {
+		t.Errorf("go to race 2: event %q, race %d", v.draftEvent, v.draftRaceNum)
 	}
 	for i, want := range []struct {
 		text   string
@@ -970,60 +969,26 @@ func TestHSCDraftByRace(t *testing.T) {
 			t.Errorf("line %d = %q marked %v, want %q marked %v", i, got, marked, want.text, want.marked)
 		}
 	}
-	if v.draftRaceNum != 2 {
-		t.Errorf("race on show = %d, want M-2x's race 2", v.draftRaceNum)
-	}
-
-	// Choosing W-Jr-1x jumps to race 1 and marks it.
-	v.draftSplit.list.Select(0)
-	if _, marked := cardText(t, v, 0); !marked || v.draftRaceNum != 1 {
-		t.Errorf("after choosing W-Jr-1x: race 1 marked %v, race on show %d", marked, v.draftRaceNum)
-	}
-	// Go to race 2: its event is chosen.
-	v.draftGoto.OnSubmitted("2")
-	if v.draftEvent != "M-2x" || v.draftRaceNum != 2 {
-		t.Errorf("go to race 2: event %q, race %d", v.draftEvent, v.draftRaceNum)
-	}
 	v.draftGoto.OnSubmitted("99") // no such race: nothing changes
 	if v.draftRaceNum != 2 {
 		t.Error("an unknown race number moved the view")
 	}
-
-	// By event: the right pane is the chosen event's races; Go to race works.
-	v.draftView.SetSelected(common.HSCViewByEvent)
-	if v.draftSplit.right.Objects[0] != v.draftSplit.detail {
-		t.Fatal("by event doesn't show the event's races")
+	// Race 1 filtered out: going to it clears the filter.
+	v.setRaceFilter(draftFilter{class: "M-2x"})
+	if v.draftRunning.Length() != 1 || v.draftRaceFilter.Text != "M-2x" {
+		t.Fatalf("filtered: %d lines, button %q", v.draftRunning.Length(), v.draftRaceFilter.Text)
 	}
 	v.draftGoto.OnSubmitted("1")
-	if got := detailText(v.draftSplit); !strings.Contains(got, "| 1 | 08:00 | W-Jr-1x") {
-		t.Errorf("go to race 1 by event = %q", got)
-	}
-
-	// Reopened, the window comes back in the view last used.
-	v.draftView.SetSelected(common.HSCViewByRace)
-	r.startHeatSheetCreator()
-	if w := r.heatSheet; !w.draftByRace || w.draftView.Selected != common.HSCViewByRace {
-		t.Error("reopened in the other view")
+	if v.draftRunning.Length() != 3 || v.draftRaceNum != 1 || v.draftRaceFilter.Text != common.HSCFilterAllRaces {
+		t.Errorf("go to a hidden race: %d lines, race %d, button %q", v.draftRunning.Length(), v.draftRaceNum, v.draftRaceFilter.Text)
 	}
 }
 
-// The events list is as wide as its widest entry, and no wider: the lanes
-// get the rest of the window.
+// The entries list is as wide as its widest entry.
 func TestEventListFitsItsText(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
 	loadTestRegatta(t, v)
-	v.split.SetSelected(common.HSCFlights)
-	v.tabs.SelectIndex(3)
-	v.preview()
-	w := v.draftSplit.strut.MinSize().Width
-	widest := fyne.MeasureText("1 race: #1", theme.TextSize(), fyne.TextStyle{Italic: true}).Width
-	if w < widest || w > widest+80 {
-		t.Errorf("draft list width %v, want just over its widest line (%v)", w, widest)
-	}
-	if lanes := v.draftSplit.right.Size().Width; lanes < 3*w {
-		t.Errorf("lanes get %v beside a %v list; the list should be the small part", lanes, w)
-	}
 	if sw := v.seedSplit.strut.MinSize().Width; sw < fyne.MeasureText("2 entries, 0 seeded", theme.TextSize(), fyne.TextStyle{Italic: true}).Width {
 		t.Errorf("entries list %v is narrower than its text", sw)
 	}
@@ -1083,7 +1048,6 @@ func TestRunningListSetsOnlyBreakHeights(t *testing.T) {
 	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
 	v.breaks.changed()
 	v.tabs.SelectIndex(3)
-	v.draftView.SetSelected(common.HSCViewByRace)
 	if !reflect.DeepEqual(v.draftBarRows, map[int]bool{1: true}) {
 		t.Fatalf("rows with their own height = %v, want only the break (row 1)", v.draftBarRows)
 	}
@@ -1108,7 +1072,6 @@ func draftEditWindow(t *testing.T) (*Regatta, *hscView) {
 	v.breaks.addRow(hscGap{After: 1, Minutes: 20})
 	v.breaks.changed()
 	v.tabs.SelectIndex(3)
-	v.draftView.SetSelected(common.HSCViewByRace)
 	v.buildDraft()
 	return r, v
 }
@@ -1133,8 +1096,8 @@ func savedLayout(t *testing.T, v *hscView) [][hsc.Lanes]int {
 
 func TestHSCEditBarChoosing(t *testing.T) {
 	_, v := draftEditWindow(t)
-	if v.edit.note.Visible() || !v.edit.root.Objects[0].Visible() {
-		t.Error("edit bar not shown in By race")
+	if !v.edit.root.Objects[0].Visible() {
+		t.Error("edit bar not shown")
 	}
 	// Clicking lane 3 of race 1 chooses that crew.
 	o := v.draftRunning.CreateItem()
@@ -1170,11 +1133,6 @@ func TestHSCEditBarChoosing(t *testing.T) {
 	}
 	if v.edit.up.Disabled() == false || v.edit.down.Disabled() || v.edit.remove.Disabled() == false || v.edit.place.Disabled() == false {
 		t.Error("race 1 with crews: Up and Remove should be off, Down on; Place off on a full lane")
-	}
-	// By event: the bar gives way to a note.
-	v.draftView.SetSelected(common.HSCViewByEvent)
-	if !v.edit.note.Visible() || v.edit.root.Objects[0].Visible() {
-		t.Error("edit bar shown in By event")
 	}
 }
 
@@ -1327,6 +1285,9 @@ func TestDraftFilterMatches(t *testing.T) {
 		{draftFilter{boat: "1x", gender: "M"}, "W-1x", false},
 		{draftFilter{boat: "1x", gender: "M"}, "W-1x & M-1x", true},
 		{draftFilter{boat: "1x"}, "Mixed race", false},
+		{draftFilter{class: "M-Jr-1x"}, "M-Jr-1x", true},
+		{draftFilter{class: "M-Jr-1x"}, "M-1x", false},
+		{draftFilter{class: "M-1x"}, "W-1x & M-1x", true},
 	} {
 		if got := c.f.matches(c.class); got != c.want {
 			t.Errorf("%+v matches %q = %v, want %v", c.f, c.class, got, c.want)
@@ -1334,25 +1295,65 @@ func TestDraftFilterMatches(t *testing.T) {
 	}
 }
 
-// Filtering narrows both lists; breaks go while it's on; All brings
+// The class filter narrows the running list, breaks going while it's on;
+// the crew search narrows it to races with that crew; All races brings
 // everything back.
 func TestHSCDraftFilter(t *testing.T) {
 	_, v := draftEditWindow(t) // race 1 W-Jr-1x, break, race 2 M-2x
-	v.draftBoats.SetSelected("1x")
-	if v.draftSplit.list.Length() != 1 || v.draftEvents[0].class != "W-Jr-1x" {
-		t.Fatalf("1x: events %d", v.draftSplit.list.Length())
+	v.setRaceFilter(draftFilter{boat: "1x"})
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Number != 1 || v.draftRaceFilter.Text != "All 1x" {
+		t.Errorf("1x: running lines %d (no break, no M-2x), button %q", v.draftRunning.Length(), v.draftRaceFilter.Text)
 	}
+	v.setRaceFilter(draftFilter{boat: "2x", gender: "M"})
+	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Class != "M-2x" || v.draftRaceNum != 2 {
+		t.Errorf("men's 2x: running lines %d, race chosen %d", v.draftRunning.Length(), v.draftRaceNum)
+	}
+	v.setRaceFilter(draftFilter{})
+	v.draftFind.SetText("hillview")
 	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Number != 1 {
-		t.Errorf("1x: running lines %d (no break, no M-2x)", v.draftRunning.Length())
+		t.Errorf("hillview: running lines %d", v.draftRunning.Length())
 	}
-	v.draftBoats.SetSelected(common.HSCFilterAllBoats)
-	v.draftGenders.SetSelected(common.HSCFilterMen)
-	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Class != "M-2x" {
-		t.Errorf("men: running lines %d", v.draftRunning.Length())
+	// The found crew is drawn in colour; the race's other crews aren't.
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	c := v.draftCards[o]
+	if c.cells[0][3].Importance != widget.WarningImportance || c.cells[2][3].Importance != widget.WarningImportance {
+		t.Error("Hillview (lane 4) isn't coloured")
 	}
-	v.draftGenders.SetSelected(common.HSCFilterAllGenders)
-	if v.draftRunning.Length() != 3 || v.draftSplit.list.Length() != 2 {
-		t.Errorf("all: running %d, events %d", v.draftRunning.Length(), v.draftSplit.list.Length())
+	if c.cells[0][2].Importance != widget.MediumImportance {
+		t.Error("Lakeside (lane 3) is coloured")
+	}
+	v.setRaceFilter(draftFilter{class: "M-2x"}) // and hillview: nothing
+	if v.draftRunning.Length() != 0 || v.draftRaceNum != 0 {
+		t.Errorf("M-2x with hillview: %d lines, race %d", v.draftRunning.Length(), v.draftRaceNum)
+	}
+	v.draftFind.SetText("")
+	v.setRaceFilter(draftFilter{})
+	if v.draftRunning.Length() != 3 {
+		t.Errorf("all: running %d", v.draftRunning.Length())
+	}
+}
+
+// The Race menu offers each boat size the draft races, its genders when it
+// has both, and its classes; a merged race offers each of its classes.
+func TestFilterGroups(t *testing.T) {
+	races := []hsc.Race{{Class: "W-Jr-1x"}, {Class: "M-2x"}, {Class: "M-1-1x"}, {Class: "W-8+ & M-8+"}, {Class: "W-Jr-1x"}}
+	got := filterGroups(races)
+	want := []filterGroup{
+		{size: "1x", genders: []string{"W", "M"}, classes: []string{"W-Jr-1x", "M-1-1x"}},
+		{size: "2x", genders: []string{"M"}, classes: []string{"M-2x"}},
+		{size: "8+", genders: []string{"W", "M"}, classes: []string{"W-8+", "M-8+"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("groups = %+v", got)
+	}
+	for f, label := range map[draftFilter]string{
+		{}: common.HSCFilterAllRaces, {boat: "1x"}: "All 1x", {boat: "1x", gender: "W"}: "Women's 1x",
+		{boat: "8+", gender: "M"}: "Men's 8+", {class: "W-Jr-1x"}: "W-Jr-1x",
+	} {
+		if f.label() != label {
+			t.Errorf("%+v label = %q, want %q", f, f.label(), label)
+		}
 	}
 }
 
@@ -1811,9 +1812,9 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 			t.Errorf("check %q isn't in the help", c.Text)
 		}
 	}
-	for _, o := range v.draftView.Options {
-		if !inHelp(o) {
-			t.Errorf("view %q isn't in the help", o)
+	for _, f := range []string{v.draftGoto.PlaceHolder, v.draftFind.PlaceHolder, common.HSCFilterAllRaces} {
+		if !inHelp(f) {
+			t.Errorf("filter %q isn't in the help", f)
 		}
 	}
 
@@ -2319,7 +2320,10 @@ func TestHSCDraftCopies(t *testing.T) {
 	}
 }
 
-func init() { dragTicker = false } // tests step auto-scroll themselves
+func init() {
+	dragTicker = false // tests step auto-scroll themselves
+	draftFindDelay = 0 // and filter as soon as the crew search changes
+}
 
 // laneCenter is the window position of the middle of race's lane cell in
 // the running list, from the card showing it.
@@ -2664,12 +2668,6 @@ func TestHSCRenumberedNote(t *testing.T) {
 	v.doRelabel(1, "W-Jr-1x", "Heat 1", "") // the next edit clears it
 	if v.edit.renumbered.Visible() {
 		t.Error("the note outlived the next edit")
-	}
-	// Hidden in By event.
-	v.moveRace(+1)(1)
-	v.draftView.SetSelected(common.HSCViewByEvent)
-	if v.edit.renumbered.Visible() {
-		t.Error("note shown in By event")
 	}
 }
 
