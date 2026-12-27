@@ -1675,6 +1675,27 @@ func TestHSCEntriesFind(t *testing.T) {
 		!strings.Contains(got, "D. Brook") || strings.Contains(got, "B. Rivers") {
 		t.Errorf("matches = %q", got)
 	}
+	// The school that matched is amber; the class and stroke aren't; the
+	// Find box is outlined.
+	colour := map[string]widget.Importance{}
+	var paint func(o fyne.CanvasObject)
+	paint = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Label:
+			colour[w.Text] = w.Importance
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				paint(c)
+			}
+		}
+	}
+	paint(v.seedSplit.detail.Content)
+	if colour["Lakeside Crew"] != widget.WarningImportance || colour["A. Stone"] != widget.MediumImportance || colour["W-Jr-1x"] != widget.MediumImportance {
+		t.Errorf("colours: school %v, stroke %v, class %v", colour["Lakeside Crew"], colour["A. Stone"], colour["W-Jr-1x"])
+	}
+	if !v.seedFindLine.Visible() {
+		t.Error("Find box not outlined while searching")
+	}
 	o := v.seedSplit.list.CreateItem()
 	v.seedSplit.list.UpdateItem(0, o)
 	if sub := o.(*fyne.Container).Objects[1].(*widget.Label).Text; sub != "1 match" {
@@ -1721,6 +1742,9 @@ func TestHSCEntriesFind(t *testing.T) {
 	}
 	// Clearing: every event, and the event last on show.
 	v.seedFind.SetText("")
+	if v.seedFindLine.Visible() {
+		t.Error("Find box still outlined after clearing")
+	}
 	if n := v.seedSplit.list.Length(); n != 2 {
 		t.Errorf("events after clearing = %d", n)
 	}
