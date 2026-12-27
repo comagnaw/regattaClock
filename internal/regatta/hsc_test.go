@@ -2756,3 +2756,42 @@ func TestRaceSelectOpensOnChoice(t *testing.T) {
 		t.Errorf("picked %d (%q), still open %v", s.SelectedIndex(), changed, s.popUp.Visible())
 	}
 }
+
+// Go to # brings the race to the middle of the list, not its bottom edge;
+// the first and last races sit at the ends, as far as the list scrolls.
+func TestHSCGotoCentres(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.r.window.Resize(fyne.NewSize(1280, 1000))
+	d := &hsc.Draft{}
+	for n := 1; n <= 75; n++ {
+		d.Races = append(d.Races, hsc.Race{Number: n, Class: fmt.Sprintf("W-%d-1x", n%9), Flight: "Heat 1"})
+	}
+	v.draft = d
+	v.fillDraft()
+	dr := fyne.CurrentApp().Driver()
+	listTop := dr.AbsolutePositionForObject(v.draftRunning).Y
+	view := v.draftRunning.Size().Height
+	centre := func(n int) float32 {
+		for _, c := range v.draftCards {
+			if c.raceNum == n && c.root.Visible() {
+				if at := dr.AbsolutePositionForObject(c.root); !at.IsZero() {
+					return at.Y - listTop + c.root.Size().Height/2
+				}
+			}
+		}
+		t.Fatalf("race %d not drawn", n)
+		return 0
+	}
+	v.draftGoto.OnSubmitted("40")
+	if got := centre(40); got < view*0.4 || got > view*0.6 {
+		t.Errorf("race 40's middle at %v of a %v list, want near the middle", got, view)
+	}
+	v.draftGoto.OnSubmitted("1")
+	if off := v.draftRunning.GetScrollOffset(); off != 0 {
+		t.Errorf("race 1: offset %v, want the top", off)
+	}
+	v.draftGoto.OnSubmitted("75")
+	if got := centre(75); got < view*0.6 || got > view {
+		t.Errorf("race 75's middle at %v of a %v list, want near the bottom", got, view)
+	}
+}
