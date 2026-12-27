@@ -683,6 +683,24 @@ type tapCell struct {
 	widget.BaseWidget
 	content fyne.CanvasObject
 	onTap   func()
+	// onDrag and onDragEnd, when set, carry a drag that starts on the cell:
+	// the pointer's position in the window, then the drag ending.
+	onDrag    func(pos fyne.Position)
+	onDragEnd func()
+}
+
+// Dragged passes a drag on the cell on, with the pointer's window position.
+func (t *tapCell) Dragged(e *fyne.DragEvent) {
+	if t.onDrag != nil {
+		t.onDrag(e.AbsolutePosition)
+	}
+}
+
+// DragEnd says the drag is over.
+func (t *tapCell) DragEnd() {
+	if t.onDragEnd != nil {
+		t.onDragEnd()
+	}
 }
 
 func newTapCell(content fyne.CanvasObject, onTap func()) *tapCell {

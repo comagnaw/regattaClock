@@ -113,6 +113,7 @@ type hscView struct {
 	draftRunning             *widget.List
 	draftRunPane             fyne.CanvasObject // the running list under its lane headings
 	draftCards               map[fyne.CanvasObject]*raceCard
+	drag                     *crewDrag // a crew being dragged in By race
 	draftGoto                *widget.Entry
 	draftRefs                map[int]string // each race's advance rule with its target races
 	draftBarRows             map[int]bool   // running-list rows given a break strip's height
@@ -127,7 +128,7 @@ type hscView struct {
 }
 
 func newHSCView(r *Regatta) *hscView {
-	v := &hscView{r: r, prefs: r.App.Preferences()}
+	v := &hscView{r: r, prefs: r.App.Preferences(), drag: newCrewDrag()}
 	v.regattaKey = strings.TrimSpace(v.prefs.String(common.PrefHSCRegattaID))
 	v.settings = loadHSCSettings(v.prefs, "") // empty until a draft is open
 	if path := v.prefs.String(common.PrefHSCSchoolsPath); path != "" {
@@ -1248,7 +1249,8 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 		v.edit.root)
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftSplit.split)
 	v.showDraftPane()
-	return v.draftBand.parent
+	// The dragged crew's ghost floats above the tab, in a layer of its own.
+	return container.NewStack(v.draftBand.parent, v.drag.layer)
 }
 
 // draftEvent is one event of the draft and its races, first round and
@@ -1399,6 +1401,12 @@ func (v *hscView) showDraftPane() {
 type raceCard struct {
 	raceNum int                  // the race on show, for a tap on a lane
 	onLane  func(race, lane int) // a lane was tapped; nil where cards don't edit
+	// onDrag is a lane's crew being dragged, the pointer at pos in the
+	// window; onDrop is the drag ending. Nil where cards don't edit.
+	onDrag  func(race, lane int, pos fyne.Position)
+	onDrop  func()
+	taps    [3][hsc.Lanes]*tapCell // the lane cells, row by row
+	drop    hsc.Spot               // the lane a dragged crew would drop on
 	root    *fyne.Container
 	stripe  *canvas.Rectangle // marks the races of the event chosen on the left
 	race    *fyne.Container
@@ -1422,11 +1430,13 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 		func() fyne.CanvasObject {
 			c := newRaceCard()
 			c.onLane = v.selectLane
+			c.onDrag, c.onDrop = v.dragCrew, v.dropCrew
 			v.draftCards[c.root] = c
 			return c.root
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
+				c.drop = v.drag.target
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -1489,11 +1499,23 @@ func newRaceCard() *raceCard {
 			box, line := cell(l)
 			c.lines = append(c.lines, line) // row by row: lines[row*Lanes+lane]
 			ln := lane + 1
-			lanes.Add(newTapCell(box, func() {
+			tc := newTapCell(box, func() {
 				if c.onLane != nil && c.raceNum != 0 {
 					c.onLane(c.raceNum, ln)
 				}
-			}))
+			})
+			tc.onDrag = func(pos fyne.Position) {
+				if c.onDrag != nil && c.raceNum != 0 {
+					c.onDrag(c.raceNum, ln, pos)
+				}
+			}
+			tc.onDragEnd = func() {
+				if c.onDrop != nil {
+					c.onDrop()
+				}
+			}
+			c.taps[row][lane] = tc
+			lanes.Add(tc)
 		}
 	}
 	c.stripe = canvas.NewRectangle(color.Transparent)
@@ -1556,6 +1578,10 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 		if sel.Race == r.Number && i%hsc.Lanes == sel.Lane-1 {
 			line.StrokeColor = uitheme.ChosenOutline()
 			line.StrokeWidth = 2
+		}
+		if c.drop.Race == r.Number && i%hsc.Lanes == c.drop.Lane-1 {
+			line.StrokeColor = uitheme.ChosenOutline() // where a dragged crew would land
+			line.StrokeWidth = 4
 		}
 		line.Refresh()
 	}
