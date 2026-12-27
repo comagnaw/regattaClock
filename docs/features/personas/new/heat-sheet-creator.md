@@ -767,6 +767,7 @@ any label by hand.*
 
 *The Draft tab looks like the heat sheet (author, 2026-12-27), so viewers
 don't have to translate between the draft and the paper.*
+
 - Each race card is the sheet's row: a **#**, **Time**, **Race** block
   (class / round / advance rule, level with the lanes' school / info /
   rower), then the six lanes, under the sheet's headings.
