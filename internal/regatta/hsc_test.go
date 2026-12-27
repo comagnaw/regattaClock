@@ -2633,3 +2633,48 @@ func TestHSCEventBox(t *testing.T) {
 		}
 	}
 }
+
+// A reorder that puts Heat 2 before Heat 1 renumbers them; the edit bar
+// says so until the next edit.
+func TestHSCRenumberedNote(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "")
+	v.doAddRace(1, "W-Jr-1x", "Heat 2") // race 2
+	if v.edit.renumbered.Visible() {
+		t.Fatal("a note before any reorder")
+	}
+	v.moveRace(+1)(1) // Heat 1 after Heat 2
+	if v.draft.Races[0].Flight != "Heat 1" || v.draft.Races[1].Flight != "Heat 2" {
+		t.Errorf("rounds = %q, %q", v.draft.Races[0].Flight, v.draft.Races[1].Flight)
+	}
+	want := "Renumbered W-Jr-1x: #1 is now Heat 1, #2 is now Heat 2."
+	if !v.edit.renumbered.Visible() || v.edit.renumbered.Text != want {
+		t.Errorf("note = %q (shown %v)", v.edit.renumbered.Text, v.edit.renumbered.Visible())
+	}
+	// The crews went with their race: Lakeside (lane 3) now races second.
+	if v.draft.Races[1].Lanes[3].EntryID != 11 {
+		t.Errorf("crews didn't follow their race: %v", v.draft.Races[1].Lanes[3])
+	}
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "") // the next edit clears it
+	if v.edit.renumbered.Visible() {
+		t.Error("the note outlived the next edit")
+	}
+	// Hidden in By event.
+	v.moveRace(+1)(1)
+	v.draftView.SetSelected(common.HSCViewByEvent)
+	if v.edit.renumbered.Visible() {
+		t.Error("note shown in By event")
+	}
+}
+
+func TestRenumberedText(t *testing.T) {
+	got := renumberedText([]hsc.Rename{
+		{Race: 3, Class: "A", To: "Heat 1"}, {Race: 9, Class: "B", To: "Semi Final 2"}, {Race: 4, Class: "A", To: "Heat 2"},
+	})
+	if got != "Renumbered A: #3 is now Heat 1, #4 is now Heat 2. Renumbered B: #9 is now Semi Final 2." {
+		t.Errorf("text = %q", got)
+	}
+	if renumberedText(nil) != "" {
+		t.Error("text with nothing renumbered")
+	}
+}

@@ -176,6 +176,8 @@ const (
 	HSCDragRaceFormat        = "#%d  %s  %s"          // number, class, round
 	HSCDragRoundFormat       = "All %s %s (%d races)" // class, round (plural), count
 	HSCDragRace              = "Drag a race"
+	HSCRenumberedFormat      = "Renumbered %s: %s." // class, the races
+	HSCRenumberedItemFormat  = "#%d is now %s"      // race, round
 	HSCDragCrew              = "Drag a crew"
 	HSCMoveTo                = "Move To..."
 	HSCMoveWhatLabel         = "Move"
@@ -329,10 +331,10 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCGotoRacePlaceholder, "Type a race number and press Enter to jump to it."},
 	}},
 	{Title: "A race", Intro: "In By race, click a race card (outside its crews) to choose the race.", Items: []HSCHelpItem{
-		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers."},
+		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers. An event's heats (or semi-finals, flights) are renumbered to stay in running order, and the finals' placeholders follow; the edit bar says when."},
 		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
-		{HSCDragRace, "Press on a race's heading and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Esc cancels."},
-		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are. Warns if a round would race before the round that feeds it."},
+		{HSCDragRace, "Press on a race's heading and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
+		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are; numbered rounds are renumbered to stay in running order. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},
 		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},

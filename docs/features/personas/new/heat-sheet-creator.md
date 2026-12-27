@@ -755,6 +755,16 @@ break strips inside the run included, and a race of the event elsewhere
 in the day gets its own box. Light on the dark theme, the accent on the
 light theme; the chosen crew keeps the yellow.*
 
+*Reorders renumber rounds (author, 2026-12-27). The earlier rule, that a
+round's number stays as picked, gives way for moves. After any reorder
+(drag, Move To…, the arrows), an event's numbered rounds ("Heat N", "Semi
+Final N", "Flight N") that are out of running order get the round's own
+numbers back in race order, so Heats 1 and 3 stay 1 and 3. Every
+placeholder naming a renumbered race is rewritten to follow it, and the
+edit bar says what was renumbered until the next edit. Labels like
+"Heat 1A" or "Exhibition Race" are never touched, and Relabel… still sets
+any label by hand.*
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from
