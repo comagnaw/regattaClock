@@ -815,6 +815,13 @@ on.
   renderer, enough for a pinwheel on Windows). It is now about 54 ms per
   pause.
 
+*Race pickers open on the chosen race (author, 2026-12-27).* Fyne's
+dropdown always opens its list at race 1, so on a big regatta the race
+you want - next to race 60, say - was a long scroll away. Move To…, Merge
+Into…, Move / Swap… and Set Placeholder… now use a small picker of our
+own that opens with the current choice in the middle of the list,
+highlighted. Move To… starts on where the races are now.
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

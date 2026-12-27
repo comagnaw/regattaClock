@@ -1547,11 +1547,11 @@ func TestHSCMoveBoatDialog(t *testing.T) {
 	_, v := draftEditWindow(t) // race 1 W-Jr-1x: 11 lane 3, 12 lane 4; race 2 M-2x: 21 lane 3
 	v.selectLane(1, 3)
 	v.moveBoat(1)
-	sel := dialogWidgets[*widget.Select](t, v)
-	if len(sel) != 2 {
-		t.Fatalf("selects = %d", len(sel))
+	races, lanes := dialogWidgets[*raceSelect](t, v), dialogWidgets[*widget.Select](t, v)
+	if len(races) != 1 || len(lanes) != 1 {
+		t.Fatalf("race pickers %d, lane selects %d", len(races), len(lanes))
 	}
-	race, lane := sel[0], sel[1]
+	race, lane := races[0], lanes[0]
 	if race.SelectedIndex() != 0 || lane.Selected != "3: Lakeside Crew" {
 		t.Errorf("starts on race %d, lane %q", race.SelectedIndex(), lane.Selected)
 	}
@@ -2160,7 +2160,7 @@ func TestHSCMoveTo(t *testing.T) {
 	v.moveTo(2)
 
 	radios := dialogWidgets[*widget.RadioGroup](t, v)
-	sel := dialogWidgets[*widget.Select](t, v)
+	sel := dialogWidgets[*raceSelect](t, v)
 	if len(radios) != 1 || len(sel) != 1 {
 		t.Fatalf("radios %d, selects %d", len(radios), len(sel))
 	}
@@ -2169,9 +2169,13 @@ func TestHSCMoveTo(t *testing.T) {
 		what.Selected != what.Options[1] {
 		t.Errorf("choices %q, selected %q", what.Options, what.Selected)
 	}
-	// The heats' own slots aren't offered; the end is.
+	// The heats' own slots aren't offered; the end is. It starts where the
+	// heats are now, before #3.
 	if len(to.Options) != 3 || !strings.HasPrefix(to.Options[0], "Before #3") || to.Options[2] != common.HSCMoveToEnd {
 		t.Errorf("slots = %q", to.Options)
+	}
+	if to.SelectedIndex() != 0 {
+		t.Errorf("starts on slot %d, want 0 (where the heats are)", to.SelectedIndex())
 	}
 	// To the end: the Final would race before them.
 	to.SetSelectedIndex(2)
@@ -2680,5 +2684,35 @@ func TestRenumberedText(t *testing.T) {
 	}
 	if renumberedText(nil) != "" {
 		t.Error("text with nothing renumbered")
+	}
+}
+
+// The race picker opens on its choice, highlighted mid-list, not at the
+// top; picking from the list sets the choice and closes it.
+func TestRaceSelectOpensOnChoice(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.r.window.Resize(fyne.NewSize(1280, 700))
+	var opts []string
+	for i := 1; i <= 80; i++ {
+		opts = append(opts, fmt.Sprintf("#%d   race %d", i, i))
+	}
+	changed := ""
+	s := newRaceSelect(opts, func(o string) { changed = o })
+	v.r.window.SetContent(container.NewVBox(s))
+	s.SetSelectedIndex(59)
+	if changed != opts[59] || s.button.Text != opts[59] {
+		t.Fatalf("choice %q, button %q", changed, s.button.Text)
+	}
+	test.Tap(s.button)
+	if s.popUp == nil || !s.popUp.Visible() {
+		t.Fatal("list not open")
+	}
+	if off := s.list.GetScrollOffset(); off <= 0 {
+		t.Errorf("list opened at the top (offset %v)", off)
+	}
+	changed = ""
+	s.list.Select(61)
+	if s.SelectedIndex() != 61 || changed != opts[61] || s.popUp.Visible() {
+		t.Errorf("picked %d (%q), still open %v", s.SelectedIndex(), changed, s.popUp.Visible())
 	}
 }
