@@ -822,6 +822,25 @@ Into…, Move / Swap… and Set Placeholder… now use a small picker of our
 own that opens with the current choice in the middle of the list,
 highlighted. Move To… starts on where the races are now.
 
+*The edit bar is two tagged rows (author, 2026-12-27).* The text lines
+repeated the race number three times and the school once more, all of it
+already shown by the outlined card and cell.
+
+- **RACE #60** leads the race row: ↑ ↓, Move To…, Add After…, Relabel…,
+  Merge Into…, Remove…, then past a divider the edits reaching its event
+  or other races, Re-deal Event… and Fill From Heats…. The row ends with
+  the race's advance rule, which the card's narrow Race column cuts
+  short.
+- **CREW Lane 3** leads the crew row. A crew's lane offers Move / Swap…,
+  Unplace, Exhibition and Scratched; an empty lane (**CREW Lane 3
+  (empty)**) offers Place… and Set Placeholder… instead, so nothing that
+  doesn't apply sits greyed out.
+- With nothing chosen, each tag is followed by a hint: click a race's grey
+  block, or click or drag a crew.
+- Buttons drop the word their row already says: Add Race After… is **Add
+  After…**, Remove Race… is **Remove…**. The help's sections are **Race**
+  and **Crew**.
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

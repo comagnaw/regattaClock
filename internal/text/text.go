@@ -67,6 +67,15 @@ func NoteTruncatingCenter(t string) *widget.Label {
 	return l
 }
 
+// NoteTruncating - a leading italic label that clips with an ellipsis, for
+// an aside that shares a row with controls and must never push them off
+// (the Draft edit bar's hints and advance rule).
+func NoteTruncating(t string) *widget.Label {
+	l := Truncating(t)
+	l.TextStyle = fyne.TextStyle{Italic: true}
+	return l
+}
+
 // Note - a leading italic widget.Label, for a small explanatory aside beneath a
 // control or view (widget.Label is already leading-aligned by default).
 func Note(t string) *widget.Label {

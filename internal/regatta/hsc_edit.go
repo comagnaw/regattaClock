@@ -21,50 +21,71 @@ import (
 // the running list acts on the choice. Every edit goes through applyEdit,
 // which saves the draft and redraws it with the edited race still chosen.
 
-// editBar is the row of edits above the running list.
+// editBar is the edits above the running list: a RACE row and a CREW row,
+// each led by a tag naming what is chosen - "RACE #60", "CREW Lane 3" -
+// then the buttons that act on it. The highlighted card and cell show the
+// rest. The race row ends with the race's advance rule, which the card's
+// narrow Race column cuts short.
 type editBar struct {
 	root *fyne.Container
-	what *widget.Label // what is chosen
+	// raceTag and crewTag lead their rows; raceNote ends the race row
+	// with the advance rule, or a hint; crewNote is the crew row's hint.
+	raceTag, crewTag   *widget.Label
+	raceNote, crewNote *widget.Label
+	raceButtons        *fyne.Container
+	crewButtons        *fyne.Container
+	rows               []*fyne.Container // laid out again as buttons show and hide
 	// renumbered says which rounds the last edit renumbered, until the next
 	// edit.
 	renumbered *widget.Label
-	// raceLine is the chosen race in full: number, time, class, round and
-	// advance rule with the races it sends boats to.
-	raceLine *widget.Label
-	race     []*widget.Button
-	lane     []*widget.Button
-	place    *widget.Button
+	race       []*widget.Button
+	lane       []*widget.Button // a crew's (or a placeholder's) lane: Move / Swap, Unplace
+	place      *widget.Button   // an empty lane: put an unplaced crew in it
 	// placeholder writes a later round's placeholder in an empty lane.
 	placeholder *widget.Button
 	// exh and scr mark the chosen crew, as on the Entries tab: what a coach
 	// says while the draft is on show. syncing is set while they are
 	// ticked to match the crew, so that doesn't count as a change.
 	exh, scr *widget.Check
+	marks    *widget.Separator // between the lane buttons and exh / scr
 	syncing  bool
 	up       *widget.Button
 	down     *widget.Button
 	remove   *widget.Button
 }
 
+// editTagWidth fits the widest tag, "CREW Lane 6 (empty)", so both rows'
+// buttons start in line.
+func editTagWidth() float32 {
+	w := float32(0)
+	for _, t := range []string{common.HSCTagRace + " #999", common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditEmptyLaneFormat, hsc.Lanes)} {
+		w = max(w, fyne.MeasureText(t, theme.TextSize(), fyne.TextStyle{Bold: true}).Width)
+	}
+	return w + 2*theme.InnerPadding()
+}
+
 func (v *hscView) newEditBar() *editBar {
-	e := &editBar{what: text.Truncating(common.HSCEditNothing)}
+	e := &editBar{
+		raceTag: text.BoldLabel(common.HSCTagRace), crewTag: text.BoldLabel(common.HSCTagCrew),
+		raceNote: text.NoteTruncating(""), crewNote: text.NoteTruncating(""),
+	}
 	e.renumbered = text.NoteWrapping("")
 	e.renumbered.Importance = widget.WarningImportance
 	e.renumbered.Hide()
-	// Up and down are arrow buttons, so the race row fits the window with
-	// Move To... beside them; the ? help names them.
+	// Up and down are arrow buttons, so the race row fits the window; the
+	// ? help names them.
 	e.up = widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { v.withRace(v.moveRace(-1)) })
 	e.down = widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { v.withRace(v.moveRace(+1)) })
 	e.remove = widget.NewButton(common.HSCRemoveRace, func() { v.withRace(v.removeRace) })
+	redeal := widget.NewButton(common.HSCRedeal, func() { v.withRace(v.redeal) })
+	fill := widget.NewButton(common.HSCFillFromHeats, func() { v.withRace(v.fillFromHeats) })
 	e.race = []*widget.Button{
 		e.up, e.down,
 		widget.NewButton(common.HSCMoveTo, func() { v.withRace(v.moveTo) }),
 		widget.NewButton(common.HSCAddRace, func() { v.withRace(v.addRace) }),
 		widget.NewButton(common.HSCRelabel, func() { v.withRace(v.relabel) }),
 		widget.NewButton(common.HSCMergeInto, func() { v.withRace(v.mergeInto) }),
-		e.remove,
-		widget.NewButton(common.HSCRedeal, func() { v.withRace(v.redeal) }),
-		widget.NewButton(common.HSCFillFromHeats, func() { v.withRace(v.fillFromHeats) }),
+		e.remove, redeal, fill,
 	}
 	e.place = widget.NewButton(common.HSCPlace, func() { v.withRace(v.placeBoat) })
 	e.placeholder = widget.NewButton(common.HSCSetPlaceholder, func() { v.withRace(v.setPlaceholder) })
@@ -74,29 +95,28 @@ func (v *hscView) newEditBar() *editBar {
 		widget.NewButton(common.HSCMoveBoat, func() { v.withRace(v.moveBoat) }),
 		widget.NewButton(common.HSCUnplace, func() { v.withRace(v.unplaceBoat) }),
 	}
-	raceRow := container.NewHBox()
-	for _, b := range e.race {
-		raceRow.Add(b)
+	e.marks = widget.NewSeparator()
+	// This race's own edits, then - past a divider - those reaching its
+	// event or other races.
+	e.raceButtons = container.NewHBox(e.race[0], e.race[1])
+	for _, b := range e.race[2:7] {
+		e.raceButtons.Add(b)
 	}
-	laneButtons := container.NewHBox()
-	for _, b := range e.lane {
-		laneButtons.Add(b)
-	}
-	laneButtons.Add(e.place)
-	laneButtons.Add(e.placeholder)
-	laneButtons.Add(e.exh)
-	laneButtons.Add(e.scr)
-	// What is chosen takes the width the crew buttons leave, clipping if
-	// it must, so it never runs under them.
-	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
-	// The chosen race in full - its advance rule is cut short on the card.
-	e.raceLine = text.Truncating("")
-	e.root = container.NewVBox(raceRow, laneRow, e.raceLine, e.renumbered)
+	e.raceButtons.Add(widget.NewSeparator())
+	e.raceButtons.Add(redeal)
+	e.raceButtons.Add(fill)
+	e.crewButtons = container.NewHBox(e.lane[0], e.lane[1], e.place, e.placeholder, e.marks, e.exh, e.scr)
+	tag := func(l *widget.Label) fyne.CanvasObject { return fixed(editTagWidth(), l) }
+	// The note takes what width the buttons leave, clipping if it must.
+	raceRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.raceTag), e.raceButtons), nil, e.raceNote)
+	crewRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.crewTag), e.crewButtons), nil, e.crewNote)
+	e.rows = []*fyne.Container{e.raceButtons, e.crewButtons, raceRow.Objects[1].(*fyne.Container), crewRow.Objects[1].(*fyne.Container), raceRow, crewRow}
+	e.root = container.NewVBox(raceRow, crewRow, e.renumbered)
 	return e
 }
 
-// refreshEditBar shows the bar once there is a draft, says what is chosen, and
-// enables the edits that apply to it.
+// refreshEditBar shows the bar once there is a draft: the tags name what is
+// chosen, and each row offers only the edits that fit it.
 func (v *hscView) refreshEditBar() {
 	e := v.edit
 	if e == nil {
@@ -107,7 +127,6 @@ func (v *hscView) refreshEditBar() {
 			o.Hide()
 		}
 		e.renumbered.Hide()
-		e.raceLine.Hide()
 		return
 	}
 	if e.renumbered.Text != "" {
@@ -117,29 +136,33 @@ func (v *hscView) refreshEditBar() {
 		o.Show()
 	}
 	race, lane := v.chosen()
-	e.raceLine.Hide()
-	if race != nil {
-		e.raceLine.SetText(raceLineText(*race, v.draftRefs))
-		e.raceLine.Show()
+	show := func(o fyne.CanvasObject, on bool) {
+		if on {
+			o.Show()
+		} else {
+			o.Hide()
+		}
 	}
-	switch {
-	case race == nil && v.filter.on():
-		e.what.SetText(common.HSCFilterMoveNote)
-	case race == nil:
-		e.what.SetText(common.HSCEditNothing)
-	case lane == 0:
-		e.what.SetText(fmt.Sprintf(common.HSCEditRaceFormat, race.Number))
-	case race.Lanes[lane].School == "":
-		e.what.SetText(fmt.Sprintf(common.HSCEditEmptyLaneFormat, race.Number, lane))
-	default:
-		e.what.SetText(fmt.Sprintf(common.HSCEditLaneFormat, race.Number, lane, race.Lanes[lane].School))
-	}
-	enable := func(b *widget.Button, on bool) {
+	enable := func(b fyne.Disableable, on bool) {
 		if on {
 			b.Enable()
 		} else {
 			b.Disable()
 		}
+	}
+
+	// The race row.
+	show(e.raceButtons, race != nil)
+	switch {
+	case race == nil:
+		e.raceTag.SetText(common.HSCTagRace)
+		e.raceNote.SetText(common.HSCEditPickRace)
+		if v.filter.on() {
+			e.raceNote.SetText(common.HSCFilterMoveNote)
+		}
+	default:
+		e.raceTag.SetText(fmt.Sprintf("%s #%d", common.HSCTagRace, race.Number))
+		e.raceNote.SetText(raceRule(*race, v.draftRefs))
 	}
 	for _, b := range e.race {
 		enable(b, race != nil)
@@ -149,28 +172,50 @@ func (v *hscView) refreshEditBar() {
 		enable(e.down, v.draft != nil && race.Number < len(v.draft.Races))
 		enable(e.remove, race.Boats() == 0)
 	}
-	hasBoat := race != nil && lane != 0 && race.Lanes[lane].School != ""
+
+	// The crew row: a crew's lane offers moving it and marking it; an
+	// empty lane, placing a crew or a placeholder in it.
+	var l hsc.Lane
+	if race != nil && lane != 0 {
+		l = race.Lanes[lane]
+	}
+	chosen := race != nil && lane != 0
+	hasBoat := chosen && l.School != ""
+	empty := chosen && l.School == ""
+	crew := l.EntryID
+	switch {
+	case !chosen:
+		e.crewTag.SetText(common.HSCTagCrew)
+		e.crewNote.SetText(common.HSCEditPickCrew)
+	case empty:
+		e.crewTag.SetText(common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditEmptyLaneFormat, lane))
+		e.crewNote.SetText("")
+	default:
+		e.crewTag.SetText(common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditLaneFormat, lane))
+		e.crewNote.SetText("")
+	}
 	for _, b := range e.lane {
 		enable(b, hasBoat)
+		show(b, hasBoat)
 	}
-	enable(e.place, race != nil && lane != 0 && race.Lanes[lane].School == "" &&
-		v.draft != nil && len(v.draft.Unplaced) > 0)
-	enable(e.placeholder, race != nil && lane != 0 && race.Number > 1 &&
-		(race.Lanes[lane].School == "" || race.Lanes[lane].Placeholder))
-	crew := 0
-	if race != nil && lane != 0 {
-		crew = race.Lanes[lane].EntryID
-	}
+	enable(e.place, empty && v.draft != nil && len(v.draft.Unplaced) > 0)
+	show(e.place, empty)
+	onPlaceholder := chosen && race.Number > 1 && (empty || l.Placeholder)
+	enable(e.placeholder, onPlaceholder)
+	show(e.placeholder, onPlaceholder)
+	show(e.marks, crew != 0)
 	e.syncing = true
 	e.exh.SetChecked(crew != 0 && v.settings.Exhibition[crew])
 	e.scr.SetChecked(crew != 0 && v.settings.Scratched[crew])
 	e.syncing = false
 	for _, c := range []*widget.Check{e.exh, e.scr} {
-		if crew != 0 {
-			c.Enable()
-		} else {
-			c.Disable()
-		}
+		enable(c, crew != 0)
+		show(c, crew != 0)
+	}
+	// Showing and hiding buttons changes the rows' widths: lay them out
+	// again, innermost first.
+	for _, r := range e.rows {
+		r.Refresh()
 	}
 }
 
@@ -280,20 +325,6 @@ func (v *hscView) showRenumbered(renames []hsc.Rename) {
 	} else {
 		v.edit.renumbered.Show()
 	}
-}
-
-// raceLineText is a race in full for the edit bar: "#14  09:31  W-2x
-// Heat 2  -  Top 3 to Final (#61)".
-func raceLineText(r hsc.Race, refs map[int]string) string {
-	parts := []string{fmt.Sprintf("#%d", r.Number), raceTime(r), r.Class}
-	if r.Flight != "" {
-		parts = append(parts, r.Flight)
-	}
-	line := strings.Join(parts, "   ")
-	if rule := raceRule(r, refs); rule != "" {
-		line += "   -   " + rule
-	}
-	return line
 }
 
 // renumberedText describes renames, event by event.
@@ -421,7 +452,7 @@ func (v *hscView) addRace(n int) {
 		class = race.Class
 	}
 	items, read := v.labelFields(class, "", "", 0, false)
-	v.form(common.HSCAddRace, items, func() {
+	v.form(common.HSCAddRaceTitle, items, func() {
 		c, r, _ := read()
 		v.doAddRace(n, c, r)
 	})

@@ -1123,8 +1123,8 @@ func TestHSCEditBarChoosing(t *testing.T) {
 	if v.draftRaceNum != 1 || v.draftLane != 3 {
 		t.Fatalf("chosen race %d lane %d, want 1/3", v.draftRaceNum, v.draftLane)
 	}
-	if v.edit.what.Text != "Race #1, lane 3: Lakeside Crew" {
-		t.Errorf("edit bar says %q", v.edit.what.Text)
+	if v.edit.raceTag.Text != "RACE #1" || v.edit.crewTag.Text != "CREW Lane 3" {
+		t.Errorf("edit bar tags %q / %q", v.edit.raceTag.Text, v.edit.crewTag.Text)
 	}
 	// Clicking the race block chooses the race, without a crew.
 	test.Tap(card.handle)
@@ -2470,17 +2470,33 @@ func TestHSCDragCrewEsc(t *testing.T) {
 	}
 }
 
-// With a race chosen and no crew, the edit bar says how to choose or drag
-// a crew; with a crew chosen, it names the crew.
-func TestHSCEditBarRaceTip(t *testing.T) {
-	_, v := draftEditWindow(t)
+// The edit bar's tags name what is chosen; the race row ends with the
+// advance rule; each row offers only the edits that fit: a crew's lane its
+// moves and marks, an empty lane Place and Set Placeholder; with no crew
+// chosen the crew row is a hint.
+func TestHSCEditBarRows(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x: lanes 3, 4; race 2 M-2x: lane 3
+	e := v.edit
+	v.draftRaceNum, v.draftLane = 0, 0
+	v.refreshEditBar()
+	if e.raceTag.Text != "RACE" || e.raceNote.Text != common.HSCEditPickRace || e.raceButtons.Visible() {
+		t.Errorf("nothing chosen: %q %q, buttons shown %v", e.raceTag.Text, e.raceNote.Text, e.raceButtons.Visible())
+	}
+	v.doRelabel(1, "W-Jr-1x", "Heat 1", "Top 2 to Final")
 	v.selectLane(1, 0)
-	if got := v.edit.what.Text; got != "Race #1 - click or drag a crew" {
-		t.Errorf("race chosen: %q", got)
+	if e.raceTag.Text != "RACE #1" || e.raceNote.Text != "Top 2 to Final" || !e.raceButtons.Visible() {
+		t.Errorf("race chosen: %q %q", e.raceTag.Text, e.raceNote.Text)
+	}
+	if e.crewTag.Text != "CREW" || e.crewNote.Text != common.HSCEditPickCrew || e.lane[0].Visible() || e.exh.Visible() || e.place.Visible() {
+		t.Errorf("no crew: %q %q", e.crewTag.Text, e.crewNote.Text)
 	}
 	v.selectLane(1, 3)
-	if got := v.edit.what.Text; got != "Race #1, lane 3: Lakeside Crew" {
-		t.Errorf("crew chosen: %q", got)
+	if e.crewTag.Text != "CREW Lane 3" || !e.lane[0].Visible() || !e.lane[1].Visible() || !e.exh.Visible() || !e.scr.Visible() || e.place.Visible() || e.placeholder.Visible() {
+		t.Errorf("crew chosen: %q", e.crewTag.Text)
+	}
+	v.selectLane(2, 1)
+	if e.crewTag.Text != "CREW Lane 1 (empty)" || e.lane[0].Visible() || e.exh.Visible() || !e.place.Visible() || !e.placeholder.Visible() {
+		t.Errorf("empty lane: %q", e.crewTag.Text)
 	}
 }
 

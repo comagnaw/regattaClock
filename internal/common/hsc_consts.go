@@ -138,15 +138,18 @@ const (
 
 	// Draft tab edits (By race): a bar above the running list, acting on the
 	// race or crew chosen in it.
-	HSCEditNothing           = "Click a race to edit it, or a crew to move it - or drag a crew onto any lane."
-	HSCEditRaceFormat        = "Race #%d - click or drag a crew"
-	HSCEditLaneFormat        = "Race #%d, lane %d: %s"
-	HSCEditEmptyLaneFormat   = "Race #%d, lane %d (empty)"
+	HSCTagRace               = "RACE"
+	HSCTagCrew               = "CREW"
+	HSCEditPickRace          = "click a race's grey block, or drag one to move it"
+	HSCEditPickCrew          = "click a crew to choose it, or drag it onto any lane"
+	HSCEditLaneFormat        = "Lane %d"
+	HSCEditEmptyLaneFormat   = "Lane %d (empty)"
 	HSCMoveUpDown            = "Up / Down arrows"
-	HSCAddRace               = "Add Race After..."
+	HSCAddRace               = "Add After..."
+	HSCAddRaceTitle          = "Add Race After..."
 	HSCRelabel               = "Relabel..."
 	HSCMergeInto             = "Merge Into..."
-	HSCRemoveRace            = "Remove Race..."
+	HSCRemoveRace            = "Remove..."
 	HSCRedeal                = "Re-deal Event..."
 	HSCMoveBoat              = "Move / Swap..."
 	HSCUnplace               = "Unplace"
@@ -322,7 +325,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},
 		{HSCDraftFindPlaceholder, "Above the lanes: shows only the races with a crew whose school or stroke has all the words you type - say a school's races, for a coach. Works with the Race filter."},
 	}},
-	{Title: "A race", Intro: "Click a race's grey block - its #, Time and Race - to choose the race.", Items: []HSCHelpItem{
+	{Title: "Race", Intro: "Click a race's grey block - its #, Time and Race - to choose the race.", Items: []HSCHelpItem{
 		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers. An event's heats (or semi-finals, flights) are renumbered to stay in running order, and the finals' placeholders follow; the edit bar says when."},
 		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
 		{HSCDragRace, "Press on a race's grey block (#, Time, Race) and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
@@ -333,7 +336,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCRedeal, "Places the event's crews again by their seeds, leaving the rest of the draft alone. Use it after changing seeds."},
 		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
 	}},
-	{Title: "A crew", Intro: "Click a crew's cell to choose it.", Items: []HSCHelpItem{
+	{Title: "Crew", Intro: "Click a crew's cell to choose it; an empty lane offers Place... and Set Placeholder... instead.", Items: []HSCHelpItem{
 		{HSCDragCrew, "Press on a crew and move: drop it on any lane to move it there, or on another crew to swap the two. Near the top or bottom of the list it scrolls. Esc, or letting go anywhere else, cancels."},
 		{HSCMoveBoat, "Moves the crew to another race and lane. If a crew is already there, the two swap."},
 		{HSCUnplace, "Takes the crew out of its race and sets it aside, to place somewhere else later."},
