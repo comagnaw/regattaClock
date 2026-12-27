@@ -2465,3 +2465,17 @@ func TestHSCDragCrewEsc(t *testing.T) {
 		t.Error("the window's key handler wasn't put back")
 	}
 }
+
+// With a race chosen and no crew, the edit bar says how to choose or drag
+// a crew; with a crew chosen, it names the crew.
+func TestHSCEditBarRaceTip(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.selectLane(1, 0)
+	if got := v.edit.what.Text; got != "Race #1 - click or drag a crew" {
+		t.Errorf("race chosen: %q", got)
+	}
+	v.selectLane(1, 3)
+	if got := v.edit.what.Text; got != "Race #1, lane 3: Lakeside Crew" {
+		t.Errorf("crew chosen: %q", got)
+	}
+}

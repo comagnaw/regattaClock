@@ -140,7 +140,7 @@ const (
 	// Draft tab edits (By race): a bar above the running list, acting on the
 	// race or crew chosen in it.
 	HSCEditNothing           = "Click a race to edit it, or a crew to move it - or drag a crew onto any lane."
-	HSCEditRaceFormat        = "Race #%d"
+	HSCEditRaceFormat        = "Race #%d - click or drag a crew"
 	HSCEditLaneFormat        = "Race #%d, lane %d: %s"
 	HSCEditEmptyLaneFormat   = "Race #%d, lane %d (empty)"
 	HSCEditByEventNote       = "Switch to By race to edit the draft."
