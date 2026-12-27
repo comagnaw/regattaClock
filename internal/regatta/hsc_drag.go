@@ -31,6 +31,9 @@ type crewDrag struct {
 	label   *canvas.Text
 	ticker  *time.Ticker
 	done    chan struct{}
+	// keys is the window's key handler before the drag, put back after it:
+	// while dragging, Esc cancels.
+	keys func(*fyne.KeyEvent)
 }
 
 // Auto-scroll: within dragEdge of the list's top or bottom the list scrolls
@@ -75,6 +78,17 @@ func (v *hscView) dragCrew(race, lane int, pos fyne.Position) {
 		d.ghost.Show()
 		v.selectLane(race, lane)
 		v.startAutoScroll()
+		c := v.r.window.Canvas()
+		d.keys = c.OnTypedKey()
+		c.SetOnTypedKey(func(k *fyne.KeyEvent) {
+			if k.Name == fyne.KeyEscape {
+				v.cancelDrag()
+				return
+			}
+			if d.keys != nil {
+				d.keys(k)
+			}
+		})
 	}
 	d.pointer = pos
 	layerAt := fyne.CurrentApp().Driver().AbsolutePositionForObject(d.layer)
@@ -184,9 +198,31 @@ func scrollStep(y, top, height float32) float32 {
 func (v *hscView) dropCrew() {
 	d := v.drag
 	if !d.active {
-		return
+		return // cancelled with Esc, or never started
 	}
 	from, to := d.from, d.target
+	v.endDrag()
+	if to.Race == 0 {
+		v.draftRunning.Refresh()
+		return
+	}
+	v.doMoveBoat(from, to)
+}
+
+// cancelDrag drops the drag without moving anything; letting go afterwards
+// does nothing.
+func (v *hscView) cancelDrag() {
+	if !v.drag.active {
+		return
+	}
+	v.endDrag()
+	v.draftRunning.Refresh()
+}
+
+// endDrag stops scrolling, hides the ghost and gives the window its keys
+// back.
+func (v *hscView) endDrag() {
+	d := v.drag
 	d.active, d.target = false, hsc.Spot{}
 	if d.done != nil {
 		d.ticker.Stop()
@@ -194,9 +230,6 @@ func (v *hscView) dropCrew() {
 		d.done = nil
 	}
 	d.ghost.Hide()
-	if to.Race == 0 {
-		v.draftRunning.Refresh()
-		return
-	}
-	v.doMoveBoat(from, to)
+	v.r.window.Canvas().SetOnTypedKey(d.keys)
+	d.keys = nil
 }

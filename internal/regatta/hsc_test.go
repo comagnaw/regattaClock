@@ -2437,3 +2437,31 @@ func TestHSCDragAutoScroll(t *testing.T) {
 	}
 	v.dropCrew()
 }
+
+// Esc cancels a drag: nothing moves, letting go afterwards does nothing,
+// and the window's own key handler is back.
+func TestHSCDragCrewEsc(t *testing.T) {
+	_, v := draftEditWindow(t)
+	c := v.r.window.Canvas()
+	other := 0
+	c.SetOnTypedKey(func(*fyne.KeyEvent) { other++ })
+	before := savedLayout(t, v)
+	v.dragCrew(1, 3, laneCenter(t, v, 1, 3))
+	v.dragCrew(1, 3, laneCenter(t, v, 2, 1))
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyA}) // other keys pass through
+	if other != 1 {
+		t.Errorf("a key during the drag didn't reach the window's handler")
+	}
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if v.drag.active || v.drag.ghost.Visible() {
+		t.Error("Esc didn't cancel the drag")
+	}
+	v.dropCrew() // letting go after Esc
+	if !reflect.DeepEqual(savedLayout(t, v), before) {
+		t.Error("a cancelled drag moved a crew")
+	}
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if other != 2 {
+		t.Error("the window's key handler wasn't put back")
+	}
+}
