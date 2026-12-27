@@ -723,6 +723,24 @@ kept. The participant data in the same download also carries birthdates
 click-based edits. It edits the app's draft, not an Excel sheet. The rest
 of this section is the original spike design.*
 
+*Started 2026-12-27 (author), in the real Draft tab rather than a
+throwaway mock-up, since the click edits exist now; a no-go keeps the
+click edits, not Excel. Part 1: drag a crew in By race onto any lane of
+any race - a ghost with the school follows the pointer, the lane under it
+is outlined, the list scrolls near its edges, and the drop is the same
+`MoveBoat` as Move / Swap. Part 2, dragging races, only if part 1 is a go.
+Judged by the author on macOS (trackpad) and Windows (mouse): natural
+feel, no click / drag mix-ups, controllable scrolling over Al Urquia's 74
+races.*
+
+*Part 1 is a go (author, 2026-12-27, tried on Windows) and is kept as a
+feature: the ? help's "A crew" section and the edit bar's hint mention it,
+and **Esc** cancels a drag. Next, part 2: dragging a race card's heading
+into the gap between two cards to move the race (Shift for its whole
+round, if Fyne reports the key reliably), with the same warning as Move
+To… and the same auto-scroll. An Unplaced strip to drag crews from waits
+for re-sync (step 4).*
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

@@ -2322,3 +2322,160 @@ func TestHSCDraftCopies(t *testing.T) {
 		t.Errorf("copy's export = %q", got)
 	}
 }
+
+func init() { dragTicker = false } // tests step auto-scroll themselves
+
+// laneCenter is the window position of the middle of race's lane cell in
+// the running list, from the card showing it.
+func laneCenter(t *testing.T, v *hscView, race, lane int) fyne.Position {
+	t.Helper()
+	for _, c := range v.draftCards {
+		if c.raceNum == race && c.race.Visible() {
+			tc := c.taps[0][lane-1]
+			at := fyne.CurrentApp().Driver().AbsolutePositionForObject(tc)
+			if at.IsZero() {
+				continue
+			}
+			return at.Add(fyne.NewPos(tc.Size().Width/2, tc.Size().Height/2))
+		}
+	}
+	t.Fatalf("race %d isn't on show", race)
+	return fyne.Position{}
+}
+
+// Dragging a crew onto another race's lane moves it there; the lane under
+// the pointer is outlined while dragging.
+func TestHSCDragCrew(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x: 11 lane 3, 12 lane 4; race 2 M-2x: 21 lane 3
+	start, onto := laneCenter(t, v, 1, 3), laneCenter(t, v, 2, 1)
+	v.dragCrew(1, 3, start)
+	if !v.drag.active || !v.drag.ghost.Visible() || v.drag.label.Text != "Lakeside Crew" {
+		t.Fatalf("drag didn't start: %+v", v.drag)
+	}
+	if v.drag.target != (hsc.Spot{}) {
+		t.Errorf("its own lane is a target: %v", v.drag.target)
+	}
+	v.dragCrew(1, 3, onto)
+	if v.drag.target != (hsc.Spot{Race: 2, Lane: 1}) {
+		t.Fatalf("target = %v, want race 2 lane 1", v.drag.target)
+	}
+	outlined := false
+	for _, c := range v.draftCards {
+		if c.raceNum == 2 && c.lines[0].StrokeWidth == 4 && c.lines[0].StrokeColor == uitheme.ChosenOutline() {
+			outlined = true
+		}
+	}
+	if !outlined {
+		t.Error("the drop lane isn't outlined")
+	}
+	v.dropCrew()
+	if got := savedLayout(t, v); got[1][0] != 11 || got[0][2] != 0 {
+		t.Errorf("after the drop: %v", got)
+	}
+	if v.drag.active || v.drag.ghost.Visible() || v.draftRaceNum != 2 || v.draftLane != 1 {
+		t.Errorf("after the drop: active %v, chosen %d/%d", v.drag.active, v.draftRaceNum, v.draftLane)
+	}
+
+	// Onto a crew: they swap.
+	v.dragCrew(1, 4, laneCenter(t, v, 1, 4))
+	v.dragCrew(1, 4, laneCenter(t, v, 2, 3))
+	v.dropCrew()
+	if got := savedLayout(t, v); got[0][3] != 21 || got[1][2] != 12 {
+		t.Errorf("after the swap: %v", got)
+	}
+}
+
+// Let go anywhere but a lane, and nothing moves; an empty lane doesn't
+// start a drag.
+func TestHSCDragCrewCancelled(t *testing.T) {
+	_, v := draftEditWindow(t)
+	before := savedLayout(t, v)
+	v.dragCrew(1, 3, laneCenter(t, v, 1, 3))
+	v.dragCrew(1, 3, fyne.NewPos(5, 5)) // the window's corner, off the list
+	if v.drag.target != (hsc.Spot{}) {
+		t.Errorf("target off the list = %v", v.drag.target)
+	}
+	v.dropCrew()
+	if !reflect.DeepEqual(savedLayout(t, v), before) || v.drag.active {
+		t.Error("a drop off the lanes moved something")
+	}
+	v.dragCrew(1, 1, laneCenter(t, v, 1, 1)) // empty
+	if v.drag.active {
+		t.Error("an empty lane started a drag")
+	}
+}
+
+// Near the list's edges a drag scrolls it, faster nearer the edge.
+func TestHSCDragAutoScroll(t *testing.T) {
+	if s := scrollStep(10, 0, 500); s >= 0 {
+		t.Errorf("near the top: %v", s)
+	}
+	if s := scrollStep(490, 0, 500); s <= 0 {
+		t.Errorf("near the bottom: %v", s)
+	}
+	if s := scrollStep(250, 0, 500); s != 0 {
+		t.Errorf("in the middle: %v", s)
+	}
+	if a, b := scrollStep(499, 0, 500), scrollStep(460, 0, 500); a <= b {
+		t.Errorf("not faster nearer the edge: %v vs %v", a, b)
+	}
+
+	_, v := draftEditWindow(t)
+	for range 20 {
+		v.doAddRace(2, "M-2x", "Extra")
+	}
+	v.scrollToRace(1)
+	v.draftRunning.ScrollToOffset(0)
+	v.dragCrew(1, 3, laneCenter(t, v, 1, 3))
+	listAt := fyne.CurrentApp().Driver().AbsolutePositionForObject(v.draftRunning)
+	v.drag.pointer = listAt.Add(fyne.NewPos(100, v.draftRunning.Size().Height-2))
+	for range 10 {
+		v.autoScrollStep()
+	}
+	if v.draftRunning.GetScrollOffset() <= 0 {
+		t.Error("the list didn't scroll down near its bottom edge")
+	}
+	v.dropCrew()
+}
+
+// Esc cancels a drag: nothing moves, letting go afterwards does nothing,
+// and the window's own key handler is back.
+func TestHSCDragCrewEsc(t *testing.T) {
+	_, v := draftEditWindow(t)
+	c := v.r.window.Canvas()
+	other := 0
+	c.SetOnTypedKey(func(*fyne.KeyEvent) { other++ })
+	before := savedLayout(t, v)
+	v.dragCrew(1, 3, laneCenter(t, v, 1, 3))
+	v.dragCrew(1, 3, laneCenter(t, v, 2, 1))
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyA}) // other keys pass through
+	if other != 1 {
+		t.Errorf("a key during the drag didn't reach the window's handler")
+	}
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if v.drag.active || v.drag.ghost.Visible() {
+		t.Error("Esc didn't cancel the drag")
+	}
+	v.dropCrew() // letting go after Esc
+	if !reflect.DeepEqual(savedLayout(t, v), before) {
+		t.Error("a cancelled drag moved a crew")
+	}
+	c.OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if other != 2 {
+		t.Error("the window's key handler wasn't put back")
+	}
+}
+
+// With a race chosen and no crew, the edit bar says how to choose or drag
+// a crew; with a crew chosen, it names the crew.
+func TestHSCEditBarRaceTip(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.selectLane(1, 0)
+	if got := v.edit.what.Text; got != "Race #1 - click or drag a crew" {
+		t.Errorf("race chosen: %q", got)
+	}
+	v.selectLane(1, 3)
+	if got := v.edit.what.Text; got != "Race #1, lane 3: Lakeside Crew" {
+		t.Errorf("crew chosen: %q", got)
+	}
+}

@@ -139,8 +139,8 @@ const (
 
 	// Draft tab edits (By race): a bar above the running list, acting on the
 	// race or crew chosen in it.
-	HSCEditNothing           = "Click a race to edit it, or a crew in a race to move it."
-	HSCEditRaceFormat        = "Race #%d"
+	HSCEditNothing           = "Click a race to edit it, or a crew to move it - or drag a crew onto any lane."
+	HSCEditRaceFormat        = "Race #%d - click or drag a crew"
 	HSCEditLaneFormat        = "Race #%d, lane %d: %s"
 	HSCEditEmptyLaneFormat   = "Race #%d, lane %d (empty)"
 	HSCEditByEventNote       = "Switch to By race to edit the draft."
@@ -173,6 +173,7 @@ const (
 	HSCOpenButton            = "Open"
 	HSCDraftCopyOpenNow      = "Open now"
 	HSCDraftCopyStatusFormat = "%s (copy: %s)" // the status line, the copy's name
+	HSCDragCrew              = "Drag a crew"
 	HSCMoveTo                = "Move To..."
 	HSCMoveWhatLabel         = "Move"
 	HSCMoveToLabel           = "To"
@@ -335,6 +336,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
 	}},
 	{Title: "A crew", Intro: "In By race, click a crew's cell to choose it.", Items: []HSCHelpItem{
+		{HSCDragCrew, "Press on a crew and move: drop it on any lane to move it there, or on another crew to swap the two. Near the top or bottom of the list it scrolls. Esc, or letting go anywhere else, cancels."},
 		{HSCMoveBoat, "Moves the crew to another race and lane. If a crew is already there, the two swap."},
 		{HSCUnplace, "Takes the crew out of its race and sets it aside, to place somewhere else later."},
 		{HSCPlace, "Puts a set-aside crew into the empty lane you chose."},
