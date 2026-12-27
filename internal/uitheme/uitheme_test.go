@@ -215,3 +215,14 @@ func TestChosenOutline(t *testing.T) {
 		t.Errorf("light = %v, want LogoWaterBlue", got)
 	}
 }
+
+// The event box is a light outline on the dark theme, the accent on the
+// light, and never the chosen crew's yellow.
+func TestEventOutline(t *testing.T) {
+	if got := eventOutline(theme.VariantLight); got != LogoWaterBlue {
+		t.Errorf("light = %v", got)
+	}
+	if got := eventOutline(theme.VariantDark); got == BannerAmber || got == LogoWaterBlue {
+		t.Errorf("dark = %v, want a light outline", got)
+	}
+}

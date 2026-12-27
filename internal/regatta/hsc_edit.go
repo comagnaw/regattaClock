@@ -22,12 +22,15 @@ import (
 
 // editBar is the row of edits above the running list.
 type editBar struct {
-	root  *fyne.Container
-	what  *widget.Label // what is chosen
-	note  *widget.Label // in By event: where editing happens
-	race  []*widget.Button
-	lane  []*widget.Button
-	place *widget.Button
+	root *fyne.Container
+	what *widget.Label // what is chosen
+	note *widget.Label // in By event: where editing happens
+	// renumbered says which rounds the last edit renumbered, until the next
+	// edit.
+	renumbered *widget.Label
+	race       []*widget.Button
+	lane       []*widget.Button
+	place      *widget.Button
 	// placeholder writes a later round's placeholder in an empty lane.
 	placeholder *widget.Button
 	// exh and scr mark the chosen crew, as on the Entries tab: what a coach
@@ -42,6 +45,9 @@ type editBar struct {
 
 func (v *hscView) newEditBar() *editBar {
 	e := &editBar{what: text.Truncating(common.HSCEditNothing), note: text.Note(common.HSCEditByEventNote)}
+	e.renumbered = text.NoteWrapping("")
+	e.renumbered.Importance = widget.WarningImportance
+	e.renumbered.Hide()
 	// Up and down are arrow buttons, so the race row fits the window with
 	// Move To... beside them; the ? help names them.
 	e.up = widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { v.withRace(v.moveRace(-1)) })
@@ -80,7 +86,7 @@ func (v *hscView) newEditBar() *editBar {
 	// What is chosen takes the width the crew buttons leave, clipping if
 	// it must, so it never runs under them.
 	laneRow := container.NewBorder(nil, nil, nil, laneButtons, e.what)
-	e.root = container.NewVBox(raceRow, laneRow, e.note)
+	e.root = container.NewVBox(raceRow, laneRow, e.renumbered, e.note)
 	return e
 }
 
@@ -95,6 +101,7 @@ func (v *hscView) refreshEditBar() {
 		for _, o := range e.root.Objects[:2] {
 			o.Hide()
 		}
+		e.renumbered.Hide()
 		e.note.Show()
 		if v.file == nil {
 			e.note.Hide()
@@ -102,6 +109,9 @@ func (v *hscView) refreshEditBar() {
 		return
 	}
 	e.note.Hide()
+	if e.renumbered.Text != "" {
+		e.renumbered.Show()
+	}
 	for _, o := range e.root.Objects[:2] {
 		o.Show()
 	}
@@ -226,6 +236,7 @@ func (v *hscView) applyEdit(do func(f *hsc.File) error, race, lane int) {
 		dialog.ShowError(err, v.r.window)
 		return
 	}
+	v.showRenumbered(v.file.Renumbered())
 	v.settings.Breaks, v.settings.Centers = v.file.Settings.Breaks, v.file.Settings.Centers
 	v.breaks.set(v.settings.Breaks)
 	v.centers.set(v.settings.Centers)
@@ -256,6 +267,37 @@ func (v *hscView) markChosen(marks *map[int]bool, on bool) {
 	v.draftLane = lane
 	v.draftRunning.Refresh()
 	v.refreshEditBar()
+}
+
+// showRenumbered says in the edit bar which rounds an edit renumbered -
+// "Renumbered W-2x: #12 is now Heat 1, #13 is now Heat 2." - or clears it.
+func (v *hscView) showRenumbered(renames []hsc.Rename) {
+	if v.edit == nil {
+		return
+	}
+	v.edit.renumbered.SetText(renumberedText(renames))
+	if len(renames) == 0 {
+		v.edit.renumbered.Hide()
+	} else {
+		v.edit.renumbered.Show()
+	}
+}
+
+// renumberedText describes renames, event by event.
+func renumberedText(renames []hsc.Rename) string {
+	var parts []string
+	by := map[string][]string{}
+	var classes []string
+	for _, r := range renames {
+		if _, ok := by[r.Class]; !ok {
+			classes = append(classes, r.Class)
+		}
+		by[r.Class] = append(by[r.Class], fmt.Sprintf(common.HSCRenumberedItemFormat, r.Race, r.To))
+	}
+	for _, c := range classes {
+		parts = append(parts, fmt.Sprintf(common.HSCRenumberedFormat, c, strings.Join(by[c], ", ")))
+	}
+	return strings.Join(parts, " ")
 }
 
 // moveRace moves the chosen race one place up (-1) or down (+1).

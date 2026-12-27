@@ -179,6 +179,7 @@ func (f *File) MoveRace(from, to int) error {
 	races = append(races[:to-1], append([]Race{r}, races[to-1:]...)...)
 	f.Placed.Races = races
 	f.renumber()
+	f.renumberRounds()
 	return nil
 }
 

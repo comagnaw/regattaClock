@@ -169,6 +169,25 @@ func chosenOutline(variant fyne.ThemeVariant) color.Color {
 	return BannerAmber
 }
 
+// EventOutline - the box around the races of the event chosen in a list:
+// a light outline on the dark theme, where the accent blue is lost on the
+// navy and blue, distinct from ChosenOutline's yellow for the chosen crew;
+// the accent on the light theme.
+func EventOutline() color.Color {
+	return eventOutline(liveVariant())
+}
+
+func eventOutline(variant fyne.ThemeVariant) color.Color {
+	if variant == theme.VariantLight {
+		return LogoWaterBlue
+	}
+	return eventOutlineDark
+}
+
+// eventOutlineDark - a near-white navy tint for EventOutline on the dark
+// theme.
+var eventOutlineDark = color.NRGBA{R: 0xE6, G: 0xEC, B: 0xF2, A: 0xFF}
+
 // FullBleed - stretch o out to the window edges. The window canvas insets all
 // content by theme.Padding() on every side (glCanvas is created padded), so a
 // coloured band otherwise stops a few pixels short and leaks the window colour

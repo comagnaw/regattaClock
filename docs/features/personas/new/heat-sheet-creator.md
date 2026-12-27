@@ -741,6 +741,30 @@ round, if Fyne reports the key reliably), with the same warning as Move
 To… and the same auto-scroll. An Unplaced strip to drag crews from waits
 for re-sync (step 4).*
 
+*Part 2 started 2026-12-27: drag a race card's heading into the gap
+between two cards (over a card's top half, before it; its bottom half,
+after it; a break strip, after the break). With **Shift** held the drag
+takes the event's whole round. The gap is marked with a bar, and the
+dragged tile names what moves and warns, like Move To…, when a round
+would race before the one feeding it. A click on the heading still
+chooses the race; Esc cancels; the drop is `MoveRaces`.*
+
+*The chosen event is marked by a box, not a left stripe (author,
+2026-12-27): each run of its adjacent races shares one outline, with
+break strips inside the run included, and a race of the event elsewhere
+in the day gets its own box. Light on the dark theme, the accent on the
+light theme; the chosen crew keeps the yellow.*
+
+*Reorders renumber rounds (author, 2026-12-27). The earlier rule, that a
+round's number stays as picked, gives way for moves. After any reorder
+(drag, Move To…, the arrows), an event's numbered rounds ("Heat N", "Semi
+Final N", "Flight N") that are out of running order get the round's own
+numbers back in race order, so Heats 1 and 3 stay 1 and 3. Every
+placeholder naming a renumbered race is rewritten to follow it, and the
+edit bar says what was renumbered until the next edit. Labels like
+"Heat 1A" or "Exhibition Race" are never touched, and Relabel… still sets
+any label by hand.*
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

@@ -1403,21 +1403,28 @@ type raceCard struct {
 	onLane  func(race, lane int) // a lane was tapped; nil where cards don't edit
 	// onDrag is a lane's crew being dragged, the pointer at pos in the
 	// window; onDrop is the drag ending. Nil where cards don't edit.
-	onDrag  func(race, lane int, pos fyne.Position)
-	onDrop  func()
-	taps    [3][hsc.Lanes]*tapCell // the lane cells, row by row
-	drop    hsc.Spot               // the lane a dragged crew would drop on
-	root    *fyne.Container
-	stripe  *canvas.Rectangle // marks the races of the event chosen on the left
-	race    *fyne.Container
-	head    *widget.Label
-	prog    *widget.Label
-	cells   [3][hsc.Lanes]*widget.Label
-	lines   []*canvas.Rectangle // the cell borders
-	headBg  *canvas.Rectangle   // the heading's band
-	headRow *fyne.Container     // the heading's parts, laid out again when they change
-	bar     fyne.CanvasObject
-	barTxt  *widget.Label
+	onDrag func(race, lane int, pos fyne.Position)
+	onDrop func()
+	// onHead is the heading clicked, choosing the race; onHeadDrag the
+	// heading dragged, to move the race. Nil where cards don't edit.
+	onHead     func(race int)
+	onHeadDrag func(race int, pos fyne.Position)
+	barAfter   int                    // for a break strip, the race before it
+	frame      *eventFrame            // this card\'s part of the chosen event\'s box
+	run        eventRun               // how the card sits in a run of the event\'s races
+	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
+	drop       hsc.Spot               // the lane a dragged crew would drop on
+	root       *fyne.Container
+	stripe     *canvas.Rectangle // marks the races of the event chosen on the left
+	race       *fyne.Container
+	head       *widget.Label
+	prog       *widget.Label
+	cells      [3][hsc.Lanes]*widget.Label
+	lines      []*canvas.Rectangle // the cell borders
+	headBg     *canvas.Rectangle   // the heading's band
+	headRow    *fyne.Container     // the heading's parts, laid out again when they change
+	bar        fyne.CanvasObject
+	barTxt     *widget.Label
 }
 
 // raceStripeWidth is the width of the mark beside the chosen event's races.
@@ -1431,12 +1438,15 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 			c := newRaceCard()
 			c.onLane = v.selectLane
 			c.onDrag, c.onDrop = v.dragCrew, v.dropCrew
+			c.onHead = func(n int) { v.selectLane(n, 0) }
+			c.onHeadDrag = v.dragRace
 			v.draftCards[c.root] = c
 			return c.root
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
 				c.drop = v.drag.target
+				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -1527,22 +1537,42 @@ func newRaceCard() *raceCard {
 	c.headBg = canvas.NewRectangle(uitheme.LightOverride.Color(theme.ColorNameButton, theme.VariantLight))
 	c.headRow = container.NewHBox(c.head, c.prog)
 	heading := container.NewStack(c.headBg, container.NewThemeOverride(c.headRow, uitheme.LightOverride))
+	// The heading is the race's handle: a click chooses the race, a drag
+	// moves it.
+	handle := newTapCell(heading, func() {
+		if c.onHead != nil && c.raceNum != 0 {
+			c.onHead(c.raceNum)
+		}
+	})
+	handle.onDrag = func(pos fyne.Position) {
+		if c.onHeadDrag != nil && c.raceNum != 0 {
+			c.onHeadDrag(c.raceNum, pos)
+		}
+	}
+	handle.onDragEnd = func() {
+		if c.onDrop != nil {
+			c.onDrop()
+		}
+	}
 	c.race = container.NewBorder(nil, nil, c.stripe, nil,
-		container.NewVBox(heading, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
+		container.NewVBox(handle, container.New(layout.NewCustomPaddedLayout(0, theme.Padding(), laneMargin(), laneMargin()), lanes)))
 	c.bar = uitheme.AccentBand(c.barTxt, theme.Padding())
-	c.root = container.NewStack(c.race, container.NewVBox(c.bar))
+	c.frame = newEventFrame()
+	c.root = container.NewStack(c.race, container.NewVBox(c.bar), c.frame.root)
 	return c
 }
 
 // show fills the card with a race (marked when it is in the chosen event)
 // or a break.
 func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc.Spot) {
-	c.raceNum = 0
+	c.raceNum, c.barAfter = 0, 0
 	if row.bar != nil {
+		c.barAfter = row.bar.After
 		name, sub := rowText(row)
 		c.barTxt.SetText(name + "   (" + sub + ")")
 		c.race.Hide()
 		c.bar.Show()
+		c.frame.set(c.run)
 		return
 	}
 	c.bar.Hide()
@@ -1564,10 +1594,8 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 		c.cells[1][lane-1].SetText(l.InfoText())
 		c.cells[2][lane-1].SetText(l.Rower)
 	}
-	c.stripe.FillColor = color.Transparent
-	if r.Class == event {
-		c.stripe.FillColor = uitheme.Color(theme.ColorNamePrimary)
-	}
+	c.stripe.FillColor = color.Transparent // the event box marks the event now
+	c.frame.set(c.run)
 	// The borders take the theme in force, so a reused card follows a
 	// switch; the heading's light band is the same in both themes.
 	// The chosen crew's lane is outlined: yellow on the dark theme, where

@@ -106,6 +106,7 @@ func (f *File) MoveRaces(move []int, before int) (int, error) {
 		return 0, err
 	}
 	f.Placed.Races = out
+	f.renumberRounds()
 	return first, nil
 }
 

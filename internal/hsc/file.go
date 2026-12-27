@@ -49,6 +49,9 @@ type File struct {
 	// its name, so they never replace the draft's.
 	Copy   string    `json:"copy,omitempty"`
 	Copied time.Time `json:"copied,omitzero"`
+
+	// renamed is what the last reorder renumbered (see Renumbered).
+	renamed []Rename
 }
 
 // Placement is the draft's races as placed, without start times (those
