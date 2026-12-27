@@ -765,6 +765,24 @@ edit bar says what was renumbered until the next edit. Labels like
 "Heat 1A" or "Exhibition Race" are never touched, and Relabel… still sets
 any label by hand.*
 
+*The Draft tab looks like the heat sheet (author, 2026-12-27), so viewers
+don't have to translate between the draft and the paper.*
+- Each race card is the sheet's row: a **#**, **Time**, **Race** block
+  (class / round / advance rule, level with the lanes' school / info /
+  rower), then the six lanes, under the sheet's headings.
+- The race block is light grey with dark text in both themes, the old
+  heading band's look, and it is the race's click and drag handle.
+- "N boats" is gone.
+- By race has no events list on the left; clicking a race chooses its
+  event. By event keeps the list.
+- The advance rule is cut short in the narrow Race column, so the edit bar
+  shows the chosen race in full ("#14 09:31 W-2x Heat 2 - Top 3 to Final
+  (#61)").
+- The HSC window opens at least 1280 px wide, which fits a 1440-wide
+  laptop.
+- On a 75-race draft the list redraws in about 0.47 s (was 0.36) and
+  scrolls at about 9 ms a step (was 4), in the test renderer.
+
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable
 table/grid layout with cell-level drag-and-drop (moving an entry from

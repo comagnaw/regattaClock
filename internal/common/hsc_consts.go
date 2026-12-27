@@ -283,6 +283,9 @@ const (
 	HSCLaneFormat         = "Lane %d"
 	HSCOneBoat            = "1 boat"
 	HSCBoatsFormat        = "%d boats"
+	HSCHeadNumber         = "#"
+	HSCHeadTime           = "Time"
+	HSCHeadRace           = "Race"
 	HSCNoTime             = "--:--"
 	HSCDraftFailedFormat  = "The draft couldn't be built: %v"
 	HSCBadMinutesFormat   = "%s: %q isn't a number of minutes."
@@ -326,14 +329,14 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCBuildButton, "Places every crew into races from the RC download, the format and the seeds. After this, the draft keeps its placement and you edit it by hand."},
 		{HSCRebuildButton, "Places every crew again from scratch, from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
 		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
-		{HSCViewByEvent + " / " + HSCViewByRace, "By event lists each event's races together. By race is the running order of the day, and is where you edit."},
+		{HSCViewByEvent + " / " + HSCViewByRace, "By event lists the events on the left and shows the chosen one's races together. By race is the running order of the day, laid out like the heat sheet, and is where you edit; clicking a race there chooses its event and boxes its races."},
 		{HSCFilterAllBoats + " / " + HSCFilterAllGenders, "Shows only one boat size (1x, 2x, 4x, 4+, 8+) and/or gender, whatever the level - handy for seeing which races crews could move between."},
 		{HSCGotoRacePlaceholder, "Type a race number and press Enter to jump to it."},
 	}},
-	{Title: "A race", Intro: "In By race, click a race card (outside its crews) to choose the race.", Items: []HSCHelpItem{
+	{Title: "A race", Intro: "In By race, click a race's grey block - its #, Time and Race - to choose the race.", Items: []HSCHelpItem{
 		{HSCMoveUpDown, "The arrow buttons move the race one place earlier or later in the day. Breaks stay between the same race numbers. An event's heats (or semi-finals, flights) are renumbered to stay in running order, and the finals' placeholders follow; the edit bar says when."},
 		{HSCAddRace, "Adds an empty race after this one - for example a second heat when you split an event, or its Final."},
-		{HSCDragRace, "Press on a race's heading and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
+		{HSCDragRace, "Press on a race's grey block (#, Time, Race) and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
 		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are; numbered rounds are renumbered to stay in running order. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},

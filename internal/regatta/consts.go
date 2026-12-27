@@ -27,6 +27,11 @@ const (
 	// under it. Opening the HSC grows the window to it, never shrinks it.
 	hscHeight = float32(800)
 
+	// hscWidth - the Heat Sheet Creator's window width: the sheet-style race
+	// cards (# | Time | Race | six lanes) need it, and it fits a 1440-wide
+	// laptop. Opening the HSC grows the window to it, never shrinks it.
+	hscWidth = float32(1280)
+
 	// viewMargin - inset keeping view content off the window edge
 	viewMargin = float32(20)
 
