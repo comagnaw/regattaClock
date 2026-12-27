@@ -363,25 +363,27 @@ func (f draftFilter) hasCrew(r hsc.Race) bool {
 	if !findActive(f.find) {
 		return true
 	}
-	words := strings.Fields(strings.ToLower(f.find))
 	for lane := 1; lane <= hsc.Lanes; lane++ {
-		l := r.Lanes[lane]
-		if l.Placeholder || l.School == "" {
-			continue
-		}
-		hay := strings.ToLower(l.School + " " + l.Rower)
-		all := true
-		for _, w := range words {
-			if !strings.Contains(hay, w) {
-				all = false
-				break
-			}
-		}
-		if all {
+		if f.laneFound(r.Lanes[lane]) {
 			return true
 		}
 	}
 	return false
+}
+
+// laneFound reports whether the crew search matches a lane's crew: all its
+// words in the school or stroke. False when the search is off.
+func (f draftFilter) laneFound(l hsc.Lane) bool {
+	if !findActive(f.find) || l.Placeholder || l.School == "" {
+		return false
+	}
+	hay := strings.ToLower(l.School + " " + l.Rower)
+	for _, w := range strings.Fields(strings.ToLower(f.find)) {
+		if !strings.Contains(hay, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // filterRows keeps the races that pass the filter; break strips go, as

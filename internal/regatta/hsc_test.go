@@ -1313,6 +1313,16 @@ func TestHSCDraftFilter(t *testing.T) {
 	if v.draftRunning.Length() != 1 || v.draftRows[0].race.Number != 1 {
 		t.Errorf("hillview: running lines %d", v.draftRunning.Length())
 	}
+	// The found crew is drawn in colour; the race's other crews aren't.
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	c := v.draftCards[o]
+	if c.cells[0][3].Importance != widget.WarningImportance || c.cells[2][3].Importance != widget.WarningImportance {
+		t.Error("Hillview (lane 4) isn't coloured")
+	}
+	if c.cells[0][2].Importance != widget.MediumImportance {
+		t.Error("Lakeside (lane 3) is coloured")
+	}
 	v.setRaceFilter(draftFilter{class: "M-2x"}) // and hillview: nothing
 	if v.draftRunning.Length() != 0 || v.draftRaceNum != 0 {
 		t.Errorf("M-2x with hillview: %d lines, race %d", v.draftRunning.Length(), v.draftRaceNum)

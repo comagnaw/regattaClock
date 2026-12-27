@@ -806,6 +806,8 @@ on.
   so is the saved view preference.
 - An active filter is coloured: the Race button turns amber and the crew
   search gets an amber outline, so the HSC can see the list is narrowed.
+- The crews the search finds are drawn in the same amber - school, info
+  and stroke - so they stand out among a race's six lanes.
 - The crew search waits for a quarter-second pause in typing, and a
   refill redraws the list once. Fyne's Select, ScrollTo and Refresh each
   redraw every card on screen, and the first version did all of them on

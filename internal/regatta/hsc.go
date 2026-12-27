@@ -1419,6 +1419,7 @@ type raceCard struct {
 	onHead     func(race int)
 	onHeadDrag func(race int, pos fyne.Position)
 	barAfter   int                    // for a break strip, the race before it
+	found      func(hsc.Lane) bool    // a crew the crew search matches, drawn in colour
 	frame      *eventFrame            // this card\'s part of the chosen event's box
 	run        eventRun               // how the card sits in a run of the event's races
 	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
@@ -1453,6 +1454,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 			if c := v.draftCards[o]; c != nil && i < len(v.draftRows) {
 				c.drop = v.drag.target
 				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
+				c.found = v.filter.laneFound
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -1646,9 +1648,22 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	c.info[2].SetText(raceRule(*r, refs))
 	for lane := 1; lane <= hsc.Lanes; lane++ {
 		l := r.Lanes[lane]
-		c.cells[0][lane-1].SetText(l.School)
-		c.cells[1][lane-1].SetText(l.InfoText())
-		c.cells[2][lane-1].SetText(l.Rower)
+		// A crew the search found is drawn in the warning colour, the
+		// search box's outline, so it stands out among the six lanes.
+		imp := widget.MediumImportance
+		if c.found != nil && c.found(l) {
+			imp = widget.WarningImportance
+		}
+		for row, s := range []string{l.School, l.InfoText(), l.Rower} {
+			cl := c.cells[row][lane-1]
+			if cl.Importance != imp {
+				cl.Importance = imp
+				cl.Text = s
+				cl.Refresh()
+			} else {
+				cl.SetText(s)
+			}
+		}
 	}
 	c.frame.set(c.run)
 	// The borders take the theme in force, so a reused card follows a
