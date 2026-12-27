@@ -775,7 +775,7 @@ don't have to translate between the draft and the paper.*
   heading band's look, and it is the race's click and drag handle.
 - "N boats" is gone.
 - By race has no events list on the left; clicking a race chooses its
-  event. By event keeps the list.
+  event. (By event was later removed - see below.)
 - The advance rule is cut short in the narrow Race column, so the edit bar
   shows the chosen race in full ("#14 09:31 W-2x Heat 2 - Top 3 to Final
   (#61)").
@@ -783,6 +783,27 @@ don't have to translate between the draft and the paper.*
   laptop.
 - On a 75-race draft the list redraws in about 0.47 s (was 0.36) and
   scrolls at about 9 ms a step (was 4), in the test renderer.
+
+*One view, filtered at the headings (author, 2026-12-27).* By event is
+gone: the running list is the Draft tab, and filters do what By event did.
+They sit in a row just above the headings, each over the column it works
+on.
+
+- **Go to #** sits over the # and Time columns. Going to a race the
+  filters hide clears them.
+- **Race ▾** sits over the Race column. It opens a menu built from the
+  draft's own classes: **All races**, then a submenu for each boat size
+  the regatta races. Each submenu offers **All 1x** (every level and
+  gender, for finding races to merge), then **Women's 1x** / **Men's 1x**
+  when the size has both, then each class. Choosing a class shows that
+  event's heats, semis and finals together in running order, which is what
+  By event showed. A merged race matches any of its classes.
+- **The crew search** sits over the lanes. It keeps only the races with a
+  crew whose school or stroke has every word typed, for example one
+  school's races for its coach, the way the Entries tab's Find works. It
+  combines with the Race filter.
+- The All boats and All / Women / Men dropdowns at the top are gone, and
+  so is the saved view preference.
 
 **Runs separately from HSC itself.** The in-app-authoring
 UI option only makes sense if Fyne can actually deliver a usable

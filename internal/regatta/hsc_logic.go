@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -285,47 +286,102 @@ func progressionRefs(races []hsc.Race) map[int]string {
 	return out
 }
 
-// draftFilter narrows the Draft views to one boat size and gender, ignoring
-// the level, so every men's single shows whether M-1x, M-Jr-1x or M-N-1x.
-// "" in either is any.
+// draftFilter narrows the running list. The class part is one class, or a
+// boat size whatever the level - every men's single, M-1x, M-Jr-1x or
+// M-N-1x - optionally of one gender; "" is any. find keeps the races with a
+// crew whose school or stroke has all its words.
 type draftFilter struct {
+	class  string // one class, "W-Jr-1x"
 	boat   string // "1x", "2x", "4x", "4+", "8+"
 	gender string // "W" or "M"
+	find   string
 }
 
-func (f draftFilter) on() bool { return f.boat != "" || f.gender != "" }
+func (f draftFilter) on() bool {
+	return f.class != "" || f.boat != "" || f.gender != "" || findActive(f.find)
+}
 
-// matches reports whether a race of class passes the filter. A class of
-// several events ("W-1x & M-1x") matches when any of them does.
-func (f draftFilter) matches(class string) bool {
-	if !f.on() {
-		return true
+// label is the Race button's text for the class part.
+func (f draftFilter) label() string {
+	switch {
+	case f.class != "":
+		return f.class
+	case f.boat != "" && strings.EqualFold(f.gender, "W"):
+		return fmt.Sprintf(common.HSCFilterWomenFmt, f.boat)
+	case f.boat != "" && strings.EqualFold(f.gender, "M"):
+		return fmt.Sprintf(common.HSCFilterMenFmt, f.boat)
+	case f.boat != "" && f.gender != "":
+		return f.gender + " " + f.boat
+	case f.boat != "":
+		return fmt.Sprintf(common.HSCFilterAllSizeFmt, f.boat)
 	}
+	return common.HSCFilterAllRaces
+}
+
+// classParts splits a class into its events ("W-1x & M-1x" is two) and
+// each into gender and boat size, the first and last of its dashed parts.
+func classParts(class string) (parts []string, genders, boats []string) {
 	for _, part := range strings.Split(class, " & ") {
-		bits := strings.Split(strings.TrimSpace(part), "-")
-		if len(bits) < 2 {
+		part = strings.TrimSpace(part)
+		if part == "" {
 			continue
 		}
-		gender, boat := bits[0], bits[len(bits)-1]
-		if (f.boat == "" || strings.EqualFold(boat, f.boat)) && (f.gender == "" || strings.EqualFold(gender, f.gender)) {
+		bits := strings.Split(part, "-")
+		g, b := "", ""
+		if len(bits) >= 2 {
+			g, b = bits[0], bits[len(bits)-1]
+		}
+		parts, genders, boats = append(parts, part), append(genders, g), append(boats, b)
+	}
+	return parts, genders, boats
+}
+
+// matches reports whether a race of class passes the class part. A class
+// of several events ("W-1x & M-1x") matches when any of them does.
+func (f draftFilter) matches(class string) bool {
+	if f.class == "" && f.boat == "" && f.gender == "" {
+		return true
+	}
+	parts, genders, boats := classParts(class)
+	for i, part := range parts {
+		switch {
+		case f.class != "":
+			if strings.EqualFold(part, f.class) {
+				return true
+			}
+		case boats[i] != "" && (f.boat == "" || strings.EqualFold(boats[i], f.boat)) &&
+			(f.gender == "" || strings.EqualFold(genders[i], f.gender)):
 			return true
 		}
 	}
 	return false
 }
 
-// filterEvents keeps the events that pass the filter.
-func (f draftFilter) filterEvents(evs []draftEvent) []draftEvent {
-	if !f.on() {
-		return evs
+// hasCrew reports whether one of the race's crews matches find: all its
+// words in the lane's school or stroke.
+func (f draftFilter) hasCrew(r hsc.Race) bool {
+	if !findActive(f.find) {
+		return true
 	}
-	var out []draftEvent
-	for _, ev := range evs {
-		if f.matches(ev.class) {
-			out = append(out, ev)
+	words := strings.Fields(strings.ToLower(f.find))
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		l := r.Lanes[lane]
+		if l.Placeholder || l.School == "" {
+			continue
+		}
+		hay := strings.ToLower(l.School + " " + l.Rower)
+		all := true
+		for _, w := range words {
+			if !strings.Contains(hay, w) {
+				all = false
+				break
+			}
+		}
+		if all {
+			return true
 		}
 	}
-	return out
+	return false
 }
 
 // filterRows keeps the races that pass the filter; break strips go, as
@@ -336,9 +392,69 @@ func (f draftFilter) filterRows(rows []draftRow) []draftRow {
 	}
 	var out []draftRow
 	for _, row := range rows {
-		if row.race != nil && f.matches(row.race.Class) {
+		if row.race != nil && f.matches(row.race.Class) && f.hasCrew(*row.race) {
 			out = append(out, row)
 		}
+	}
+	return out
+}
+
+// filterGroup is a boat size in the Race filter's menu: the genders and
+// classes the draft races in it, in running order.
+type filterGroup struct {
+	size    string
+	genders []string
+	classes []string
+}
+
+// filterSizes is the order the boat sizes are offered in; any other comes
+// after them, alphabetically.
+var filterSizes = []string{"1x", "2x", "2-", "4x", "4+", "4-", "8+"}
+
+// filterGroups gathers the draft's classes by boat size, for the Race
+// filter. A merged race offers each of its classes.
+func filterGroups(races []hsc.Race) []filterGroup {
+	at := map[string]int{}
+	var out []filterGroup
+	seen := map[string]bool{}
+	for _, r := range races {
+		parts, genders, boats := classParts(r.Class)
+		for i, part := range parts {
+			if boats[i] == "" {
+				continue
+			}
+			k, ok := at[boats[i]]
+			if !ok {
+				k = len(out)
+				at[boats[i]] = k
+				out = append(out, filterGroup{size: boats[i]})
+			}
+			g := &out[k]
+			if !slices.Contains(g.genders, genders[i]) {
+				g.genders = append(g.genders, genders[i])
+			}
+			if !seen[part] {
+				seen[part] = true
+				g.classes = append(g.classes, part)
+			}
+		}
+	}
+	rank := func(size string) int {
+		if i := slices.Index(filterSizes, size); i >= 0 {
+			return i
+		}
+		return len(filterSizes)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := rank(out[i].size), rank(out[j].size)
+		if ri != rj {
+			return ri < rj
+		}
+		return out[i].size < out[j].size
+	})
+	for _, g := range out {
+		sort.Strings(g.genders)
+		slices.Reverse(g.genders) // W before M
 	}
 	return out
 }
