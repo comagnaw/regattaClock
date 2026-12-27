@@ -2,6 +2,7 @@ package regatta
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -336,7 +337,7 @@ func (v *hscView) moveTo(n int) {
 	}
 	what := widget.NewRadioGroup(choices, nil)
 	what.Required = true
-	to := widget.NewSelect(nil, nil)
+	to := newRaceSelect(nil, nil)
 	warn := text.NoteWrapping("")
 	warn.Importance = widget.WarningImportance
 	var befores []int
@@ -360,7 +361,17 @@ func (v *hscView) moveTo(n int) {
 		var titles []string
 		titles, befores = moveSlots(races, moving())
 		to.SetOptions(titles)
-		to.SetSelectedIndex(0)
+		// Start where the races are now - the slot after them - so the
+		// list opens there, not at race 1.
+		last := slices.Max(moving())
+		at := len(befores) - 1
+		for i, b := range befores {
+			if b > last {
+				at = i
+				break
+			}
+		}
+		to.SetSelectedIndex(at)
 		check()
 	}
 	what.OnChanged = func(string) { fill() }
@@ -498,7 +509,7 @@ func (v *hscView) mergeInto(n int) {
 	if len(nums) == 0 {
 		return
 	}
-	pick := widget.NewSelect(titles, nil)
+	pick := newRaceSelect(titles, nil)
 	pick.SetSelectedIndex(first)
 	v.form(common.HSCMergeInto, []*widget.FormItem{widget.NewFormItem(common.HSCMergeIntoLabel, pick)},
 		func() { v.doMerge(n, nums[pick.SelectedIndex()]) })
@@ -569,7 +580,7 @@ func (v *hscView) moveBoat(n int) {
 	}
 	titles, nums := raceTitles(v.draft.Races)
 	toLane := widget.NewSelect(nil, nil)
-	toRace := widget.NewSelect(titles, nil)
+	toRace := newRaceSelect(titles, nil)
 	toRace.OnChanged = func(string) {
 		i := toRace.SelectedIndex()
 		if i < 0 {
@@ -678,7 +689,7 @@ func (v *hscView) setPlaceholder(n int) {
 	for i := range places {
 		places[i] = placeName(i + 1)
 	}
-	place, from := widget.NewSelect(places, nil), widget.NewSelect(titles, nil)
+	place, from := widget.NewSelect(places, nil), newRaceSelect(titles, nil)
 	place.SetSelectedIndex(0)
 	from.SetSelectedIndex(first)
 	if cur := v.draft.Races[n-1].Lanes[lane]; cur.Placeholder {
