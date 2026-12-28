@@ -770,13 +770,13 @@ rather than after the name.
 
   *Downstream (checked 2026-12-27):* the web results already match
   "Lakeside Crew B" to *Lakeside Crew* - the school list's matcher strips
-  a trailing boat letter A-D for the logo and former name, and publishes
+  a trailing boat letter A-F (one per lane; widened from A-D) for the logo and former name, and publishes
   the name with its letter. The results workbook, the schedule and the
   RD's reader keep the name as printed, and the Finish Timer's school
   list shows the two boats apart; nothing totals results by school. Two
   rules follow:
   - Print exactly the school, a space, then the capital letter. "(B)",
-    "-B", or a letter past D would not match on the web results and would
+    "-B", or a letter past F would not match on the web results and would
     be listed as unknown schools.
   - Never put the letter in the Info row: it holds the ranking (and a
     later round's source race), and the reader looks there for exhibition

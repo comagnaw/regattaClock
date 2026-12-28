@@ -5,10 +5,10 @@ import (
 	"unicode"
 )
 
-// BoatLetters are the letters the HSC can give a boat: A to D, as the
-// school list's matcher reads them after a school's name on the web
-// results ("Lakeside Crew B").
-var BoatLetters = []string{"A", "B", "C", "D"}
+// BoatLetters are the letters the HSC can give a boat: A to F, one per
+// lane, as the school list's matcher reads them after a school's name on
+// the web results ("Lakeside Crew B").
+var BoatLetters = []string{"A", "B", "C", "D", "E", "F"}
 
 // BoatLetter is RC's seed field as a boat letter: one letter in capitals,
 // or "" for anything else.
