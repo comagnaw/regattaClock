@@ -151,6 +151,26 @@ func draftForDownload(prefs fyne.Preferences, folder, id string, reg hsc.Regatta
 	return f, path, true, nil
 }
 
+// draftOfVersion finds the draft a version belongs to - the regatta's
+// draft in the version's folder - or, when there is none, makes one from
+// the version.
+func draftOfVersion(ver *hsc.File, path string) (*hsc.File, string, error) {
+	dir := filepath.Dir(path)
+	drafts, err := hsc.RegattaDrafts(dir, ver.RegattaID)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, d := range drafts {
+		if d.Copy == "" {
+			f, err := hsc.LoadFile(d.Path)
+			return f, d.Path, err
+		}
+	}
+	f := (&hsc.File{}).Restore(ver)
+	f.Restored, f.Exports = ver.Copy, ver.Exports
+	return f, filepath.Join(dir, hsc.FileName(ver.Regatta.Name)), nil
+}
+
 // loadIfExists opens the draft at path, or returns nil when there is none.
 func loadIfExists(path string) (*hsc.File, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
@@ -235,10 +255,13 @@ func nums(ns []int) string {
 // the placement follows the settings, was edited by hand, or is kept (an
 // export, or a draft saved before the window tracked this); and when it was
 // last rebuilt because the settings changed.
-func draftBarState(p *hsc.Placement, saved, rebuilt time.Time) string {
+func draftBarState(p *hsc.Placement, restored string, saved, rebuilt time.Time) string {
 	var parts []string
 	if !saved.IsZero() {
 		parts = append(parts, fmt.Sprintf(common.HSCBarSavedFormat, saved.Local().Format("15:04")))
+	}
+	if restored != "" {
+		parts = append(parts, fmt.Sprintf(common.HSCBarRestoredFormat, restored))
 	}
 	switch {
 	case p == nil:

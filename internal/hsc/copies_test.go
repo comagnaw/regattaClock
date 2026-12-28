@@ -104,3 +104,23 @@ func TestRegattaDrafts(t *testing.T) {
 		t.Errorf("races = %d", list[0].Races)
 	}
 }
+
+// Restore brings back everything a version holds but the export history,
+// which stays the draft's so numbering carries on.
+func TestRestore(t *testing.T) {
+	draft := &File{RegattaID: "1", Exports: []Export{{Version: 1}, {Version: 2}}}
+	draft.Settings.FirstStart = "09:00"
+	v := &File{RegattaID: "1", Copy: "Version 2", Copied: time.Now(), Exports: []Export{{Version: 1}},
+		Placed: &Placement{Races: []Race{{Number: 1}}}}
+	v.Settings.FirstStart = "08:00"
+	r := draft.Restore(v)
+	if r.Copy != "" || !r.Copied.IsZero() || r.Restored != "Version 2" {
+		t.Errorf("restored names = %q %v %q", r.Copy, r.Copied, r.Restored)
+	}
+	if r.Settings.FirstStart != "08:00" || r.Placed == nil || len(r.Exports) != 2 {
+		t.Errorf("restored = %+v", r)
+	}
+	if v.Copy != "Version 2" {
+		t.Error("the version itself changed")
+	}
+}

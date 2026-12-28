@@ -17,10 +17,10 @@ import (
 	"github.com/comagnaw/regattaClock/internal/text"
 )
 
-// Copies of the open draft (see hsc.SaveCopy): Save Copy... on the Draft
-// tab, a copy before any rebuild unless the HSC unticks it, and Draft
-// Copies... on the RegattaCentral tab to open one. A rebuild never replays
-// hand edits; a copy is how one is undone.
+// Versions of the draft (see hsc.SaveCopy): Save Version... on the draft
+// bar, one saved before a Start Over unless the HSC unticks it and before
+// every restore, and Versions... to restore one into the draft. The HSC
+// always works in the regatta's one draft; a version is never edited.
 
 // now is the clock copies are stamped with; tests set it.
 var now = time.Now
@@ -83,8 +83,8 @@ func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) 
 				}
 				return
 			}
-			if keep.Checked {
-				v.saveCopy(fmt.Sprintf(common.HSCCopyRebuildFormat, now().Format(common.HSCCopyWhenFormat)), false)
+			if keep.Checked && !v.saveSnapshot(common.HSCCopyRebuildFormat) {
+				return
 			}
 			rebuild()
 		}, v.r.window)
@@ -92,56 +92,93 @@ func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) 
 	d.Show()
 }
 
-// showOpen opens a draft. With one open, it lists that regatta's draft and
-// its copies in the folder, each with Open, and Browse... for any other
-// draft file; with none open, it goes straight to the file browser.
-func (v *hscView) showOpen() {
+// showVersions lists the draft's versions in its folder, newest first,
+// each with Restore.
+func (v *hscView) showVersions() {
 	if v.file == nil {
-		v.openDraft()
 		return
 	}
 	drafts, err := hsc.RegattaDrafts(filepath.Dir(v.filePath), v.file.RegattaID)
 	if err != nil {
-		applog.Warn("HSC drafts couldn't be listed", "component", "hsc", "error", err)
+		applog.Warn("HSC versions couldn't be listed", "component", "hsc", "error", err)
 	}
 	var d dialog.Dialog
-	browse := widget.NewButton(common.HSCBrowseButton, func() {
-		d.Hide()
-		v.openDraft()
-	})
-	rows := container.NewVBox(text.NoteWrapping(common.HSCDraftCopiesNote))
+	rows := container.NewVBox(text.NoteWrapping(common.HSCVersionsNote))
+	n := 0
 	for _, info := range drafts {
-		open := widget.NewButton(common.HSCOpenButton, nil)
-		path := info.Path
-		open.OnTapped = func() {
-			f, err := hsc.LoadFile(path)
-			if err != nil {
-				dialog.ShowError(errors.New(v.openError(err)), v.r.window)
-				return
-			}
+		if info.Copy == "" {
+			continue // the draft itself
+		}
+		n++
+		path, name := info.Path, info.Copy
+		restore := widget.NewButton(common.HSCRestoreButton, func() {
 			d.Hide()
-			v.openFile(f, path)
-		}
-		if path == v.filePath {
-			open.SetText(common.HSCDraftCopyOpenNow)
-			open.Disable()
-		}
-		rows.Add(container.NewBorder(nil, nil, nil, open, text.Wrapping(draftCopyLine(info))))
+			v.confirmRestore(path, name)
+		})
+		rows.Add(container.NewBorder(nil, nil, nil, restore, text.Wrapping(draftCopyLine(info))))
 	}
-	rows.Add(widget.NewSeparator())
-	rows.Add(container.NewBorder(nil, nil, nil, browse, text.Wrapping(common.HSCBrowseNote)))
-	d = dialog.NewCustom(common.HSCOpenTitle, common.CloseButtonText, container.NewVScroll(rows), v.r.window)
+	if n == 0 {
+		rows.Add(text.Wrapping(common.HSCVersionsNone))
+	}
+	d = dialog.NewCustom(common.HSCVersionsTitle, common.CloseButtonText, container.NewVScroll(rows), v.r.window)
 	d.Resize(fyne.NewSize(560, 420))
 	d.Show()
+}
+
+// confirmRestore asks, then restores the version at path into the draft.
+func (v *hscView) confirmRestore(path, name string) {
+	dialog.ShowConfirm(common.HSCRestoreTitle, fmt.Sprintf(common.HSCRestoreFormat, name), func(yes bool) {
+		if yes {
+			v.restoreVersion(path)
+		}
+	}, v.r.window)
+}
+
+// restoreVersion saves the draft as it is as a version ("Before restore
+// ..."), then makes the version at path the draft: everything it holds but
+// the export history. The version itself is left as it was.
+func (v *hscView) restoreVersion(path string) {
+	ver, err := hsc.LoadFile(path)
+	if err != nil {
+		dialog.ShowError(errors.New(v.openError(err)), v.r.window)
+		return
+	}
+	if !v.saveSnapshot(common.HSCRestoreSnapshotFormat) {
+		return
+	}
+	applog.Info("HSC version restored", "component", "hsc", "version", ver.Copy)
+	v.useDraft(v.file.Restore(ver), v.filePath)
+}
+
+// saveSnapshot saves the draft as a version named by format and the time
+// ("Before restore Dec 28 14:30"), with " (2)", " (3)"... when that name is
+// taken, so an automatic version never replaces another.
+func (v *hscView) saveSnapshot(format string) bool {
+	base := fmt.Sprintf(format, now().Format(common.HSCCopyWhenFormat))
+	v.writeFile()
+	dir := filepath.Dir(v.filePath)
+	for i := 1; ; i++ {
+		name := base
+		if i > 1 {
+			name = fmt.Sprintf("%s (%d)", base, i)
+		}
+		_, err := v.file.SaveCopy(dir, name, now(), false)
+		if errors.Is(err, hsc.ErrCopyExists) {
+			continue
+		}
+		if err != nil {
+			applog.Warn("HSC version save failed", "component", "hsc", "error", err)
+			dialog.ShowError(err, v.r.window)
+			return false
+		}
+		return true
+	}
 }
 
 // draftCopyLine is a draft's line in the copies list: "Before merging 1x -
 // saved Dec 26 14:30, 74 races".
 func draftCopyLine(d hsc.DraftInfo) string {
 	name := d.Copy
-	if name == "" {
-		name = common.HSCDraftItself
-	}
 	races := common.HSCBarNotBuilt
 	if d.Races > 0 {
 		races = racesText(d.Races)

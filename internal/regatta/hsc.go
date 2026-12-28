@@ -115,7 +115,8 @@ type hscView struct {
 	draftBand       *infoBand      // races, boats and notes
 	rebuildButton   *widget.Button // Start Over from Settings...
 	exportButton    *widget.Button
-	copyButton      *widget.Button // Save Copy...
+	copyButton      *widget.Button // Save Version...
+	versionsButton  *widget.Button // Versions...
 	draftEvent      string         // the chosen race's class: its event's races are boxed
 	draftRows       []draftRow     // the race-order view's lines
 	draftRaceNum    int            // the race on show in the race-order view
@@ -193,12 +194,13 @@ func (v *hscView) draftBar() fyne.CanvasObject {
 	v.barName = text.BoldLabel("")
 	v.barFile = text.Note("")
 	v.barState = text.Note(common.HSCNoDraft)
-	open := widget.NewButton(common.HSCOpenDraftButton, v.showOpen)
+	open := widget.NewButton(common.HSCOpenDraftButton, v.openDraft)
 	v.copyButton = widget.NewButton(common.HSCSaveCopyButton, v.saveCopyDialog)
+	v.versionsButton = widget.NewButton(common.HSCVersionsButton, v.showVersions)
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
 	v.exportButton.Importance = widget.HighImportance
 	bar := container.NewBorder(nil, nil, nil,
-		container.NewHBox(open, v.copyButton, v.exportButton),
+		container.NewHBox(open, v.copyButton, v.versionsButton, v.exportButton),
 		container.NewHBox(v.barName, v.barFile, v.barState))
 	v.applyPlaced() // nothing to export or copy until a draft is open
 	return bar
@@ -497,12 +499,8 @@ func (v *hscView) refreshDraftStatus() {
 		return
 	}
 	v.barName.SetText(v.file.Regatta.Name)
-	name := filepath.Base(v.filePath)
-	if v.file.Copy != "" {
-		name = fmt.Sprintf(common.HSCDraftCopyStatusFormat, name, v.file.Copy)
-	}
-	v.barFile.SetText(name)
-	v.barState.SetText(draftBarState(v.file.Placed, v.savedAt, v.rebuiltAt))
+	v.barFile.SetText(filepath.Base(v.filePath))
+	v.barState.SetText(draftBarState(v.file.Placed, v.file.Restored, v.savedAt, v.rebuiltAt))
 }
 
 // openError is the message for a draft that couldn't be opened.
@@ -530,8 +528,20 @@ func (v *hscView) reopenLast() {
 	v.openFile(f, path)
 }
 
-// openFile shows a draft opened from disk, with what its download held.
+// openFile shows a draft opened from disk, with what its download held. A
+// version (from Browse, or left open by an older regattaClock) isn't
+// worked in: its regatta's draft opens instead, and the version can be
+// restored into it from Versions....
 func (v *hscView) openFile(f *hsc.File, path string) {
+	if f.Copy != "" {
+		draft, draftPath, err := draftOfVersion(f, path)
+		if err != nil {
+			dialog.ShowError(errors.New(v.openError(err)), v.r.window)
+			return
+		}
+		dialog.ShowInformation(common.HSCVersionsTitle, fmt.Sprintf(common.HSCOpenedVersionFormat, f.Copy), v.r.window)
+		f, path = draft, draftPath
+	}
 	v.useDraft(f, path)
 	events, entries, scratched := regattaCounts(f.Regatta)
 	v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadedFormat,
@@ -604,7 +614,7 @@ func (v *hscView) applyPlaced() {
 		v.showSeedEvent()
 	}
 	if v.exportButton != nil {
-		for _, b := range []*widget.Button{v.exportButton, v.copyButton} {
+		for _, b := range []*widget.Button{v.exportButton, v.copyButton, v.versionsButton} {
 			if v.file == nil {
 				b.Disable()
 			} else {
@@ -2216,6 +2226,7 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	v.file.Placed.Auto = true // follows the settings again, until edited or exported
+	v.file.Restored = ""
 	v.rebuiltAt = time.Time{}
 	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
 	v.writeFile()

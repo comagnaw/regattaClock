@@ -174,26 +174,28 @@ const (
 	HSCMoveBoat              = "Move / Swap..."
 	HSCUnplace               = "Unplace"
 	HSCPlace                 = "Place..."
-	HSCSaveCopyButton        = "Save Copy..."
-	HSCSaveCopyTitle         = "Save a Copy of the Draft"
+	HSCSaveCopyButton        = "Save Version..."
+	HSCSaveCopyTitle         = "Save a Version of the Draft"
 	HSCCopyNameLabel         = "Name"
-	HSCSaveCopyNote          = "The copy is a whole draft saved beside this one, as it is now. This draft stays open. Open a copy from Open... above the tabs."
-	HSCCopyNameDefaultFormat = "Copy %s"
+	HSCSaveCopyNote          = "A version keeps the whole draft as it is now - rankings, format, times and every race - beside it in the drafts folder. You keep working in the draft; restore a version from Versions... to go back to it."
+	HSCCopyNameDefaultFormat = "Version %s"
 	HSCCopyWhenFormat        = "Jan 2 15:04"
 	HSCCopySavedFormat       = "Saved as %s, beside the draft."
-	HSCCopyExistsTitle       = "Replace the Copy?"
-	HSCCopyExistsFormat      = "A copy named %q is already there. Replace it?"
-	HSCCopyFirst             = "Save a copy first"
-	HSCCopyRebuildFormat     = "Before rebuild %s"
-	HSCOpenTitle             = "Open a Draft"
-	HSCDraftCopiesNote       = "This regatta's draft and its copies in the drafts folder. Open one to work on it; open the draft again to go back."
-	HSCBrowseButton          = "Browse..."
-	HSCBrowseNote            = "Another regatta's draft, or a draft file from elsewhere."
-	HSCDraftItself           = "The draft"
+	HSCCopyExistsTitle       = "Replace the Version?"
+	HSCCopyExistsFormat      = "A version named %q is already there. Replace it?"
+	HSCCopyFirst             = "Save a version first"
+	HSCCopyRebuildFormat     = "Before start over %s"
+	HSCVersionsButton        = "Versions..."
+	HSCVersionsTitle         = "Versions"
+	HSCVersionsNote          = "Versions of this draft, newest first. Restore puts one back as the draft - everything it held: rankings, marks, format, times and races. The draft as it is now is saved as a version first, and the heat sheet's version numbers carry on."
+	HSCVersionsNone          = "No versions yet. Save Version... keeps the draft as it is now; Start Over and Restore save one for you."
+	HSCRestoreButton         = "Restore"
+	HSCRestoreTitle          = "Restore the Version?"
+	HSCRestoreFormat         = "Make %q the draft? The draft as it is now is saved as a version first, so this can be undone."
+	HSCRestoreSnapshotFormat = "Before restore %s"
+	HSCOpenedVersionFormat   = "%q is a saved version, so its regatta's draft is open instead. Restore the version from Versions... to work from it."
 	HSCDraftCopyLineFormat   = "%s - saved %s, %s" // name, when, races
-	HSCOpenButton            = "Open"
-	HSCDraftCopyOpenNow      = "Open now"
-	HSCDraftCopyStatusFormat = "%s (copy: %s)"        // the status line, the copy's name
+	HSCBarRestoredFormat     = "restored from %s"
 	HSCDragRaceFormat        = "#%d  %s  %s"          // number, class, round
 	HSCDragRoundFormat       = "All %s %s (%d races)" // class, round (plural), count
 	HSCDragRace              = "Drag a race"
@@ -342,7 +344,7 @@ const (
 var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
 		{"Following the settings", "Until you edit the draft here or export it, it is built again whenever the rankings or the format change - the bar above the tabs says \"follows your rankings and format\". Your first edit here, or an export, keeps the placement as it is from then on."},
-		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Open... above the tabs. The draft then follows the settings again."},
+		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a version of the draft first, to restore from Versions... above the tabs. The draft then follows the settings again."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the band lists the pairs, the race number turns amber, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber, and their races listed in the band above. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},

@@ -428,10 +428,21 @@ the same HSC window.
          **Export Heat Sheet** on every tab. The RegattaCentral tab keeps
          the drafts folder, sign-in and download; the Draft band drops its
          Draft column.
-       - **Open…** lists the regatta's draft and its copies, with
-         **Browse…** for any other draft file; with no draft open it goes
-         straight to the file browser. It replaces Open Draft… and Draft
-         Copies….
+       - **Copies are versions, restored into the one draft** (author,
+         2026-12-28). Opening a copy made it the draft being worked on, so
+         a Start Over reset the copy, not the draft. Now the HSC always
+         works in the regatta's one draft. **Save Version…** keeps it as it
+         is; **Versions…** lists them, newest first, with **Restore**,
+         which brings back *everything* the version holds (rankings, marks,
+         format, times, races) except the export history, so heat sheet
+         numbers carry on. A restore and a Start Over each save the draft
+         as a version first ("Before restore Dec 28 14:30", "Before start
+         over …", with " (2)" when the name is taken), so both can be
+         undone. A version is never edited: to build on Version 2, restore
+         it, edit, and Save Version… under a new name. The bar says
+         "restored from Version 2" until the next Start Over. **Open…** is
+         the file browser, for another regatta's draft; opening a version
+         file opens its regatta's draft instead.
 3. **Editing: can the HSC make every change an RD makes today, in the
    app?** *(Since 2026-12-23 on the main path, not a last option.)*
    - *Build:* edits in the Draft tab's split view, on the saved draft:
@@ -543,15 +554,15 @@ the same HSC window.
      - Once built, the draft is the source of truth, and **Rebuild** means
        "start over". Only flights or heats and Petite Finals need one. A
        regatta never mixes flights and heats.
-     - **Save Copy…** (on the draft bar since 2026-12-28) saves the
+     - **Save Copy…** (**Save Version…** on the draft bar since 2026-12-28) saves the
        whole draft under a name, as `<Regatta> - <name>.hsc.json` beside
        it. The open draft stays open.
      - **A rebuild offers a copy first:** the Rebuild confirmation and the
        format-change prompt have a **Save a copy first** box, ticked, which
        saves "Before rebuild Dec 26 14:30".
-     - **Open…** (once **Draft Copies…**) lists the regatta's draft and
-       its copies in the folder, with **Open**. The draft bar names an
-       open copy.
+     - **Versions…** (once **Draft Copies…**, which opened a copy to work
+       in) lists the versions with **Restore** - see the 2026-12-28 change
+       above.
      - **A copy's exports carry its name**
        (`… Heat Sheet v3 - Try heats.xlsx`), so they never replace the
        draft's.

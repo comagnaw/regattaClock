@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -809,9 +810,12 @@ func TestDraftBarState(t *testing.T) {
 		{&hsc.Placement{Edited: true}, time.Time{}, "Saved 10:42 · edited by hand"},
 		{&hsc.Placement{}, time.Time{}, "Saved 10:42 · placement kept"},
 	} {
-		if got := draftBarState(c.p, saved, c.rebuilt); got != c.want {
+		if got := draftBarState(c.p, "", saved, c.rebuilt); got != c.want {
 			t.Errorf("%+v = %q, want %q", c.p, got, c.want)
 		}
+	}
+	if got := draftBarState(&hsc.Placement{Edited: true}, "Version 2", saved, time.Time{}); got != "Saved 10:42 · restored from Version 2 · edited by hand" {
+		t.Errorf("restored = %q", got)
 	}
 }
 
@@ -2363,36 +2367,82 @@ func TestHSCRebuildSavesCopy(t *testing.T) {
 	}
 }
 
-// Open... lists the draft and its copies; opening a copy makes it the
-// working draft, the bar says so, and its exports carry its name.
-func TestHSCDraftCopies(t *testing.T) {
+// Versions... lists the versions, newest first; Restore saves the draft as
+// a version, then makes the version the draft - everything but the export
+// history - and the version itself is unchanged.
+func TestHSCVersions(t *testing.T) {
 	_, v := draftEditWindow(t)
 	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
 	t.Cleanup(func() { now = time.Now })
 	original := v.filePath
-	v.saveCopy("Try heats", false)
+	id := v.file.Placed.Races[0].Lanes[3].EntryID
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
+	v.saveCopy("Two", false)
+	v.export() // v1, from the draft
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm)) // saves "Before start over ..."
 
-	v.showOpen()
+	v.showVersions()
 	var lines []string
 	for _, l := range dialogWidgets[*widget.Label](t, v) {
 		lines = append(lines, l.Text)
 	}
 	joined := strings.Join(lines, " | ")
-	if !strings.Contains(joined, "The draft - saved") || !strings.Contains(joined, "Try heats - saved Dec 26 14:30, 2 races") {
-		t.Errorf("copies list = %q", joined)
+	if !strings.Contains(joined, "Two - saved Dec 26 14:30, 2 races") || !strings.Contains(joined, "Before start over Dec 26 14:30") {
+		t.Errorf("versions = %q", joined)
 	}
-	if b := dialogButton(t, v, common.HSCDraftCopyOpenNow); !b.Disabled() {
-		t.Error("the open draft's button isn't marked open")
+	if strings.Contains(joined, "The draft - saved") {
+		t.Error("the draft itself is listed as a version")
 	}
-	test.Tap(dialogButton(t, v, common.HSCOpenButton))
-	if v.file.Copy != "Try heats" || v.filePath == original {
-		t.Fatalf("open draft = %q at %s", v.file.Copy, v.filePath)
+	v.restoreVersion(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
+	if v.filePath != original || v.file.Copy != "" || v.file.Restored != "Two" {
+		t.Fatalf("after restore: %s copy %q restored %q", v.filePath, v.file.Copy, v.file.Restored)
 	}
-	if !strings.Contains(v.barFile.Text, "(copy: Try heats)") {
-		t.Errorf("bar = %q", v.barFile.Text)
+	if v.draft == nil || v.draft.Races[0].Lanes[6].EntryID != id {
+		t.Error("the Draft tab doesn't show the restored version")
 	}
-	if got := v.file.NextExportName(); !strings.HasSuffix(got, " - Try heats.xlsx") {
-		t.Errorf("copy's export = %q", got)
+	if len(v.file.Exports) != 1 || !strings.Contains(v.barState.Text, "restored from Two") {
+		t.Errorf("exports %d, bar %q", len(v.file.Exports), v.barState.Text)
+	}
+	// Building on it saves to the draft, never the version.
+	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 2, Lane: 5})
+	ver, err := hsc.LoadFile(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
+	if err != nil || ver.Placed.Races[1].Lanes[5].EntryID != 0 {
+		t.Error("an edit after restoring changed the version")
+	}
+	// Restoring again kept what was there first, under a new name.
+	drafts, _ := hsc.RegattaDrafts(filepath.Dir(original), v.file.RegattaID)
+	var names []string
+	for _, d := range drafts {
+		names = append(names, d.Copy)
+	}
+	if !slices.Contains(names, "Before restore Dec 26 14:30") {
+		t.Errorf("versions = %q", names)
+	}
+	v.restoreVersion(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
+	drafts, _ = hsc.RegattaDrafts(filepath.Dir(original), v.file.RegattaID)
+	names = names[:0]
+	for _, d := range drafts {
+		names = append(names, d.Copy)
+	}
+	if !slices.Contains(names, "Before restore Dec 26 14:30 (2)") {
+		t.Errorf("a second restore replaced the first's version: %q", names)
+	}
+}
+
+// Opening a version file opens its regatta's draft instead, and says so.
+func TestHSCOpenVersionOpensDraft(t *testing.T) {
+	_, v := draftEditWindow(t)
+	draft := v.filePath
+	v.saveCopy("Two", false)
+	path := filepath.Join(filepath.Dir(draft), hsc.CopyFileName(v.file.Regatta.Name, "Two"))
+	f, err := hsc.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.openFile(f, path)
+	if v.filePath != draft || v.file.Copy != "" {
+		t.Errorf("opened %s (copy %q), want the draft", v.filePath, v.file.Copy)
 	}
 }
 
@@ -3094,26 +3144,4 @@ func TestHSCAutoBuildFollowsRankings(t *testing.T) {
 func savedLayoutHas(t *testing.T, v *hscView, id int) bool {
 	t.Helper()
 	return savedLayout(t, v)[0][2] == id
-}
-
-// Opening a copy from the Draft tab shows the copy there at once: a crew
-// moved before Start Over is back where the copy has it.
-func TestHSCOpenCopyShowsOnDraftTab(t *testing.T) {
-	_, v := draftEditWindow(t) // on the Draft tab; race 1 W-Jr-1x
-	from := hsc.Spot{Race: 1, Lane: 3}
-	id := v.file.Placed.Races[0].Lanes[3].EntryID
-	v.doMoveBoat(from, hsc.Spot{Race: 1, Lane: 6})
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm)) // saves "Before rebuild ..." first
-	if v.draft.Races[0].Lanes[6].EntryID == id {
-		t.Fatal("Start Over kept the moved crew")
-	}
-	v.showOpen()
-	test.Tap(dialogButton(t, v, common.HSCOpenButton))
-	if v.file.Copy == "" {
-		t.Fatal("the copy didn't open")
-	}
-	if v.draft == nil || v.draft.Races[0].Lanes[6].EntryID != id {
-		t.Errorf("the Draft tab doesn't show the copy: %+v", v.draft)
-	}
 }

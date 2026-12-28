@@ -11,10 +11,11 @@ import (
 	"time"
 )
 
-// Copies of a draft: whole draft files saved beside it under a name the HSC
-// gives ("Before merging 1x"), so a rebuild or an experiment can be undone
-// by opening the copy. A rebuild never replays edits; copies are the safety
-// net.
+// Versions of a draft: whole draft files saved beside it under a name the
+// HSC gives ("Before merging 1x"), so a rebuild or an experiment can be
+// undone by restoring the version into the draft. The HSC never works in a
+// version: it is saved once and only read after. (Called copies in the
+// file - Copy, SaveCopy - from before they were versions.)
 
 // ErrCopyExists is returned by SaveCopy when a copy of that name is there
 // already and replace isn't set.
@@ -61,6 +62,18 @@ type DraftInfo struct {
 	Copy  string    // "" for the draft itself
 	Saved time.Time // when the copy was made; the file's time for the draft
 	Races int       // races placed; 0 before a build
+}
+
+// Restore is the draft as version v holds it - download, settings and
+// placement, everything - to be saved over the draft f. Only the export
+// history stays f's, so the heat sheet's version numbers carry on. The
+// result names v as the version it was restored from.
+func (f *File) Restore(v *File) *File {
+	r := *v
+	r.Copy, r.Copied = "", time.Time{}
+	r.Restored = v.Copy
+	r.Exports = f.Exports
+	return &r
 }
 
 // RegattaDrafts lists the draft files in dir for RC regatta id: the draft
