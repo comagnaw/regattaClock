@@ -786,8 +786,9 @@ rather than after the name.
 below, in `internal/hsc/seeding.go`, for Build and Re-deal Event alike.
 Choices made while building it, for the RD to confirm:
 
-- Ranked **flights** are seeded with the same tables (question 2); the
-  7-boat exception applies to heats only.
+- **Flights aren't ranked** (author, 2026-12-28, question 2): with flights
+  every boat is drawn at random, rankings neither place nor print, and the
+  Entries tab's ranking fields are off. Rankings apply to heats.
 - The 7-boat **Final** is the 2-heat pattern without 3rd in heat 1, so
   lane 1 is empty; the progressions reference has no 7-boat pattern.
   Seven boats never get a Petite Final: four are left over.
@@ -795,8 +796,10 @@ Choices made while building it, for the RD to confirm:
   draw number, so a boat added or scratched leaves the others' order
   alone. A draft is drawn once, when it is opened; **Redraw...** on
   Format & Times draws again (a built draft is rebuilt, after asking).
-- Follow-up: **Fill From Heats...** still writes "Top 3 to Final" on both
-  heats of a hand-made 2-heat split; it does not know the 7-boat rules.
+- **Fill From Heats...** (2026-12-28) fills a Final from two heats of 3 and
+  4 boats as Build does, whichever heat is which: Top 2 from the 3-boat
+  heat, Top 3 from the 4-boat heat, lane 1 empty. It refuses a Petite
+  Final from them.
 
 - Deal ranked boats into heats (and flights - see the questions) in the
   snake order, and into lanes 3, 4, 2, 5, 1, 6, matching every table in the
@@ -857,18 +860,34 @@ read from the download and a hull-sharing input.
 
 #### Questions for the RD
 
-1. Is RegattaCentral's A / B / C the final order, or can the
-   accommodations change it? (The plan makes it editable either way.)
-2. Ranked **flights** - the reference covers heats only. Seed ranked
-   flights with the same tables, or draw them at random?
-3. Does Boat (A / B) affect placement at all - for example keeping a
-   school's A and B out of the same heat?
-4. Which crews count as "practising together": the same school only, or
-   also composites and clubs that share water?
-5. The minimum gap for hot docking and double rowing: one number for the
-   regatta (in minutes or races)?
-6. Should the printed heat sheet show the letter ("Lakeside Crew B")?
-   The plan assumes yes, only where a school has two or more boats.
+Answered (author, 2026-12-28):
+
+1. RegattaCentral's A / B / C is final - accommodations don't change it.
+   (The Boat column stays editable for a correction.)
+2. Flights are not ranked: they are drawn at random.
+3. Boat (A / B) doesn't affect placement.
+4. "Practising together" is the same school only.
+5. 30 minutes is the right default; the HSC can change it.
+6. Yes, the sheet prints the letter where a school has two or more boats.
+
+Still open:
+
+<!-- markdownlint-disable-next-line MD029 -- continues the numbering of the answered questions -->
+7. **The 7-boat Final.** VASRA's seeding reference sends Top 2 from heat 1
+   (3 boats) and Top 3 from heat 2 (4 boats): five boats in the Final. The
+   progressions reference has no Final layout for that - its 2-heat layout
+   is for 3 from each heat, with 3rd of heat 1 in lane 1. The app uses
+   that layout without the missing boat:
+
+   | Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 |
+   | --- | --- | --- | --- | --- | --- |
+   | empty | 2nd Heat 2 | 1st Heat 1 | 1st Heat 2 | 2nd Heat 1 | 3rd Heat 2 |
+
+   To check: on a past 7-boat event raced in heats, which lanes did the
+   five finalists take? If the RD's sheet centred them (lanes 2-6, or a
+   different order - say 1st Heat 2 in lane 3), the app should match it.
+   And is there ever a Petite Final for seven (two boats)? The app has
+   none.
 
 ## Fyne feasibility spike — draggable table UI
 

@@ -149,3 +149,39 @@ func TestSetPlaceholder(t *testing.T) {
 		t.Error("over a crew: want ErrRaceHasCrews")
 	}
 }
+
+// Seven boats split by hand fill their Final as Build does: the 3-boat heat
+// sends Top 2, the 4-boat heat Top 3, lane 1 stays empty - whichever heat
+// is which. They have no Petite Final.
+func TestFillSevenBoats(t *testing.T) {
+	built, f := handSplit(t, 7) // heat 1 has 3 boats, heat 2 has 4; the Final is race 3
+	if err := f.FillFromRaces(3, []int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range built.Races {
+		if got := f.Placed.Races[i]; got.Lanes != want.Lanes || got.Progression != want.Progression {
+			t.Errorf("race %d = %+v %q, want %+v %q", i+1, got.Lanes, got.Progression, want.Lanes, want.Progression)
+		}
+	}
+	// The heats the other way round: the 4-boat heat first.
+	_, f = handSplit(t, 7)
+	f.Placed.Races[0], f.Placed.Races[1] = f.Placed.Races[1], f.Placed.Races[0]
+	f.Placed.Races[0].Flight, f.Placed.Races[1].Flight = "Heat 1", "Heat 2"
+	if err := f.FillFromRaces(3, []int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{f.Placed.Races[0].Progression, f.Placed.Races[1].Progression}; !reflect.DeepEqual(got, []string{"Top 3 to Final", "Top 2 to Final"}) {
+		t.Errorf("rules = %q", got)
+	}
+	final := f.Placed.Races[2]
+	if final.Lanes[1] != (Lane{}) || final.Lanes[3].School != "1st" || final.Lanes[3].Info != "Heat 2" || final.Lanes[6].Info != "Heat 1" {
+		t.Errorf("final = %+v", final.Lanes)
+	}
+	if err := f.FillFromRaces(3, []int{1, 2}); err != nil { // a Petite Final race
+		t.Fatal(err)
+	}
+	f.Placed.Races[2].Flight = "Petite Final"
+	if err := f.FillFromRaces(3, []int{1, 2}); !errors.Is(err, ErrSevenNoPetite) {
+		t.Errorf("petite = %v, want ErrSevenNoPetite", err)
+	}
+}

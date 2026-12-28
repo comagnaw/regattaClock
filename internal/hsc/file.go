@@ -197,7 +197,7 @@ func (o Options) markEntry(l *Lane) {
 		return
 	}
 	l.Info = ""
-	if s, ok := o.Seeds[l.EntryID]; ok {
+	if s, ok := o.rankings()[l.EntryID]; ok {
 		l.Info = strconv.Itoa(s)
 	}
 	l.Boat = o.letters[l.EntryID]

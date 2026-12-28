@@ -139,8 +139,8 @@ func TestUnplacePlaceholder(t *testing.T) {
 // isn't counted; an exhibition boat is.
 func TestExhibitionAndScratched(t *testing.T) {
 	f := NewFile("999", fileRegatta(), fileTime)
-	f.Settings.Split = SplitFlights
-	f.Settings.Seeds[101] = 1 // 101 is first in RC's order anyway: it stays in race 1 lane 3
+	f.Settings.Split = SplitHeats // rankings print with heats, not flights
+	f.Settings.Seeds[101] = 1     // 101 is first in RC's order anyway: it stays in race 1 lane 3
 	f.Settings.Exhibition = map[int]bool{101: true, 104: true}
 	f.Settings.Scratched = map[int]bool{105: true}
 	check := func(when string) {
@@ -192,6 +192,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 // its own races only, keeping their marks; a merged race refuses it.
 func TestRedealEvent(t *testing.T) {
 	f := builtFile(t)
+	f.Settings.Split = SplitHeats // rankings place with heats, not flights
 	f.Settings.Seeds[108] = 1
 	f.Settings.Seeds[107] = 2
 	f.Settings.Exhibition = map[int]bool{104: true}
@@ -300,6 +301,7 @@ func TestMergeRaces(t *testing.T) {
 	if got := []string{d.Races[2].Lanes[5].InfoText(), d.Races[2].Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"M-2x", ""}) {
 		t.Errorf("info rows = %q, want the merged-in boat's class only", got)
 	}
+	f.Settings.Split = SplitHeats // rankings print with heats
 	f.Settings.Seeds[301] = 2
 	f.Settings.Exhibition = map[int]bool{301: true}
 	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x EXH" {

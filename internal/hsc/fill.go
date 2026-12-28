@@ -17,6 +17,10 @@ import (
 // the reference has no pattern for.
 var ErrFillSources = errors.New("hsc: fill a final from 2 or 3 heats, or 2 semi-finals")
 
+// ErrSevenNoPetite is returned for a Petite Final filled from two heats of
+// seven boats: four are left over, too few for one.
+var ErrSevenNoPetite = errors.New("hsc: two heats of seven boats have no Petite Final")
+
 // ErrRaceHasCrews is returned when placeholders would replace a crew.
 var ErrRaceHasCrews = errors.New("hsc: the race holds crews - unplace or move them first")
 
@@ -55,11 +59,23 @@ func (f *File) FillFromRaces(target int, sources []int) error {
 	petite := strings.Contains(strings.ToLower(t.Flight), strings.ToLower(roundPetite))
 	var p pattern
 	var advance int
+	advanceOf := map[int]int{} // a source's own count, when the sources differ
 	switch len(srcs) {
 	case 2:
 		p, advance = twoToFinal(roundHeat), 3
 		if petite {
 			p = twoToPetite(roundHeat)
+		}
+		// Seven boats, as Build makes them: the 3-boat heat sends Top 2,
+		// the 4-boat heat Top 3, and the Final's lane 1 (3rd of the 3-boat
+		// heat) stays empty.
+		if small, big, ok := f.sevenBoatHeats(srcs); ok {
+			if petite {
+				return ErrSevenNoPetite
+			}
+			srcs = []int{small, big} // the pattern's heat 1 is the 3-boat heat
+			p[0] = source{}
+			advanceOf[small], advanceOf[big] = 2, 3
 		}
 	case 3:
 		p, advance = threeToFinal, 2
@@ -71,10 +87,18 @@ func (f *File) FillFromRaces(target int, sources []int) error {
 	}
 
 	for i, s := range p {
+		if s.place == 0 {
+			t.Lanes[i+1] = Lane{} // a lane the progression leaves empty
+			continue
+		}
 		t.Lanes[i+1] = Lane{School: ordinal(s.place), Info: f.raceLabel(srcs[s.race-1]), Placeholder: true}
 	}
 	for _, n := range srcs {
 		r := &f.Placed.Races[n-1]
+		advance := advance
+		if a, ok := advanceOf[n]; ok {
+			advance = a
+		}
 		switch {
 		case petite:
 			r.Progression = rule(advance, roundFinal, true)
@@ -88,6 +112,19 @@ func (f *File) FillFromRaces(target int, sources []int) error {
 		}
 	}
 	return nil
+}
+
+// sevenBoatHeats reports whether two source races hold seven boats between
+// them, three and four: small is the 3-boat race, big the 4-boat one.
+func (f *File) sevenBoatHeats(srcs []int) (small, big int, ok bool) {
+	a, b := f.Placed.Races[srcs[0]-1].Boats(), f.Placed.Races[srcs[1]-1].Boats()
+	switch {
+	case a == 3 && b == 4:
+		return srcs[0], srcs[1], true
+	case a == 4 && b == 3:
+		return srcs[1], srcs[0], true
+	}
+	return 0, 0, false
 }
 
 // SetPlaceholder writes one progression placeholder at s: the place the

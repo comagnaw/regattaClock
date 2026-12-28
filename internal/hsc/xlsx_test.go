@@ -70,12 +70,22 @@ func TestWriteReadsBackThroughTheReader(t *testing.T) {
 		}
 	}
 
-	// The seed is read as data, not just text; an unseeded lane has none.
-	seeded := got.Races[0].Lanes[3]
+	// Flights aren't ranked: the ranking doesn't print.
+	if got.Races[0].Lanes[3].Seed != nil {
+		t.Errorf("a flight printed a ranking")
+	}
+	// With heats it does, and is read as data, not just text; an unranked
+	// lane has none.
+	hd, err := Build(Regatta{Events: []Event{event(3, "W-1x", 3, 300)}}, Options{Seeds: map[int]int{301: 1}, Heats: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	heats := writeAndRead(t, hd)
+	seeded := heats.Races[0].Lanes[3]
 	if seeded.Seed == nil || *seeded.Seed != 1 || seeded.Status != reader.StatusOK {
 		t.Errorf("seeded lane = %+v, want seed 1", seeded)
 	}
-	if got.Races[0].Lanes[4].Seed != nil {
+	if heats.Races[0].Lanes[4].Seed != nil {
 		t.Errorf("unseeded lane read a seed")
 	}
 	if got := got.Races[0].RaceTitle(); got != "#1 08:00 M-1x Flight 1" {

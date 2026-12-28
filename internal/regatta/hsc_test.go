@@ -327,6 +327,13 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	if !v.petite.Disabled() {
 		t.Error("Petite Finals offered with flights")
 	}
+	if !v.seedEntry(11).Disabled() {
+		t.Error("rankings open with flights, which aren't ranked")
+	}
+	v.split.SetSelected(common.HSCHeats) // rankings place and print with heats
+	if v.seedEntry(11).Disabled() {
+		t.Error("rankings still off with heats")
+	}
 	v.firstStart.SetText("08:00")
 	v.center.SetText("7")
 	v.breaks.addRow(hscGap{After: 1, Minutes: 30})
@@ -800,9 +807,9 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if v.filePath != filepath.Join(folder, "Test Spring Regatta.hsc.json") {
 		t.Fatalf("draft saved at %q", v.filePath)
 	}
-	v.split.SetSelected(common.HSCFlights)
+	v.split.SetSelected(common.HSCHeats) // ranked: the rankings print
 	v.firstStart.SetText("08:00")
-	if s := savedSettings(t, v); s.Split != hsc.SplitFlights || s.FirstStart != "08:00" {
+	if s := savedSettings(t, v); s.Split != hsc.SplitHeats || s.FirstStart != "08:00" {
 		t.Errorf("settings not saved to the file: %+v", s)
 	}
 
@@ -810,7 +817,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	// note says so, and Rebuild replaces Build.
 	v.tabs.SelectIndex(3)
 	v.buildDraft()
-	if v.file.Placed == nil || v.split.Disabled() || !v.petite.Disabled() || v.placedNote.Hidden {
+	if v.file.Placed == nil || v.split.Disabled() || v.placedNote.Hidden {
 		t.Errorf("after build: placed %v, split disabled %v, note hidden %v", v.file.Placed != nil, v.split.Disabled(), v.placedNote.Hidden)
 	}
 	if v.buildButton.Visible() || !v.rebuildButton.Visible() {
@@ -1218,6 +1225,7 @@ func TestHSCEditCrews(t *testing.T) {
 	// Re-deal W-Jr-1x from seeds: its crews are both in race 2 now, so the
 	// re-deal stays there - 12, seeded, takes lane 3; 11 lane 4.
 	v.settings.Seeds[12] = 1
+	v.settings.Split = hsc.SplitHeats // rankings place with heats, not flights
 	v.save()
 	v.doRedeal(2, 1)
 	if got := savedLayout(t, v); got[1][2] != 12 || got[1][3] != 11 || got[0][2] != 21 {

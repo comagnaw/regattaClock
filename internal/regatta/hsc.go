@@ -900,6 +900,9 @@ func (v *hscView) seedEntryFor(entryID int, onFocus func()) *focusEntry {
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
 	}
+	if v.settings.Split == hsc.SplitFlights {
+		e.Disable() // flights aren't ranked
+	}
 	e.Validator = func(t string) error {
 		_, _, err := parseSeed(t)
 		return err
@@ -1162,6 +1165,7 @@ func (v *hscView) onSplit(sel string) {
 		v.settings.Split = next
 		v.enablePetite()
 		v.save()
+		v.fillSeeds() // rankings are on for heats, off for flights
 		return
 	}
 	prev := v.settings.Split
@@ -1182,6 +1186,7 @@ func (v *hscView) onSplit(sel string) {
 		v.settings.Split = next
 		v.enablePetite()
 		v.save()
+		v.fillSeeds()
 		v.buildDraft()
 	}, revert)
 }
