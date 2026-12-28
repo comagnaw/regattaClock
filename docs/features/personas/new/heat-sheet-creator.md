@@ -789,8 +789,9 @@ Choices made while building it, for the RD to confirm:
 - **Flights aren't ranked** (author, 2026-12-28, question 2): with flights
   every boat is drawn at random, rankings neither place nor print, and the
   Entries tab's ranking fields are off. Rankings apply to heats.
-- The 7-boat **Final** is the 2-heat pattern without 3rd in heat 1, so
-  lane 1 is empty; the progressions reference has no 7-boat pattern.
+- The 7-boat **Final** is the 2-heat pattern (which the progressions
+  reference gives for 7 to 12 entries) without the 3rd of heat 1, so
+  lane 1 is empty - confirmed by the author, 2026-12-28.
   Seven boats never get a Petite Final: four are left over.
 - The **draw** gives each unranked boat its own place from the draft's
   draw number, so a boat added or scratched leaves the others' order
@@ -811,8 +812,7 @@ Choices made while building it, for the RD to confirm:
   reference: one race, 2, 3 and 4 heats.
 - Seven boats in heats: heat 1 takes 3 boats with Top 2 to the Final,
   heat 2 takes 4 with Top 3; with 5 or more ranked, the 5th / 6th swap.
-  The Final's lanes from these uneven heats need checking against the
-  progressions reference.
+  The Final keeps the 2-heat layout with lane 1 empty.
 - Unranked boats are placed by a random draw. The draw is saved in the
   draft, so rebuilding gives the same sheet; a **Redraw** button on
   Format & Times draws again. An event with no rankings is all drawn.
@@ -875,28 +875,20 @@ Answered (author, 2026-12-28):
 5. 30 minutes is the right default; the HSC can change it.
 6. Yes, the sheet prints the letter where a school has two or more boats.
 
-Still open:
-
-<!-- markdownlint-disable-next-line MD029 -- continues the numbering of the answered questions -->
-7. **The 7-boat Final.** VASRA's seeding reference sends Top 2 from heat 1
-   (3 boats) and Top 3 from heat 2 (4 boats): five boats in the Final. The
-   progressions reference has no Final layout for that - its 2-heat layout
-   is for 3 from each heat, with 3rd of heat 1 in lane 1. The app uses
-   that layout without the missing boat:
+7. The 7-boat Final leaves lane 1 empty (author, 2026-12-28). VASRA's
+   seeding reference sends Top 2 from heat 1 (3 boats) and Top 3 from
+   heat 2 (4 boats), and a heat never advances more than 3. The
+   progressions reference's 2-heat Final layout covers 7 to 12 entries; with
+   seven, its 3rd of heat 1 doesn't exist, so that lane stays empty rather
+   than the finalists shifting:
 
    | Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 |
    | --- | --- | --- | --- | --- | --- |
    | empty | 2nd Heat 2 | 1st Heat 1 | 1st Heat 2 | 2nd Heat 1 | 3rd Heat 2 |
 
-   *Advancement (author, 2026-12-28):* a heat advances at most 3 - a heat
-   of 4 or more boats advances 3, and the 3-boat heat of a 7-boat event
-   advances 2, as the app does. What is still open is the lanes:
-
-   To check: on a past 7-boat event raced in heats, which lanes did the
-   five finalists take? If the RD's sheet centred them (lanes 2-6, or a
-   different order - say 1st Heat 2 in lane 3), the app should match it.
-   And is there ever a Petite Final for seven (two boats)? The app has
-   none.
+   Fill From Heats applies the same rule to any uneven hand split. Seven
+   boats still get no Petite Final (the progressions reference has one at
+   VSRC only).
 
 ## Fyne feasibility spike — draggable table UI
 
