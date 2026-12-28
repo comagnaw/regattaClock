@@ -2355,6 +2355,10 @@ func TestHSCDraftCopies(t *testing.T) {
 func init() {
 	dragTicker = false // tests step auto-scroll themselves
 	draftFindDelay = 0 // and filter as soon as the crew search changes
+	// A fixed draw for unranked boats; 5 happens to keep the test regatta's
+	// boats in entry-id order (11, 12, 13; 21, 22, 23), as the tests' lane
+	// layouts expect. TestHSCRedraw covers a new draw.
+	newDraw = func() int64 { return 5 }
 }
 
 // laneCenter is the window position of the middle of race's lane cell in
@@ -2876,5 +2880,36 @@ func TestHSCBoatColumn(t *testing.T) {
 	sort.Strings(schools)
 	if !reflect.DeepEqual(schools, []string{"Hillview", "Lakeside Crew A", "Lakeside Crew C"}) {
 		t.Errorf("draft schools = %q", schools)
+	}
+}
+
+// A draft gets its draw when opened and keeps it; Redraw draws again -
+// straight away before the draft is built, after asking once it is, since
+// placing the boats again rebuilds it.
+func TestHSCRedraw(t *testing.T) {
+	next := int64(5)
+	saved := newDraw
+	newDraw = func() int64 { next++; return next }
+	t.Cleanup(func() { newDraw = saved })
+
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	if got := savedSettings(t, v).Draw; got != 6 {
+		t.Fatalf("draw on opening = %d, want 6", got)
+	}
+	v.split.SetSelected(common.HSCFlights)
+	v.redraw()
+	if got := savedSettings(t, v).Draw; got != 7 {
+		t.Errorf("unbuilt redraw = %d, want 7", got)
+	}
+	v.buildDraft()
+	v.redraw()
+	if got := savedSettings(t, v).Draw; got != 7 {
+		t.Errorf("a built draft redrew without asking: %d", got)
+	}
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if got := savedSettings(t, v).Draw; got != 8 || v.file.Placed == nil {
+		t.Errorf("after confirming: draw %d, built %v", got, v.file.Placed != nil)
 	}
 }

@@ -36,6 +36,9 @@ type Settings struct {
 	// they differ from RC's - a coach's accommodations can reorder a
 	// school's boats after entry.
 	Boats map[int]string `json:"boats,omitempty"`
+	// Draw is the random draw that orders unranked boats; 0 until the
+	// first build sets one. Redraw sets a new one.
+	Draw int64 `json:"draw,omitempty"`
 	// Exhibition and Scratched mark entries by RC entry id: racing for
 	// exhibition, or scratched by the HSC (RC's own scratches are left off
 	// the draft). They follow the boat wherever it is placed.
@@ -68,6 +71,7 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		Schools:    list,
 		Seeds:      s.Seeds,
 		Boats:      s.Boats,
+		Draw:       s.Draw,
 		Exhibition: s.Exhibition,
 		Scratched:  s.Scratched,
 		Heats:      s.Split == SplitHeats,

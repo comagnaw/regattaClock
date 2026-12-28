@@ -115,7 +115,7 @@ func TestFileDraftBeforeAndAfterBuild(t *testing.T) {
 		}
 	}
 	// The new seed prints where the boat is.
-	if l := d.Races[1].Lanes[5]; l.EntryID != 108 || l.Info != "1" {
+	if l := d.Races[0].Lanes[5]; l.EntryID != 108 || l.Info != "1" {
 		t.Errorf("seeded boat's lane = %+v, want 108 printing seed 1", l)
 	}
 	if got := []string{d.Races[0].Time, d.Races[1].Time, d.Races[2].Time}; !reflect.DeepEqual(got, []string{"09:00", "09:40", "09:50"}) {

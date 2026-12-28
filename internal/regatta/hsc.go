@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"math"
+	"math/rand/v2"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -382,11 +384,20 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 	if f.Settings.Center <= 0 {
 		f.Settings.Center = hscDefaultCenter
 	}
+	// The unranked boats' random draw is made once per draft and kept, so
+	// the preview, the build and every rebuild agree.
+	drawn := f.Settings.Draw == 0
+	if drawn {
+		f.Settings.Draw = newDraw()
+	}
 	v.regatta = &f.Regatta
 	v.regattaKey = f.RegattaID
 	v.settings = f.Settings
 	v.prefs.SetString(common.PrefHSCRegattaID, f.RegattaID)
 	v.prefs.SetString(common.PrefHSCDraftPath, path)
+	if drawn {
+		v.writeFile()
+	}
 	if v.regattaID != nil {
 		v.regattaID.SetText(f.RegattaID)
 	}
@@ -1016,6 +1027,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		v.petite,
 		v.placedNote,
 		text.NoteWrapping(common.HSCSplitNote),
+		container.NewBorder(nil, nil, nil, widget.NewButton(common.HSCRedraw, v.redraw), text.NoteWrapping(common.HSCRedrawNote)),
 		widget.NewSeparator(),
 		widget.NewForm(
 			widget.NewFormItem(common.HSCFirstStartLabel, v.firstStart),
@@ -1152,6 +1164,31 @@ func (v *hscView) onSplit(sel string) {
 		v.save()
 		v.buildDraft()
 	}, revert)
+}
+
+// newDraw is a fresh random draw for the unranked boats: any value but 0,
+// which means "not drawn yet".
+// Tests set a fixed one.
+var newDraw = func() int64 { return rand.Int64N(math.MaxInt64-1) + 1 }
+
+// redraw draws the unranked boats again. A built draft is built again to
+// place them, after asking, as any rebuild does.
+func (v *hscView) redraw() {
+	if v.file == nil {
+		return
+	}
+	apply := func() {
+		v.settings.Draw = newDraw()
+		v.save()
+	}
+	if !v.placed() {
+		apply()
+		return
+	}
+	v.confirmRebuildWith(common.HSCRedrawTitle, common.HSCRedrawConfirm, func() {
+		apply()
+		v.buildDraft()
+	}, nil)
 }
 
 // placed reports whether the draft is built.
