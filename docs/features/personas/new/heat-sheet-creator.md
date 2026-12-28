@@ -782,7 +782,21 @@ rather than after the name.
     later round's source race), and the reader looks there for exhibition
     and scratch markers.
 
-**B. Seeding by the reference.**
+**B. Seeding by the reference.** *Built (2026-12-28, PoC branch):* as
+below, in `internal/hsc/seeding.go`, for Build and Re-deal Event alike.
+Choices made while building it, for the RD to confirm:
+
+- Ranked **flights** are seeded with the same tables (question 2); the
+  7-boat exception applies to heats only.
+- The 7-boat **Final** is the 2-heat pattern without 3rd in heat 1, so
+  lane 1 is empty; the progressions reference has no 7-boat pattern.
+  Seven boats never get a Petite Final: four are left over.
+- The **draw** gives each unranked boat its own place from the draft's
+  draw number, so a boat added or scratched leaves the others' order
+  alone. A draft is drawn once, when it is opened; **Redraw...** on
+  Format & Times draws again (a built draft is rebuilt, after asking).
+- Follow-up: **Fill From Heats...** still writes "Top 3 to Final" on both
+  heats of a hand-made 2-heat split; it does not know the 7-boat rules.
 
 - Deal ranked boats into heats (and flights - see the questions) in the
   snake order, and into lanes 3, 4, 2, 5, 1, 6, matching every table in the

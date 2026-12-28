@@ -68,17 +68,18 @@ func TestBuildSplitsALargeEventIntoFlights(t *testing.T) {
 	if f1.Flight != "Flight 1" || f2.Flight != "Flight 2" || w.Flight != "" {
 		t.Errorf("flights = %q %q %q", f1.Flight, f2.Flight, w.Flight)
 	}
-	if f1.Boats() != 4 || f2.Boats() != 3 {
-		t.Errorf("flight sizes = %d and %d, want 4 and 3", f1.Boats(), f2.Boats())
+	if f1.Boats() != 3 || f2.Boats() != 4 {
+		t.Errorf("flight sizes = %d and %d, want 3 and 4 (the snake's seventh boat goes to flight 2)", f1.Boats(), f2.Boats())
 	}
 	if f1.Number != 1 || f2.Number != 2 || w.Number != 3 {
 		t.Errorf("numbers = %d %d %d", f1.Number, f2.Number, w.Number)
 	}
-	// Dealt round the flights: 101 and 102 take lane 3 of each, and so on.
-	if got, want := laneIDs(f1), [Lanes]int{0, 105, 101, 103, 107, 0}; got != want {
+	// Dealt in a snake: 101, 102 take lane 3; 103, 104 lane 4 coming back
+	// (103 in flight 2); 105, 106 lane 2; 107 lane 5 of flight 2.
+	if got, want := laneIDs(f1), [Lanes]int{0, 105, 101, 104, 0, 0}; got != want {
 		t.Errorf("flight 1 lanes = %v, want %v", got, want)
 	}
-	if got, want := laneIDs(f2), [Lanes]int{0, 106, 102, 104, 0, 0}; got != want {
+	if got, want := laneIDs(f2), [Lanes]int{0, 106, 102, 103, 107, 0}; got != want {
 		t.Errorf("flight 2 lanes = %v, want %v", got, want)
 	}
 }
@@ -105,12 +106,12 @@ func TestBuildSpreadsSeedsAcrossFlights(t *testing.T) {
 		t.Fatal(err)
 	}
 	f1, f2 := d.Races[0], d.Races[1]
-	// Seeds 1 and 3 in flight 1, 2 and 4 in flight 2, each best seed in
-	// lane 3; the unseeded follow in RC order.
-	if got, want := laneIDs(f1), [Lanes]int{0, 102, 108, 105, 106, 0}; got != want {
+	// Rankings 1 and 4 in flight 1, 2 and 3 in flight 2 (the snake), each
+	// race's best in lane 3; the unranked follow (in id order in tests).
+	if got, want := laneIDs(f1), [Lanes]int{0, 102, 108, 101, 107, 0}; got != want {
 		t.Errorf("flight 1 lanes = %v, want %v", got, want)
 	}
-	if got, want := laneIDs(f2), [Lanes]int{0, 104, 103, 101, 107, 0}; got != want {
+	if got, want := laneIDs(f2), [Lanes]int{0, 104, 103, 105, 106, 0}; got != want {
 		t.Errorf("flight 2 lanes = %v, want %v", got, want)
 	}
 	if f1.Lanes[3].Info != "1" || f2.Lanes[3].Info != "2" || f1.Lanes[2].Info != "" {

@@ -11,8 +11,8 @@ import (
 
 // builtFile is fileRegatta built with flights:
 //
-//	race 1  M-1x Flight 1  lanes 3,4,2,5 = 101,103,105,107
-//	race 2  M-1x Flight 2  lanes 3,4,2,5 = 102,104,106,108
+//	race 1  M-1x Flight 1  lanes 3,4,2,5 = 101,104,105,108
+//	race 2  M-1x Flight 2  lanes 3,4,2,5 = 102,103,106,107
 //	race 3  W-1x           lanes 3,4,2   = 201,202,203
 //	race 4  M-2x           lane  3       = 301
 func builtFile(t *testing.T) *File {
@@ -141,7 +141,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 	f := NewFile("999", fileRegatta(), fileTime)
 	f.Settings.Split = SplitFlights
 	f.Settings.Seeds[101] = 1 // 101 is first in RC's order anyway: it stays in race 1 lane 3
-	f.Settings.Exhibition = map[int]bool{101: true, 103: true}
+	f.Settings.Exhibition = map[int]bool{101: true, 104: true}
 	f.Settings.Scratched = map[int]bool{105: true}
 	check := func(when string) {
 		t.Helper()
@@ -168,7 +168,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 	}
 	// The codes are status, not info: the Info viewers see leaves them out.
 	for lane, e := range map[int]reader.RaceEntry{2: got[2], 3: got[3], 4: got[4]} {
-		if q := reader.EntryQualifier("M-1x", e); q != "S"+map[int]string{2: "5", 3: "1", 4: "3"}[lane]+". Rower" {
+		if q := reader.EntryQualifier("M-1x", e); q != "S"+map[int]string{2: "5", 3: "1", 4: "4"}[lane]+". Rower" {
 			t.Errorf("lane %d info shown as %q", lane, q)
 		}
 	}
@@ -199,8 +199,9 @@ func TestRedealEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[Spot]int{
-		{1, 3}: 108, {2, 3}: 107, // seeds 1 and 2, one per race
-		{1, 4}: 101, {2, 4}: 102, {1, 2}: 103, {2, 2}: 104, {1, 5}: 105, {2, 5}: 106,
+		{1, 3}: 108, {2, 3}: 107, // rankings 1 and 2, one per race
+		// then the rest in a snake: back from race 2, out again from race 1
+		{2, 4}: 101, {1, 4}: 102, {1, 2}: 103, {2, 2}: 104, {2, 5}: 105, {1, 5}: 106,
 	}
 	for s, id := range want {
 		if got := entryAt(f, s.Race, s.Lane); got != id {

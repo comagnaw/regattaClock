@@ -223,9 +223,10 @@ func (f *File) MergeRaces(into, from int) error {
 	return nil
 }
 
-// RedealEvent places one event's boats again from the current seeds, the
-// way Build does: seeded boats first, best seed first, dealt round the
-// event's races, centre lanes first; then the unseeded in RC's order. Only
+// RedealEvent places one event's boats again from the current rankings,
+// the way Build does (seeding.go): ranked boats first, then the unranked by
+// the draw, dealt in a snake across the event's races, centre lanes first.
+// Only
 // the event's own races take part - they keep their place in the order and
 // their labels - and the rest of the draft is untouched. It is refused when
 // one of the event's boats shares a race with another event's (a merged
@@ -278,25 +279,23 @@ func (f *File) RedealEvent(eventID int) error {
 		return fmt.Errorf("hsc: no race holds %s", ev.Class)
 	}
 
-	seeds := f.Settings.Seeds
-	sort.SliceStable(boats, func(i, j int) bool {
-		si, iok := seeds[boats[i].EntryID]
-		sj, jok := seeds[boats[j].EntryID]
-		switch {
-		case iok && jok:
-			return si < sj
-		case iok != jok:
-			return iok
-		}
-		return rank[boats[i].EntryID] < rank[boats[j].EntryID]
-	})
+	// The same seeding as Build: ranked first, the rest by the draw, in a
+	// snake across the event's races.
+	ids := make([]int, len(boats))
+	byID := make(map[int]Lane, len(boats))
+	for k, b := range boats {
+		ids[k], byID[b.EntryID] = b.EntryID, b
+	}
+	order, ranked := seedOrder(ids, f.Settings.Seeds, f.Settings.Draw)
+	sevenBoatSwap(order, ranked, f.Settings.Split == SplitHeats && len(races) == 2)
 	for _, i := range races {
 		for lane := 1; lane <= Lanes; lane++ {
 			f.Placed.Races[i].Lanes[lane] = Lane{}
 		}
 	}
-	for i, b := range boats {
-		f.Placed.Races[races[i%len(races)]].Lanes[laneOrder[i/len(races)]] = b
+	for i, id := range order {
+		r, ln := seat(i, len(races))
+		f.Placed.Races[races[r]].Lanes[ln] = byID[id]
 	}
 	return nil
 }

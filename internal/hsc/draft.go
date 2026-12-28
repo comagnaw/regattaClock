@@ -32,6 +32,10 @@ type Options struct {
 	// coaches' rankings the HSC operator enters. Seeds start blank: an entry
 	// without one is placed after every seeded entry in its event.
 	Seeds map[int]int
+	// Draw orders the unranked boats: the random draw, kept in the draft
+	// so a rebuild places them the same way (see drawKey). Any value is a
+	// draw; a new one draws again.
+	Draw int64
 	// Boats are the HSC's boat letters by RC entry id, replacing RC's; see
 	// PrintedBoats.
 	Boats map[int]string
@@ -260,6 +264,9 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	later := func(class string, lr laterRace) Race {
 		race := Race{Class: class, Flight: lr.label, Progression: lr.progression}
 		for i, src := range lr.lanes {
+			if src.place == 0 {
+				continue // a lane the progression leaves empty
+			}
 			race.Lanes[i+1] = Lane{School: ordinal(src.place), Info: src.from(), Placeholder: true}
 		}
 		return race
@@ -281,20 +288,15 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			continue
 		}
 
-		// Seeded entries first, best seed first; then the unseeded in RC's
-		// order. Dealing them round the event's races spreads the seeds:
-		// seed 1 to the first race, seed 2 to the second, and so on.
-		sort.SliceStable(racing, func(i, j int) bool {
-			si, iok := opts.Seeds[racing[i].ID]
-			sj, jok := opts.Seeds[racing[j].ID]
-			switch {
-			case iok && jok:
-				return si < sj
-			case iok != jok:
-				return iok
-			}
-			return false
-		})
+		// Ranked boats first, then the unranked by the draw, dealt in a
+		// snake (seeding.go).
+		ids := make([]int, len(racing))
+		byID := make(map[int]Entry, len(racing))
+		for k, e := range racing {
+			ids[k], byID[e.ID] = e.ID, e
+		}
+		order, ranked := seedOrder(ids, opts.Seeds, opts.Draw)
+		sevenBoatSwap(order, ranked, opts.Heats)
 
 		races := (len(racing) + Lanes - 1) / Lanes
 		block := make([]Race, races)
@@ -312,19 +314,21 @@ func Build(r Regatta, opts Options) (Draft, error) {
 				block[i].Flight = roundFinal
 			case opts.Heats:
 				block[i].Flight = fmt.Sprintf("%s %d", roundHeat, i+1)
-				block[i].Progression = p.heatRule
+				block[i].Progression = p.ruleFor(i)
 			case races > 1:
 				block[i].Flight = fmt.Sprintf("Flight %d", i+1)
 			}
 		}
-		for i, e := range racing {
+		for i, id := range order {
+			e := byID[id]
 			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke, Boat: opts.letters[e.ID],
 				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
 			if s, ok := opts.Seeds[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)
 				seedUsed[e.ID] = true
 			}
-			block[i%races].Lanes[laneOrder[i/races]] = lane
+			r, ln := seat(i, races)
+			block[r].Lanes[ln] = lane
 		}
 		d.Races = append(d.Races, block...)
 

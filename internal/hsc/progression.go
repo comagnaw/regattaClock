@@ -101,9 +101,18 @@ type laterRace struct {
 // plan is an event's progression: the advance rule printed on each heat, and
 // the later races it implies, in race order.
 type plan struct {
-	heatRule string
-	semis    []laterRace
-	finals   []laterRace // the Petite Final, when there is one, then the Final
+	heatRule  string
+	heatRules []string // per heat, when they differ (seven boats); else heatRule
+	semis     []laterRace
+	finals    []laterRace // the Petite Final, when there is one, then the Final
+}
+
+// ruleFor is heat i's advance rule (from 0).
+func (p plan) ruleFor(i int) string {
+	if i < len(p.heatRules) {
+		return p.heatRules[i]
+	}
+	return p.heatRule
 }
 
 // rule writes an advance rule: "Top 3 to Final", plus ", Next 3 to Petite
@@ -157,6 +166,17 @@ func progressionFor(boats int, petite bool) (p plan, ok bool) {
 	switch {
 	case boats <= Lanes || boats > maxProgression:
 		return plan{}, false
+	case boats == 7:
+		// Seven boats: heat 1 has three and sends two to the Final, heat 2
+		// has four and sends three (VASRA Rankings and Seedings). The
+		// Final is the 2-heat pattern without 3rd in heat 1, so lane 1 is
+		// empty. Four boats are left over, too few for a Petite Final.
+		final := twoToFinal(roundHeat)
+		final[0] = source{}
+		return plan{
+			heatRules: []string{rule(2, roundFinal, false), rule(3, roundFinal, false)},
+			finals:    []laterRace{{label: roundFinal, lanes: final}},
+		}, true
 	case boats <= 12:
 		return plan{
 			heatRule: rule(3, roundFinal, petite),
