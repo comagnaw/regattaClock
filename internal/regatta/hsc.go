@@ -426,6 +426,14 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 	}
 	v.applyPlaced()
 	v.writeFile()
+	// Open... is on every tab now, the Draft tab included: show the draft
+	// just opened there, not the one before it.
+	v.refreshSchedule()
+	if v.draftBand != nil {
+		v.draftRaceNum, v.draftLane = 0, 0
+		v.preview()
+		v.refreshEditBar()
+	}
 }
 
 // autoBuild builds the draft again from the settings while it still

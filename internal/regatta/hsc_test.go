@@ -3095,3 +3095,25 @@ func savedLayoutHas(t *testing.T, v *hscView, id int) bool {
 	t.Helper()
 	return savedLayout(t, v)[0][2] == id
 }
+
+// Opening a copy from the Draft tab shows the copy there at once: a crew
+// moved before Start Over is back where the copy has it.
+func TestHSCOpenCopyShowsOnDraftTab(t *testing.T) {
+	_, v := draftEditWindow(t) // on the Draft tab; race 1 W-Jr-1x
+	from := hsc.Spot{Race: 1, Lane: 3}
+	id := v.file.Placed.Races[0].Lanes[3].EntryID
+	v.doMoveBoat(from, hsc.Spot{Race: 1, Lane: 6})
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm)) // saves "Before rebuild ..." first
+	if v.draft.Races[0].Lanes[6].EntryID == id {
+		t.Fatal("Start Over kept the moved crew")
+	}
+	v.showOpen()
+	test.Tap(dialogButton(t, v, common.HSCOpenButton))
+	if v.file.Copy == "" {
+		t.Fatal("the copy didn't open")
+	}
+	if v.draft == nil || v.draft.Races[0].Lanes[6].EntryID != id {
+		t.Errorf("the Draft tab doesn't show the copy: %+v", v.draft)
+	}
+}
