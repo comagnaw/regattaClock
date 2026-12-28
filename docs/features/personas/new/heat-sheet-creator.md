@@ -813,7 +813,14 @@ Choices made while building it, for the RD to confirm:
 - Existing drafts keep their placement until rebuilt: the draft owns
   placement.
 
-**C. Crews that practise together.**
+**C. Crews that practise together.** *Built (2026-12-28, PoC branch).*
+"Practising together" is read as the same school (question 4 is still
+open: composites, clubs that share water). A Draft band column, **Side by
+Side**, lists the races, and the two lanes are outlined in amber; the
+chosen crew's outline covers it. Build and Re-deal Event swap unranked
+boats apart where they can - only unranked boats, in the draw's order, so
+the same draw still gives the same sheet - and a pair the rankings force
+stays, noted.
 
 - The reference leaves this to the RD, so the app warns, it does not move
   ranked boats: a first-round race with two boats of one school in
