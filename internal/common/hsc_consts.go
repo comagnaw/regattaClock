@@ -70,17 +70,18 @@ const (
 	HSCNothingDownloaded     = "Nothing downloaded yet."
 
 	// Seeds tab.
-	HSCSeedsNote         = "Seeds are the coaches' rankings: 1 is the best; leave a seed blank for an unranked crew. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between seeds."
-	HSCSeedsPlacedNote   = "The draft is built: a seed change prints on the sheet but doesn't move boats (to place an event again from its seeds, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
-	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter seeds."
+	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
+	HSCSeedsPlacedNote   = "The draft is built: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
+	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter rankings."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
 	HSCOneEntry          = "1 entry"
 	HSCEntriesFormat     = "%d entries"
 	HSCSchoolHeader      = "School"
 	HSCStrokeHeader      = "Stroke"
-	HSCSeedHeader        = "Seed"
-	HSCSeededFormat      = "%s, %d seeded"
+	HSCSeedHeader        = "Ranking"
+	HSCBoatHeader        = "Boat"
+	HSCSeededFormat      = "%s, %d ranked"
 	HSCPickEvent         = "Choose an event on the left."
 	HSCScratched         = "Scratched in RC"
 	HSCExhibitionToggle  = "Exhibition"
@@ -209,7 +210,7 @@ const (
 	HSCRemoveRaceTitle       = "Remove Race?"
 	HSCRemoveRaceFormat      = "Remove race #%d? It must hold no crews."
 	HSCRedealTitle           = "Re-deal Event?"
-	HSCRedealFormat          = "Place %s's crews again from their seeds? Changes made to that event's lanes are lost; the rest of the draft stays."
+	HSCRedealFormat          = "Place %s's crews again from their rankings? Changes made to that event's lanes are lost; the rest of the draft stays."
 	HSCNoUnplaced            = "No crews are unplaced."
 	HSCPlaceNeedsEmpty       = "Choose an empty lane to place a crew in."
 	HSCNoneChoice            = "(none)"
@@ -226,7 +227,7 @@ const (
 	HSCNoteUnplacedDetail    = "Place... to put back"
 
 	// Format & Times when the draft is built.
-	HSCFormatPlacedNote = "The draft is built. Changing flights or heats, or Petite Finals, builds it again from your seeds and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
+	HSCFormatPlacedNote = "The draft is built. Changing flights or heats, or Petite Finals, builds it again from your rankings and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to #"
@@ -244,9 +245,9 @@ const (
 	HSCBreakMinutesFormat   = "%d min"
 	HSCBuildButton          = "Build Draft"
 	HSCRebuildButton        = "Rebuild Draft..."
-	HSCKeptAndLost          = "The draft is built again from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCKeptAndLost          = "The draft is built again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatChangeTitle    = "Change the Format?"
-	HSCFormatChangeFormat   = "The draft is built. Changing to %s builds it again from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCFormatChangeFormat   = "The draft is built. Changing to %s builds it again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatPetiteOn       = "Petite Finals"
 	HSCFormatPetiteOff      = "no Petite Finals"
 	HSCRebuildConfirm       = "Rebuild"
@@ -273,7 +274,7 @@ const (
 	HSCNoteScratched      = "Scratched"
 	HSCNoteLeftOff        = "left off"
 	HSCNoteEmptyEvents    = "No Entries"
-	HSCNoteUnknownSeeds   = "Old Seeds"
+	HSCNoteUnknownSeeds   = "Old Rankings"
 	HSCNoteIgnored        = "ignored"
 	HSCNoteSingleBoat     = "One-Boat Races"
 	HSCNoteBeyond         = "Over 24 Entries"
@@ -323,8 +324,8 @@ const (
 
 var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
-		{HSCBuildButton, "Places every crew into races from the RC download, the format and the seeds. After this, the draft keeps its placement and you edit it by hand."},
-		{HSCRebuildButton, "Places every crew again from scratch, from your seeds and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
+		{HSCBuildButton, "Places every crew into races from the RC download, the format and the rankings. After this, the draft keeps its placement and you edit it by hand."},
+		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
 		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},
@@ -338,7 +339,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class."},
 		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},
-		{HSCRedeal, "Places the event's crews again by their seeds, leaving the rest of the draft alone. Use it after changing seeds."},
+		{HSCRedeal, "Places the event's crews again by their rankings, leaving the rest of the draft alone. Use it after changing rankings."},
 		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
 	}},
 	{Title: "Crew", Intro: "Click a crew's cell to choose it; an empty lane offers Place... and Set Placeholder... instead.", Items: []HSCHelpItem{

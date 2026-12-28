@@ -32,6 +32,12 @@ type Options struct {
 	// coaches' rankings the HSC operator enters. Seeds start blank: an entry
 	// without one is placed after every seeded entry in its event.
 	Seeds map[int]int
+	// Boats are the HSC's boat letters by RC entry id, replacing RC's; see
+	// PrintedBoats.
+	Boats map[int]string
+	// letters are the boat letters to print, worked out from the regatta
+	// by withLetters.
+	letters map[int]string
 	// Exhibition and Scratched mark entries by RC entry id (see
 	// Settings.Exhibition). An exhibition boat counts toward an event's
 	// size, and so its heats and advance rule, as it still takes a lane; it
@@ -155,6 +161,10 @@ type Lane struct {
 	// the info row, as RDs have, which the app's reader takes as the boat's
 	// event. Worked out each time the draft is made, never stored.
 	Event string `json:"-"`
+	// Boat is the letter printed after the school when it has more than one
+	// boat in the event ("B"), from PrintedBoats. Worked out each time the
+	// draft is made, never stored, so a changed letter follows the boat.
+	Boat string `json:"-"`
 }
 
 // InfoText is the lane's info row as the sheet prints it: the seed, the
@@ -228,6 +238,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	if err := opts.validate(); err != nil {
 		return Draft{}, err
 	}
+	opts.letters = PrintedBoats(r, opts.Boats)
 
 	d := Draft{Name: r.Name, Date: r.Date}
 	unknown := map[string]bool{}
@@ -307,7 +318,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			}
 		}
 		for i, e := range racing {
-			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke,
+			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke, Boat: opts.letters[e.ID],
 				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
 			if s, ok := opts.Seeds[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)

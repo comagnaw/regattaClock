@@ -377,7 +377,7 @@ func (f draftFilter) laneFound(l hsc.Lane) bool {
 	if !findActive(f.find) || l.Placeholder || l.School == "" {
 		return false
 	}
-	hay := strings.ToLower(l.School + " " + l.Rower)
+	hay := strings.ToLower(l.SchoolText() + " " + l.Rower)
 	for _, w := range strings.Fields(strings.ToLower(f.find)) {
 		if !strings.Contains(hay, w) {
 			return false
@@ -741,7 +741,7 @@ func laneChoices(r hsc.Race) []string {
 	out := make([]string, hsc.Lanes)
 	for lane := 1; lane <= hsc.Lanes; lane++ {
 		l := r.Lanes[lane]
-		what := l.School
+		what := l.SchoolText()
 		switch {
 		case l.Placeholder:
 			what = strings.TrimSpace(l.School + " " + l.Info)

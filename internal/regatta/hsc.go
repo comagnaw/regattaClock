@@ -79,7 +79,12 @@ type hscView struct {
 	// seedFind searches the crews; while it does, seedShown is the events
 	// with a match (indexes into regatta.Events, else all of them), and
 	// seedMatches what it found.
-	seedFind     *focusEntry
+	seedFind *focusEntry
+	// multiBoat are the entries whose school has more than one boat in
+	// the event, and rcBoat each entry's letter from RC: the Entries tab's
+	// Boat column.
+	multiBoat    map[int]bool
+	rcBoat       map[int]string
 	seedFindLine *canvas.Rectangle // outlines the Find box while it searches
 	seedShown    []int
 	seedMatches  []entryMatch
@@ -615,6 +620,15 @@ func (v *hscView) sheetSchool(rcName string) string {
 // the right pane lists the matches.
 func (v *hscView) fillSeeds() {
 	v.seedShown, v.seedMatches = nil, nil
+	v.multiBoat, v.rcBoat = nil, map[int]string{}
+	if v.regatta != nil {
+		v.multiBoat = hsc.MultiBoat(*v.regatta)
+		for _, ev := range v.regatta.Events {
+			for _, e := range ev.Entries {
+				v.rcBoat[e.ID] = e.Boat
+			}
+		}
+	}
 	if v.regatta == nil {
 		v.seedSplit.list.UnselectAll()
 		v.seedSplit.list.Refresh()
@@ -681,7 +695,7 @@ func (v *hscView) showMatches(query string) {
 		return container.NewBorder(nil, nil, nil, container.NewGridWrap(ctlSize, d), container.NewGridWithColumns(3, a, b, c))
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCClassHeader), text.BoldLabel(common.HSCSchoolHeader),
-		text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
+		text.BoldLabel(common.HSCStrokeHeader), controlsHeader()))
 	shown := v.seedMatches
 	if len(shown) > findMax {
 		shown = shown[:findMax]
@@ -729,7 +743,7 @@ func (v *hscView) showSeedEvent() {
 	row := func(a, b, c fyne.CanvasObject) fyne.CanvasObject {
 		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
 	}
-	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), text.BoldLabel(common.HSCSeedHeader)))
+	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), controlsHeader()))
 	var seeds []*focusEntry
 	for _, e := range sortedEntries(ev.Entries, v.sheetSchool) {
 		school := v.sheetSchool(e.School)
@@ -841,9 +855,10 @@ func scrollIntoView(s *container.Scroll, o fyne.CanvasObject) {
 	s.Refresh()
 }
 
-// seedOf is the seed field in an entry's controls.
+// seedOf is the ranking field in an entry's controls: after the Boat
+// slot.
 func seedOf(controls fyne.CanvasObject) *focusEntry {
-	return controls.(*fyne.Container).Objects[0].(*fyne.Container).Objects[0].(*focusEntry)
+	return controls.(*fyne.Container).Objects[1].(*fyne.Container).Objects[0].(*focusEntry)
 }
 
 func newFocusEntry(onFocus func()) *focusEntry {
@@ -905,13 +920,50 @@ func (v *hscView) entryControlsFor(entryID int, worked func()) fyne.CanvasObject
 	}
 	seed := v.seedEntryFor(entryID, worked)
 	seedBox := container.NewGridWrap(fyne.NewSize(seedFieldWidth, seed.MinSize().Height), seed)
+	// The Boat letter, for a school with more than one boat in the event;
+	// a blank of the same width otherwise, so the column lines up.
+	boat := fyne.CanvasObject(canvas.NewRectangle(color.Transparent))
+	if v.multiBoat[entryID] {
+		sel := widget.NewSelect(hsc.BoatLetters, nil)
+		sel.PlaceHolder = " "
+		cur := v.rcBoat[entryID]
+		if o := v.settings.Boats[entryID]; o != "" {
+			cur = o
+		}
+		sel.SetSelected(cur)
+		sel.OnChanged = func(s string) { worked(); v.setBoat(entryID, s) }
+		boat = sel
+	}
 	exh := widget.NewCheck(common.HSCExhibitionToggle, nil)
 	exh.SetChecked(v.settings.Exhibition[entryID])
 	exh.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Exhibition, entryID, on) }
 	scr := widget.NewCheck(common.HSCScratchedToggle, nil)
 	scr.SetChecked(v.settings.Scratched[entryID])
 	scr.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Scratched, entryID, on) }
-	return container.NewHBox(seedBox, exh, scr)
+	return container.NewHBox(fixed(boatFieldWidth, boat), seedBox, exh, scr)
+}
+
+// boatFieldWidth fits a one-letter dropdown.
+const boatFieldWidth = 64
+
+// controlsHeader heads the entry controls: Boat over the letters, Ranking
+// over the ranking fields.
+func controlsHeader() fyne.CanvasObject {
+	return container.NewHBox(fixed(boatFieldWidth, text.BoldLabel(common.HSCBoatHeader)), text.BoldLabel(common.HSCSeedHeader))
+}
+
+// setBoat saves an entry's boat letter: a letter other than RC's is kept
+// in the settings; RC's own clears the HSC's.
+func (v *hscView) setBoat(entryID int, letter string) {
+	if letter == v.rcBoat[entryID] {
+		delete(v.settings.Boats, entryID)
+	} else {
+		if v.settings.Boats == nil {
+			v.settings.Boats = map[int]string{}
+		}
+		v.settings.Boats[entryID] = letter
+	}
+	v.save()
 }
 
 // seedFieldWidth fits a seed of three digits beside the field's
@@ -1681,7 +1733,7 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 		if c.found != nil && c.found(l) {
 			imp = widget.WarningImportance
 		}
-		for row, s := range []string{l.School, l.InfoText(), l.Rower} {
+		for row, s := range []string{l.SchoolText(), l.InfoText(), l.Rower} {
 			cl := c.cells[row][lane-1]
 			if cl.Importance != imp {
 				cl.Importance = imp

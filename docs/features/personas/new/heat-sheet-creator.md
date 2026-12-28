@@ -750,7 +750,12 @@ RegattaCentral's A / B / C boats, and checked against the reference
 
 #### Plan
 
-**A. Ranking and Boat on the Entries tab.**
+**A. Ranking and Boat on the Entries tab.** *Built (2026-12-27, PoC
+branch).* The letter is worked out each time the draft is made, like a
+boat's own event in the Info row, so the draft file's school names stay as
+they were; a draft downloaded before this has no letters until it is
+downloaded again. The Entries list shows the letter in the Boat column
+rather than after the name.
 
 - Rename Seed to **Ranking** in the UI, help and docs. The draft file
   keeps its `seeds` key, so saved drafts still open.

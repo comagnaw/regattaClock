@@ -23,8 +23,8 @@ const testBulk = `{"success":true,"data":{
   ]}}`
 
 const testEntries10 = `{"data":[
-  {"entryId":102,"eventId":10,"organizationId":2,"entryLabel":"Rivers, B.","status":"OK","statusCode":"OK"},
-  {"entryId":101,"eventId":10,"organizationId":1,"entryLabel":"Stone, A.","status":"OK","statusCode":"OK"},
+  {"entryId":102,"eventId":10,"organizationId":2,"entryLabel":"Rivers, B.","status":"OK","statusCode":"OK","seed":"A"},
+  {"entryId":101,"eventId":10,"organizationId":1,"entryLabel":"Stone, A.","status":"OK","statusCode":"OK","seed":" b "},
   {"entryId":103,"eventId":10,"organizationId":1,"entryLabel":"Marsh, C.","status":"Scratched","statusCode":"SCR"}
 ]}`
 
@@ -64,6 +64,10 @@ func TestParseRegatta(t *testing.T) {
 	// Entries in id order, whatever order RC sent them in.
 	if jr1x.Entries[0].ID != 101 || jr1x.Entries[0].School != "Lakeside Crew" || jr1x.Entries[0].Stroke != "A. Stone" {
 		t.Errorf("first entry = %+v", jr1x.Entries[0])
+	}
+	// RC's seed is the boat letter, in capitals; an entry without one has none.
+	if jr1x.Entries[0].Boat != "B" || jr1x.Entries[1].Boat != "A" || jr1x.Entries[2].Boat != "" {
+		t.Errorf("boats = %q %q %q", jr1x.Entries[0].Boat, jr1x.Entries[1].Boat, jr1x.Entries[2].Boat)
 	}
 	if !jr1x.Entries[2].Scratched || jr1x.Entries[0].Scratched {
 		t.Errorf("scratched flags = %v %v", jr1x.Entries[0].Scratched, jr1x.Entries[2].Scratched)
