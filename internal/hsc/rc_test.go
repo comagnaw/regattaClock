@@ -23,7 +23,8 @@ const testBulk = `{"success":true,"data":{
   ]}}`
 
 const testEntries10 = `{"data":[
-  {"entryId":102,"eventId":10,"organizationId":2,"entryLabel":"Rivers, B.","status":"OK","statusCode":"OK","seed":"A"},
+  {"entryId":102,"eventId":10,"organizationId":2,"entryLabel":"Rivers, B.","status":"OK","statusCode":"OK","seed":"A",
+   "entryParticipants":[{"participantId":7,"type":"rower"},{"participantId":8,"type":"coxswain"},{"participantId":9,"type":"coach"}]},
   {"entryId":101,"eventId":10,"organizationId":1,"entryLabel":"Stone, A.","status":"OK","statusCode":"OK","seed":" b "},
   {"entryId":103,"eventId":10,"organizationId":1,"entryLabel":"Marsh, C.","status":"Scratched","statusCode":"SCR"}
 ]}`
@@ -64,6 +65,10 @@ func TestParseRegatta(t *testing.T) {
 	// Entries in id order, whatever order RC sent them in.
 	if jr1x.Entries[0].ID != 101 || jr1x.Entries[0].School != "Lakeside Crew" || jr1x.Entries[0].Stroke != "A. Stone" {
 		t.Errorf("first entry = %+v", jr1x.Entries[0])
+	}
+	// The crew is the rowers and coxswain by participant id; coaches aside.
+	if got := jr1x.Entries[1].Crew; len(got) != 2 || got[0] != 7 || got[1] != 8 {
+		t.Errorf("crew = %v, want [7 8]", got)
 	}
 	// RC's seed is the boat letter, in capitals; an entry without one has none.
 	if jr1x.Entries[0].Boat != "B" || jr1x.Entries[1].Boat != "A" || jr1x.Entries[2].Boat != "" {

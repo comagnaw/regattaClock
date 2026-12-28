@@ -39,6 +39,11 @@ type Options struct {
 	// Boats are the HSC's boat letters by RC entry id, replacing RC's; see
 	// PrintedBoats.
 	Boats map[int]string
+	// HotDock is the least time between two races sharing a rower,
+	// coxswain or hull; Hulls are the entries that share one. See
+	// hotDocks.
+	HotDock time.Duration
+	Hulls   []HullPair
 	// letters are the boat letters to print, worked out from the regatta
 	// by withLetters.
 	letters map[int]string
@@ -223,6 +228,9 @@ type Notes struct {
 	// adjacent lanes - crews that practise together, which the RD may want
 	// apart. Worked out each time the draft is made.
 	SideBySide []int `json:"-"`
+	// HotDocks are pairs of races too close together for a rower,
+	// coxswain or hull they share. Worked out each time the draft is made.
+	HotDocks []HotDock `json:"-"`
 	// BeyondProgression are events racing heats with more boats than the
 	// progression reference covers (24): their heats have no advance rule
 	// and no later rounds. Boat classes, in RC's event order.
@@ -365,6 +373,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
+	d.Notes.HotDocks = opts.hotDocks(d.Races, r)
 
 	for name := range unknown {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
@@ -433,6 +442,37 @@ func (o Options) breakBars(races []Race) []BreakBar {
 	return out
 }
 
+// offsets is each race's start after the first race's: the centers in
+// force (gap, after race n) and the breaks (extra, after race n).
+func (o Options) offsets(races []Race, gap, extra map[int]time.Duration) []time.Duration {
+	out := make([]time.Duration, len(races))
+	var t time.Duration
+	center := o.Center // a change stays in force until the next one
+	for i := range races {
+		out[i] = t
+		n := races[i].Number
+		if c, ok := gap[n]; ok {
+			center = c
+		}
+		t += center + extra[n]
+	}
+	return out
+}
+
+// startOffsets is each race's start after the first race's, from the
+// centers and breaks, whether or not the draft has a first start.
+func (o Options) startOffsets(races []Race) []time.Duration {
+	gap := map[int]time.Duration{}
+	for n, c := range o.Centers {
+		gap[n] = c
+	}
+	extra := map[int]time.Duration{}
+	for _, b := range o.Breaks {
+		extra[b.After] += b.Length
+	}
+	return o.offsets(races, gap, extra)
+}
+
 func (o Options) schedule(races []Race) []int {
 	if o.FirstStart == "" {
 		return nil
@@ -457,14 +497,8 @@ func (o Options) schedule(races []Race) []int {
 	}
 
 	t, _ := time.Parse("15:04", strings.TrimSpace(o.FirstStart))
-	center := o.Center // a change stays in force until the next one
-	for i := range races {
-		races[i].Time = t.Format("15:04")
-		n := races[i].Number
-		if c, ok := gap[n]; ok {
-			center = c
-		}
-		t = t.Add(center + extra[n])
+	for i, off := range o.offsets(races, gap, extra) {
+		races[i].Time = t.Add(off).Format("15:04")
 	}
 
 	var out []int

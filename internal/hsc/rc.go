@@ -57,6 +57,10 @@ type Entry struct {
 	// then "B", "C" - from RC's seed field (not the coaches' ranking).
 	// Empty when RC has none.
 	Boat string `json:"boat,omitempty"`
+	// Crew are the RC participant ids of the boat's rowers and coxswain,
+	// coaches aside: a person in two crews races twice (hotdock.go). Ids
+	// only - no names or other details are kept.
+	Crew []int `json:"crew,omitempty"`
 }
 
 // RC's JSON, read field by field: only what a heat sheet needs is decoded.
@@ -93,6 +97,10 @@ type rcEntry struct {
 	Composite      bool   `json:"composite"`
 	CompositeLabel string `json:"compositeLabel"`
 	Seed           string `json:"seed"` // the boat letter, A / B / C
+	Participants   []struct {
+		ID   int    `json:"participantId"`
+		Type string `json:"type"` // rower, coxswain or coach
+	} `json:"entryParticipants"`
 }
 
 // ParseRegatta reads RC's bulk regatta response (Client.Bulk) and the entries
@@ -152,6 +160,7 @@ func ParseRegatta(bulk json.RawMessage, entries ...json.RawMessage) (Regatta, er
 				Stroke:    StrokeName(x.Label),
 				Scratched: strings.EqualFold(x.StatusCode, "SCR") || strings.EqualFold(x.Status, "Scratched"),
 				Boat:      BoatLetter(x.Seed),
+				Crew:      crewIDs(x),
 			})
 		}
 	}
@@ -251,4 +260,15 @@ func StrokeName(label string) string {
 		return surname
 	}
 	return initial + " " + surname
+}
+
+// crewIDs is an entry's rowers and coxswain by RC participant id.
+func crewIDs(x rcEntry) []int {
+	var out []int
+	for _, p := range x.Participants {
+		if p.ID != 0 && !strings.EqualFold(p.Type, "coach") {
+			out = append(out, p.ID)
+		}
+	}
+	return out
 }

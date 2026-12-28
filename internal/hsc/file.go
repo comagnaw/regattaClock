@@ -128,6 +128,7 @@ func (f *File) Build(list *schools.List, at time.Time) error {
 	notes := d.Notes
 	notes.UnusedTiming = nil // worked out again whenever the draft is timed
 	notes.SideBySide = nil   // worked out again whenever the draft is made
+	notes.HotDocks = nil
 	f.Placed = &Placement{Built: at, Races: races, Notes: notes}
 	return nil
 }
@@ -183,6 +184,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
+	d.Notes.HotDocks = opts.hotDocks(d.Races, f.Regatta)
 	return d, nil
 }
 

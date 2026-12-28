@@ -114,6 +114,17 @@ const (
 	HSCFirstStartHint      = "24-hour time, e.g. 08:30"
 	HSCCenterLabel         = "Standard center (minutes)"
 	HSCCenterHint          = "time between race starts; 7 if blank"
+	HSCAccommodationsLabel = "Accommodations"
+	HSCHotDockLabel        = "Hot dock (minutes)"
+	HSCHotDockHint         = "least time between two races sharing a rower, cox or hull; 30 if blank"
+	HSCHullsLabel          = "Shared hulls"
+	HSCHullsNone           = "None: add a pair when a coach says two crews share a boat."
+	HSCAddHull             = "Add Shared Hull..."
+	HSCHullTitle           = "Shared Hull"
+	HSCHullFirst           = "Crew"
+	HSCHullSecond          = "Shares a hull with"
+	HSCHullSame            = "Pick two different crews."
+	HSCAccommodationsNote  = "Rowers and coxswains entered in two crews are found from RegattaCentral's crew lists. The Draft warns when their races, or two crews sharing a hull, start closer than the hot-dock time."
 	HSCTimesNote           = "Leave the first start blank to leave every race's time blank. A center change holds from its race to the last race, or until the next center change."
 	HSCBreaksLabel         = "Breaks"
 	HSCAddBreak            = "Add Break"
@@ -282,6 +293,10 @@ const (
 	HSCNoteIgnored        = "ignored"
 	HSCNoteSingleBoat     = "One-Boat Races"
 	HSCNoteSideBySide     = "Side by Side"
+	HSCNoteHotDock        = "Hot Dock"
+	HSCHotDockPairFormat  = "#%d/#%d"
+	HSCHotDockWithFormat  = "Hot dock: #%d (%d min)"
+	HSCHotDockHullFormat  = "Hot dock (hull): #%d (%d min)"
 	HSCNoteBeyond         = "Over 24 Entries"
 	HSCNoteUnusedTiming   = "Timing Ignored"
 	HSCNotesTitle         = "Notes"
@@ -332,6 +347,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCBuildButton, "Places every crew into races from the RC download, the format and the rankings. After this, the draft keeps its placement and you edit it by hand."},
 		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
 		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
+		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the band lists the pairs, the race number turns amber, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber, and their races listed in the band above. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},
