@@ -3,6 +3,7 @@ package hsc
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -183,5 +184,54 @@ func TestFillSevenBoats(t *testing.T) {
 	f.Placed.Races[2].Flight = "Petite Final"
 	if err := f.FillFromRaces(3, []int{1, 2}); !errors.Is(err, ErrSevenNoPetite) {
 		t.Errorf("petite = %v, want ErrSevenNoPetite", err)
+	}
+}
+
+// A hand split into uneven heats: each heat advances one fewer than its
+// boats, never more than the pattern's count, and the short heat takes the
+// slot whose missing boat would sit in an outside lane.
+func TestFillUnevenHeats(t *testing.T) {
+	// 8 boats as 3 and 5: the 3-boat heat sends Top 2, lane 1 stays empty.
+	_, f := handSplit(t, 8) // heats 1-2, Petite Final 3, Final 4
+	h1, h2 := &f.Placed.Races[0], &f.Placed.Races[1]
+	h2.Lanes[6], h1.Lanes[5] = h1.Lanes[5], Lane{}
+	if a, b := h1.Boats(), h2.Boats(); a != 3 || b != 5 {
+		t.Fatalf("heats hold %d and %d boats", a, b)
+	}
+	if err := f.FillFromRaces(4, []int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{h1.Progression, h2.Progression}; !reflect.DeepEqual(got, []string{"Top 2 to Final", "Top 3 to Final"}) {
+		t.Errorf("rules = %q", got)
+	}
+	final := f.Placed.Races[3].Lanes
+	want := []string{"", "2nd Heat 2", "1st Heat 1", "1st Heat 2", "2nd Heat 1", "3rd Heat 2"}
+	for i, w := range want {
+		if got := strings.TrimSpace(final[i+1].School + " " + final[i+1].Info); got != w {
+			t.Errorf("final lane %d = %q, want %q", i+1, got, w)
+		}
+	}
+
+	// 15 boats with heat 2 down to 2: it sends Top 1 and takes the slot
+	// whose 2nd place sits in lane 1.
+	_, f = handSplit(t, 15) // heats 1-3, Petite Final 4, Final 5
+	h2 = &f.Placed.Races[1]
+	for i := 1; i <= Lanes && h2.Boats() > 2; i++ {
+		if h2.Lanes[i].School != "" {
+			h2.Lanes[i] = Lane{}
+		}
+	}
+	if err := f.FillFromRaces(5, []int{1, 2, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if h2.Progression != "Top 1 to Final" || f.Placed.Races[0].Progression != "Top 2 to Final" {
+		t.Errorf("rules = %q, %q", f.Placed.Races[0].Progression, h2.Progression)
+	}
+	final = f.Placed.Races[4].Lanes
+	want = []string{"", "2nd Heat 1", "1st Heat 3", "1st Heat 1", "1st Heat 2", "2nd Heat 3"}
+	for i, w := range want {
+		if got := strings.TrimSpace(final[i+1].School + " " + final[i+1].Info); got != w {
+			t.Errorf("15 boats: final lane %d = %q, want %q", i+1, got, w)
+		}
 	}
 }

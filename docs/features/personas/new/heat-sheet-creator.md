@@ -799,7 +799,12 @@ Choices made while building it, for the RD to confirm:
 - **Fill From Heats...** (2026-12-28) fills a Final from two heats of 3 and
   4 boats as Build does, whichever heat is which: Top 2 from the 3-boat
   heat, Top 3 from the 4-boat heat, lane 1 empty. It refuses a Petite
-  Final from them.
+  Final from them. Generalised the same day for any uneven hand split:
+  each heat advances one fewer than its boats (at least 1), never more
+  than the pattern's 3 (two heats) or 2 (three heats); a short heat takes
+  the pattern slot whose missing boat would sit in lane 1, then lane 6,
+  and those lanes stay empty. A heat with no boats yet counts as full.
+  A Petite Final from a short heat starts after that heat's own Top.
 
 - Deal ranked boats into heats (and flights - see the questions) in the
   snake order, and into lanes 3, 4, 2, 5, 1, 6, matching every table in the

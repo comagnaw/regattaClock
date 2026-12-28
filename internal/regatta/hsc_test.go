@@ -1384,10 +1384,11 @@ func TestHSCFillFromHeats(t *testing.T) {
 	for lane := 1; lane <= hsc.Lanes; lane++ {
 		got = append(got, final.Lanes[lane].School+" "+final.Lanes[lane].Info)
 	}
-	if !reflect.DeepEqual(got, []string{"3rd Heat 1", "2nd Heat 2", "1st Heat 1", "1st Heat 2", "2nd Heat 1", "3rd Heat 2"}) {
+	// Heats of 2 boats and 1: each sends one fewer than it holds, at least 1.
+	if !reflect.DeepEqual(got, []string{" ", " ", "1st Heat 1", "1st Heat 2", " ", " "}) {
 		t.Errorf("final lanes = %q", got)
 	}
-	if r := v.draft.Races[0].Progression; r != "Top 3 to Final" {
+	if r := v.draft.Races[0].Progression; r != "Top 1 to Final" {
 		t.Errorf("heat 1 rule = %q", r)
 	}
 	if refs := progressionRefs(v.draft.Races); !strings.Contains(refs[1], "#3") {
