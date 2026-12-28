@@ -58,7 +58,15 @@ type File struct {
 // come from the settings), and the notes from when they were built.
 type Placement struct {
 	Built time.Time `json:"built"`
-	Races []Race    `json:"races"`
+	// Auto marks a placement the window built from the settings that
+	// hasn't been edited by hand or exported since: it is built again
+	// whenever the rankings or format change. Hand edits and an export
+	// clear it, and the placement is kept from then on. A draft saved
+	// before Auto existed has it false, so its placement is kept.
+	Auto bool `json:"auto,omitempty"`
+	// Edited is set by the first hand edit after a build.
+	Edited bool   `json:"edited,omitempty"`
+	Races  []Race `json:"races"`
 	// Unplaced are boats taken out of their races, waiting to be placed
 	// again; they keep their RC entry ids.
 	Unplaced []Lane `json:"unplaced,omitempty"`

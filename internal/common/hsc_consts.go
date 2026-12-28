@@ -28,13 +28,17 @@ const (
 	HSCDraftsFolderNone      = "No drafts folder chosen. Drafts and the heat sheets exported from them are saved there."
 	HSCDraftsFolderFormat    = "Drafts are saved in %s"
 	HSCDraftsFolderChoose    = "Choose..."
-	HSCOpenDraftButton       = "Open Draft..."
-	HSCNoDraft               = "No draft open. Download a regatta to start one, or open a saved draft."
-	HSCDraftOpenFormat       = "Draft: %s - %s."
-	HSCDraftNotBuilt         = "not built yet"
-	HSCDraftBuiltFormat      = "built %s"
+	HSCOpenDraftButton       = "Open..."
+	HSCNoDraft               = "No draft open. Download a regatta on the RegattaCentral tab to start one, or open a saved draft."
+	HSCBarSavedFormat        = "Saved %s"
+	HSCBarSep                = " · "
+	HSCBarNotBuilt           = "not built yet"
+	HSCBarFollows            = "follows your rankings and format"
+	HSCBarRebuiltFormat      = "rebuilt %s"
+	HSCBarEdited             = "edited by hand"
+	HSCBarKept               = "placement kept"
 	HSCNeedDraftsFolder      = "Choose a drafts folder before downloading: the draft is saved there."
-	HSCDownloadNotApplied    = "The draft is already built, so this download wasn't applied to it. Bringing RegattaCentral changes into a built draft is the next step of the proof of concept (re-sync)."
+	HSCDownloadNotApplied    = "The draft has been edited by hand or exported, so this download wasn't applied to it. Bringing RegattaCentral changes into a built draft is the next step of the proof of concept (re-sync)."
 	HSCDraftOpenFailedFormat = "The draft couldn't be opened: %v"
 	HSCDraftSaveFailedFormat = "The draft couldn't be saved: %v"
 	HSCDraftNewerFile        = "This draft was saved by a newer regattaClock. Update regattaClock to open it."
@@ -71,7 +75,7 @@ const (
 
 	// Seeds tab.
 	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Rankings place boats in heats only - flights aren't ranked and are drawn at random, so with Flights chosen the rankings are off. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
-	HSCSeedsPlacedNote   = "The draft is built: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
+	HSCSeedsPlacedNote   = "The draft has been edited by hand or exported: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, use Re-deal Event... or Start Over from Settings... on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter rankings."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
@@ -173,7 +177,7 @@ const (
 	HSCSaveCopyButton        = "Save Copy..."
 	HSCSaveCopyTitle         = "Save a Copy of the Draft"
 	HSCCopyNameLabel         = "Name"
-	HSCSaveCopyNote          = "The copy is a whole draft saved beside this one, as it is now. This draft stays open. Open a copy from Draft Copies..."
+	HSCSaveCopyNote          = "The copy is a whole draft saved beside this one, as it is now. This draft stays open. Open a copy from Open... above the tabs."
 	HSCCopyNameDefaultFormat = "Copy %s"
 	HSCCopyWhenFormat        = "Jan 2 15:04"
 	HSCCopySavedFormat       = "Saved as %s, beside the draft."
@@ -181,10 +185,10 @@ const (
 	HSCCopyExistsFormat      = "A copy named %q is already there. Replace it?"
 	HSCCopyFirst             = "Save a copy first"
 	HSCCopyRebuildFormat     = "Before rebuild %s"
-	HSCDraftCopiesButton     = "Draft Copies..."
-	HSCDraftCopiesTitle      = "Draft Copies"
+	HSCOpenTitle             = "Open a Draft"
 	HSCDraftCopiesNote       = "This regatta's draft and its copies in the drafts folder. Open one to work on it; open the draft again to go back."
-	HSCDraftCopiesNone       = "There are no drafts of this regatta in its folder."
+	HSCBrowseButton          = "Browse..."
+	HSCBrowseNote            = "Another regatta's draft, or a draft file from elsewhere."
 	HSCDraftItself           = "The draft"
 	HSCDraftCopyLineFormat   = "%s - saved %s, %s" // name, when, races
 	HSCOpenButton            = "Open"
@@ -220,8 +224,6 @@ const (
 	HSCMergeIntoLabel        = "Into race #"
 	HSCBoatLabel             = "Crew"
 	HSCApply                 = "Apply"
-	HSCBuildFirstTitle       = "Build the Draft?"
-	HSCBuildFirstMessage     = "Edits work on a built draft. Build it now from the settings?"
 	HSCRemoveRaceTitle       = "Remove Race?"
 	HSCRemoveRaceFormat      = "Remove race #%d? It must hold no crews."
 	HSCRedealTitle           = "Re-deal Event?"
@@ -242,7 +244,7 @@ const (
 	HSCNoteUnplacedDetail    = "Place... to put back"
 
 	// Format & Times when the draft is built.
-	HSCFormatPlacedNote = "The draft is built. Changing flights or heats, or Petite Finals, builds it again from your rankings and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
+	HSCFormatPlacedNote = "The draft has been edited by hand or exported. Changing flights or heats, or Petite Finals, builds it again from your rankings and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to #"
@@ -258,25 +260,20 @@ const (
 	HSCBreakItem            = "Break"
 	HSCBreakItemFormat      = "Break   %s - %s"
 	HSCBreakMinutesFormat   = "%d min"
-	HSCBuildButton          = "Build Draft"
-	HSCRebuildButton        = "Rebuild Draft..."
+	HSCRebuildButton        = "Start Over from Settings..."
 	HSCKeptAndLost          = "The draft is built again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatChangeTitle    = "Change the Format?"
-	HSCFormatChangeFormat   = "The draft is built. Changing to %s builds it again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCFormatChangeFormat   = "The draft has been edited by hand or exported. Changing to %s builds it again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatPetiteOn       = "Petite Finals"
 	HSCFormatPetiteOff      = "no Petite Finals"
-	HSCRebuildConfirm       = "Rebuild"
-	HSCRebuildTitle         = "Rebuild the Draft?"
+	HSCRebuildConfirm       = "Start Over"
+	HSCRebuildTitle         = "Start Over from Settings?"
 	HSCRebuildMessage       = HSCKeptAndLost
 	HSCExportButton         = "Export Heat Sheet"
 	HSCExportedTitle        = "Heat Sheet Exported"
 	HSCExportedFormat       = "Saved %s in %s.\n\nChanges made to it in Excel don't come back into the draft: make them here and export again."
 	HSCExportFailedFormat   = "The heat sheet couldn't be exported: %v"
 	HSCNoDraftToExport      = "Download a regatta or open a draft first."
-	HSCDraftStateHead       = "Draft"
-	HSCDraftLive            = "not built"
-	HSCDraftLiveDetail      = "follows the settings"
-	HSCDraftBuiltValue      = "built"
 	HSCExportHead           = "Exported"
 	HSCExportNone           = "none yet"
 	HSCExportVersion        = "v%d"
@@ -344,9 +341,9 @@ const (
 
 var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
-		{HSCBuildButton, "Places every crew into races from the RC download, the format and the rankings. After this, the draft keeps its placement and you edit it by hand."},
-		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
-		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
+		{"Following the settings", "Until you edit the draft here or export it, it is built again whenever the rankings or the format change - the bar above the tabs says \"follows your rankings and format\". Your first edit here, or an export, keeps the placement as it is from then on."},
+		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Open... above the tabs. The draft then follows the settings again."},
+		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the band lists the pairs, the race number turns amber, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber, and their races listed in the band above. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},

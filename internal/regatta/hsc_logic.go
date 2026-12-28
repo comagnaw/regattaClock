@@ -141,9 +141,12 @@ func draftForDownload(prefs fyne.Preferences, folder, id string, reg hsc.Regatta
 			return f, path, true, nil
 		}
 	}
-	if f.Placed != nil {
+	if f.Placed != nil && !f.Placed.Auto {
 		return f, path, false, nil
 	}
+	// A placement that still follows the settings is built again from the
+	// new download when the draft is shown.
+	f.Placed = nil
 	f.Regatta, f.Downloaded = reg, now
 	return f, path, true, nil
 }
@@ -228,22 +231,43 @@ func nums(ns []int) string {
 	return strings.Join(s, ", ")
 }
 
-// draftStateCols are the Draft band's first columns: whether the draft is
-// built (it follows the settings until it is), and its latest export.
+// draftBarState is the draft bar's state: when it was saved, then whether
+// the placement follows the settings, was edited by hand, or is kept (an
+// export, or a draft saved before the window tracked this); and when it was
+// last rebuilt because the settings changed.
+func draftBarState(p *hsc.Placement, saved, rebuilt time.Time) string {
+	var parts []string
+	if !saved.IsZero() {
+		parts = append(parts, fmt.Sprintf(common.HSCBarSavedFormat, saved.Local().Format("15:04")))
+	}
+	switch {
+	case p == nil:
+		parts = append(parts, common.HSCBarNotBuilt)
+	case p.Auto:
+		parts = append(parts, common.HSCBarFollows)
+		if !rebuilt.IsZero() {
+			parts = append(parts, fmt.Sprintf(common.HSCBarRebuiltFormat, rebuilt.Local().Format("15:04")))
+		}
+	case p.Edited:
+		parts = append(parts, common.HSCBarEdited)
+	default:
+		parts = append(parts, common.HSCBarKept)
+	}
+	return strings.Join(parts, common.HSCBarSep)
+}
+
+// draftStateCols are the Draft band's first column: the latest export.
+// Whether the draft follows the settings is on the draft bar.
 func draftStateCols(f *hsc.File) []bandCol {
 	if f == nil {
 		return nil
-	}
-	state := bandCol{Head: common.HSCDraftStateHead, Value: common.HSCDraftLive, Detail: common.HSCDraftLiveDetail}
-	if f.Placed != nil {
-		state = bandCol{common.HSCDraftStateHead, common.HSCDraftBuiltValue, f.Placed.Built.Local().Format(common.HSCWhenFormat)}
 	}
 	export := bandCol{Head: common.HSCExportHead, Value: common.HSCExportNone}
 	if n := len(f.Exports); n > 0 {
 		last := f.Exports[n-1]
 		export = bandCol{common.HSCExportHead, fmt.Sprintf(common.HSCExportVersion, last.Version), last.At.Local().Format(common.HSCWhenFormat)}
 	}
-	return []bandCol{state, export}
+	return []bandCol{export}
 }
 
 // progressionRefs is each race's advance rule with the races it sends boats

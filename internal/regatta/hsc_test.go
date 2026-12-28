@@ -341,10 +341,10 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	if v.draft == nil {
 		t.Fatalf("preview failed: %q", v.draftBand.msg)
 	}
-	// Draft and Exported come first, then Races and Boats.
-	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 4 || c[0].Value != common.HSCDraftLive ||
-		c[1].Value != common.HSCExportNone || c[2].Value != "2" || c[3].Value != "3" {
-		t.Errorf("band = %q %q, want not built, no export, 2 races, 3 boats", v.draftBand.msg, c)
+	// Exported comes first, then Races and Boats.
+	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 3 ||
+		c[0].Value != common.HSCExportNone || c[1].Value != "2" || c[2].Value != "3" {
+		t.Errorf("band = %q %q, want no export, 2 races, 3 boats", v.draftBand.msg, c)
 	}
 	if got := []string{v.draft.Races[0].Time, v.draft.Races[1].Time}; !reflect.DeepEqual(got, []string{"08:00", "08:37"}) {
 		t.Errorf("times = %v, want the break after race 1", got)
@@ -784,13 +784,34 @@ func TestDraftStateCols(t *testing.T) {
 		t.Error("columns without a draft")
 	}
 	f := hsc.NewFile("999", hsc.Regatta{}, time.Now())
-	if c := draftStateCols(f); c[0].Value != common.HSCDraftLive || c[1].Value != common.HSCExportNone {
+	if c := draftStateCols(f); len(c) != 1 || c[0].Value != common.HSCExportNone {
 		t.Errorf("new draft = %q", c)
 	}
 	f.Placed = &hsc.Placement{Built: time.Now()}
 	f.Exports = []hsc.Export{{Version: 1}, {Version: 2, At: time.Now()}}
-	if c := draftStateCols(f); c[0].Value != common.HSCDraftBuiltValue || c[1].Value != "v2" {
-		t.Errorf("built, exported = %q", c)
+	if c := draftStateCols(f); c[0].Value != "v2" {
+		t.Errorf("exported = %q", c)
+	}
+}
+
+// The draft bar says when the draft was saved and whether its placement
+// follows the settings, was edited by hand, or is kept.
+func TestDraftBarState(t *testing.T) {
+	saved := time.Date(2026, 12, 28, 10, 42, 0, 0, time.Local)
+	for _, c := range []struct {
+		p       *hsc.Placement
+		rebuilt time.Time
+		want    string
+	}{
+		{nil, time.Time{}, "Saved 10:42 · not built yet"},
+		{&hsc.Placement{Auto: true}, time.Time{}, "Saved 10:42 · follows your rankings and format"},
+		{&hsc.Placement{Auto: true}, saved.Add(-time.Minute), "Saved 10:42 · follows your rankings and format · rebuilt 10:41"},
+		{&hsc.Placement{Edited: true}, time.Time{}, "Saved 10:42 · edited by hand"},
+		{&hsc.Placement{}, time.Time{}, "Saved 10:42 · placement kept"},
+	} {
+		if got := draftBarState(c.p, saved, c.rebuilt); got != c.want {
+			t.Errorf("%+v = %q, want %q", c.p, got, c.want)
+		}
 	}
 }
 
@@ -799,8 +820,8 @@ func TestDraftStateCols(t *testing.T) {
 func TestHSCDraftFileWorkflow(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if v.buildButton.Disabled() == false || v.exportButton.Disabled() == false {
-		t.Error("build and export offered with no draft")
+	if !v.exportButton.Disabled() || !v.copyButton.Disabled() || !v.rebuildButton.Disabled() {
+		t.Error("export, copy or start over offered with no draft")
 	}
 	loadTestRegatta(t, v)
 	folder := r.App.Preferences().String(common.PrefHSCDraftsFolder)
@@ -813,17 +834,25 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 		t.Errorf("settings not saved to the file: %+v", s)
 	}
 
-	// Build: the format stays open (a change asks, then rebuilds), the
-	// note says so, and Rebuild replaces Build.
+	// Built as soon as the format allows: it follows the settings, so the
+	// format note is hidden and Start Over is offered.
+	if v.file.Placed == nil || !v.file.Placed.Auto || !v.placedNote.Hidden || v.rebuildButton.Disabled() {
+		t.Fatalf("not auto-built: placed %v, note hidden %v", v.file.Placed != nil, v.placedNote.Hidden)
+	}
+	if !strings.Contains(v.barState.Text, common.HSCBarFollows) || v.barName.Text != "Test Spring Regatta" {
+		t.Errorf("bar = %q %q", v.barName.Text, v.barState.Text)
+	}
+	// A hand edit keeps the placement: the format stays open (a change
+	// asks, then rebuilds) and the note says so.
 	v.tabs.SelectIndex(3)
-	v.buildDraft()
-	if v.file.Placed == nil || v.split.Disabled() || v.placedNote.Hidden {
-		t.Errorf("after build: placed %v, split disabled %v, note hidden %v", v.file.Placed != nil, v.split.Disabled(), v.placedNote.Hidden)
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+	if !v.file.Placed.Edited || v.file.Placed.Auto || v.split.Disabled() || v.placedNote.Hidden {
+		t.Errorf("after an edit: edited %v auto %v, split disabled %v, note hidden %v", v.file.Placed.Edited, v.file.Placed.Auto, v.split.Disabled(), v.placedNote.Hidden)
 	}
-	if v.buildButton.Visible() || !v.rebuildButton.Visible() {
-		t.Error("build button still offered after building")
+	if !strings.Contains(v.barState.Text, common.HSCBarEdited) {
+		t.Errorf("bar = %q", v.barState.Text)
 	}
-	// Seeds stay editable on a built draft: the printed seed follows, no
+	// Seeds stay editable on a kept draft: the printed seed follows, no
 	// boat moves. Exhibition and Scratched are set per entry.
 	if v.seedEntry(11).Disabled() || v.seedNote.Text != common.HSCSeedsPlacedNote {
 		t.Error("seeds locked on a built draft, or the note doesn't say what a change does")
@@ -863,7 +892,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 			t.Errorf("export missing: %v", err)
 		}
 	}
-	if c := v.draftBand.cols; len(c) < 2 || c[1].Value != "v2" {
+	if c := v.draftBand.cols; len(c) < 1 || c[0].Value != "v2" {
 		t.Errorf("band after two exports = %q", c)
 	}
 
@@ -873,8 +902,8 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || w.split.Disabled() {
 		t.Fatalf("reopened draft = %+v", w.file)
 	}
-	if !strings.HasPrefix(w.draftStatus.Text, "Draft: Test Spring Regatta.hsc.json - built") {
-		t.Errorf("draft status = %q", w.draftStatus.Text)
+	if w.barFile.Text != "Test Spring Regatta.hsc.json" || !strings.Contains(w.barState.Text, common.HSCBarEdited) {
+		t.Errorf("draft bar = %q %q", w.barFile.Text, w.barState.Text)
 	}
 }
 
@@ -1830,7 +1859,7 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 		return false
 	}
 	var buttons []*widget.Button
-	buttons = append(buttons, v.buildButton, v.rebuildButton, v.exportButton, v.edit.place, v.edit.placeholder)
+	buttons = append(buttons, v.rebuildButton, v.exportButton, v.edit.place, v.edit.placeholder)
 	buttons = append(buttons, v.edit.race...)
 	buttons = append(buttons, v.edit.lane...)
 	for _, b := range buttons {
@@ -2151,6 +2180,12 @@ func TestHSCFormatChangeOnBuiltDraft(t *testing.T) {
 		t.Error("Petite Finals not offered with heats")
 	}
 
+	// The rebuild follows the settings again; a hand edit keeps it.
+	if !v.file.Placed.Auto {
+		t.Error("a rebuilt draft doesn't follow the settings")
+	}
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+
 	// Petite Finals: Cancel unticks; Rebuild keeps it.
 	v.petite.SetChecked(true)
 	test.Tap(dialogButton(t, v, common.CancelButtonText))
@@ -2328,8 +2363,8 @@ func TestHSCRebuildSavesCopy(t *testing.T) {
 	}
 }
 
-// Draft Copies lists the draft and its copies; opening a copy makes it the
-// working draft, the status says so, and its exports carry its name.
+// Open... lists the draft and its copies; opening a copy makes it the
+// working draft, the bar says so, and its exports carry its name.
 func TestHSCDraftCopies(t *testing.T) {
 	_, v := draftEditWindow(t)
 	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
@@ -2337,7 +2372,7 @@ func TestHSCDraftCopies(t *testing.T) {
 	original := v.filePath
 	v.saveCopy("Try heats", false)
 
-	v.showDraftCopies()
+	v.showOpen()
 	var lines []string
 	for _, l := range dialogWidgets[*widget.Label](t, v) {
 		lines = append(lines, l.Text)
@@ -2353,8 +2388,8 @@ func TestHSCDraftCopies(t *testing.T) {
 	if v.file.Copy != "Try heats" || v.filePath == original {
 		t.Fatalf("open draft = %q at %s", v.file.Copy, v.filePath)
 	}
-	if !strings.Contains(v.draftStatus.Text, "(copy: Try heats)") {
-		t.Errorf("status = %q", v.draftStatus.Text)
+	if !strings.Contains(v.barFile.Text, "(copy: Try heats)") {
+		t.Errorf("bar = %q", v.barFile.Text)
 	}
 	if got := v.file.NextExportName(); !strings.HasSuffix(got, " - Try heats.xlsx") {
 		t.Errorf("copy's export = %q", got)
@@ -2912,13 +2947,19 @@ func TestHSCRedraw(t *testing.T) {
 	if got := savedSettings(t, v).Draw; got != 7 {
 		t.Errorf("unbuilt redraw = %d, want 7", got)
 	}
-	v.buildDraft()
+	// A draft that follows the settings redraws without asking.
 	v.redraw()
-	if got := savedSettings(t, v).Draw; got != 7 {
-		t.Errorf("a built draft redrew without asking: %d", got)
+	if got := savedSettings(t, v).Draw; got != 8 || v.file.Placed == nil || !v.file.Placed.Auto {
+		t.Errorf("auto redraw = %d, built %v", got, v.file.Placed != nil)
+	}
+	// A hand-edited one asks first.
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+	v.redraw()
+	if got := savedSettings(t, v).Draw; got != 8 {
+		t.Errorf("an edited draft redrew without asking: %d", got)
 	}
 	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	if got := savedSettings(t, v).Draw; got != 8 || v.file.Placed == nil {
+	if got := savedSettings(t, v).Draw; got != 9 || v.file.Placed == nil {
 		t.Errorf("after confirming: draw %d, built %v", got, v.file.Placed != nil)
 	}
 }
@@ -3010,4 +3051,47 @@ func TestHSCHotDock(t *testing.T) {
 	if got := savedSettings(t, v).Hulls; len(got) != 0 {
 		t.Errorf("after Remove: %+v", got)
 	}
+}
+
+// A draft built from the settings follows them: a ranking change places the
+// boats again at once, and the bar says when; after a hand edit it doesn't.
+func TestHSCAutoBuildFollowsRankings(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	if v.file.Placed != nil {
+		t.Fatal("built before flights or heats was chosen")
+	}
+	v.split.SetSelected(common.HSCHeats)
+	if v.file.Placed == nil || !v.file.Placed.Auto {
+		t.Fatal("not built once heats was chosen")
+	}
+	lane3 := func() int { return v.file.Placed.Races[0].Lanes[3].EntryID }
+	v.settings.Seeds = map[int]int{11: 1}
+	v.save()
+	if lane3() != 11 {
+		t.Errorf("lane 3 = %d, want the top-ranked 11", lane3())
+	}
+	v.settings.Seeds = map[int]int{12: 1}
+	v.save()
+	if lane3() != 12 || v.rebuiltAt.IsZero() || !strings.Contains(v.barState.Text, "rebuilt") {
+		t.Errorf("after re-ranking: lane 3 = %d, bar %q", lane3(), v.barState.Text)
+	}
+	if !savedLayoutHas(t, v, 12) {
+		t.Error("the rebuild wasn't saved")
+	}
+
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+	v.settings.Seeds = map[int]int{11: 1}
+	v.save()
+	if lane3() != 12 {
+		t.Error("a hand-edited draft moved boats on a ranking change")
+	}
+}
+
+// savedLayoutHas reports whether the saved draft's race 1 has entry id in
+// lane 3.
+func savedLayoutHas(t *testing.T, v *hscView, id int) bool {
+	t.Helper()
+	return savedLayout(t, v)[0][2] == id
 }

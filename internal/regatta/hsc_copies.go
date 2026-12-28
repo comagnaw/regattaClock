@@ -92,19 +92,23 @@ func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) 
 	d.Show()
 }
 
-// showDraftCopies lists the open regatta's draft and its copies in the
-// folder, each with Open.
-func (v *hscView) showDraftCopies() {
+// showOpen opens a draft. With one open, it lists that regatta's draft and
+// its copies in the folder, each with Open, and Browse... for any other
+// draft file; with none open, it goes straight to the file browser.
+func (v *hscView) showOpen() {
 	if v.file == nil {
-		dialog.ShowInformation(common.HSCDraftCopiesTitle, common.HSCNoDraft, v.r.window)
+		v.openDraft()
 		return
 	}
 	drafts, err := hsc.RegattaDrafts(filepath.Dir(v.filePath), v.file.RegattaID)
-	if err != nil || len(drafts) == 0 {
-		dialog.ShowInformation(common.HSCDraftCopiesTitle, common.HSCDraftCopiesNone, v.r.window)
-		return
+	if err != nil {
+		applog.Warn("HSC drafts couldn't be listed", "component", "hsc", "error", err)
 	}
 	var d dialog.Dialog
+	browse := widget.NewButton(common.HSCBrowseButton, func() {
+		d.Hide()
+		v.openDraft()
+	})
 	rows := container.NewVBox(text.NoteWrapping(common.HSCDraftCopiesNote))
 	for _, info := range drafts {
 		open := widget.NewButton(common.HSCOpenButton, nil)
@@ -124,7 +128,9 @@ func (v *hscView) showDraftCopies() {
 		}
 		rows.Add(container.NewBorder(nil, nil, nil, open, text.Wrapping(draftCopyLine(info))))
 	}
-	d = dialog.NewCustom(common.HSCDraftCopiesTitle, common.CloseButtonText, container.NewVScroll(rows), v.r.window)
+	rows.Add(widget.NewSeparator())
+	rows.Add(container.NewBorder(nil, nil, nil, browse, text.Wrapping(common.HSCBrowseNote)))
+	d = dialog.NewCustom(common.HSCOpenTitle, common.CloseButtonText, container.NewVScroll(rows), v.r.window)
 	d.Resize(fyne.NewSize(560, 420))
 	d.Show()
 }
@@ -136,7 +142,7 @@ func draftCopyLine(d hsc.DraftInfo) string {
 	if name == "" {
 		name = common.HSCDraftItself
 	}
-	races := common.HSCDraftNotBuilt
+	races := common.HSCBarNotBuilt
 	if d.Races > 0 {
 		races = racesText(d.Races)
 	}
