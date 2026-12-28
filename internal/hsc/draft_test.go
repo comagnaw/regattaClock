@@ -98,10 +98,19 @@ func TestBuildFlightsHaveNoLaterRounds(t *testing.T) {
 	}
 }
 
-func TestBuildSpreadsSeedsAcrossFlights(t *testing.T) {
+// Rankings spread across heats; flights aren't ranked, so there they
+// neither place nor print.
+func TestBuildSpreadsRankingsAcrossHeats(t *testing.T) {
 	ev := event(1, "M-1x", 8, 100)
 	seeds := map[int]int{108: 1, 103: 2, 105: 3, 101: 4}
-	d, err := Build(Regatta{Events: []Event{ev}}, Options{Seeds: seeds})
+	fl, err := Build(Regatta{Events: []Event{ev}}, Options{Seeds: seeds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := laneIDs(fl.Races[0]), [Lanes]int{0, 105, 101, 104, 108, 0}; got != want || fl.Races[0].Lanes[3].Info != "" {
+		t.Errorf("flights placed by ranking: %v, info %q", got, fl.Races[0].Lanes[3].Info)
+	}
+	d, err := Build(Regatta{Events: []Event{ev}}, Options{Seeds: seeds, Heats: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +164,7 @@ func TestBuildSchoolsAndNotes(t *testing.T) {
 	empty.Entries[0].Scratched = true
 	r := Regatta{Events: []Event{ev, empty, event(3, "W-8+", 0, 300)}}
 
-	d, err := Build(r, Options{Schools: list, Seeds: map[int]int{101: 1, 999: 2, 103: 3}})
+	d, err := Build(r, Options{Schools: list, Seeds: map[int]int{101: 1, 999: 2, 103: 3}, Heats: true})
 	if err != nil {
 		t.Fatal(err)
 	}

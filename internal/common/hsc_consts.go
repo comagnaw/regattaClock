@@ -70,7 +70,7 @@ const (
 	HSCNothingDownloaded     = "Nothing downloaded yet."
 
 	// Seeds tab.
-	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
+	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Rankings place boats in heats only - flights aren't ranked and are drawn at random, so with Flights chosen the rankings are off. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
 	HSCSeedsPlacedNote   = "The draft is built: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, rebuild the draft on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter rankings."
 	HSCEventTitleFormat  = "%s - %s"
@@ -83,7 +83,7 @@ const (
 	HSCBoatHeader        = "Boat"
 	HSCRedraw            = "Redraw..."
 	HSCRedrawTitle       = "Redraw Unranked Boats"
-	HSCRedrawNote        = "Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw, kept with the draft so every rebuild places them the same. Redraw draws them again."
+	HSCRedrawNote        = "In heats, ranked boats are seeded by the VASRA tables and unranked boats take the places after them by a random draw; flights are all drawn. The draw is kept with the draft so every rebuild places the boats the same. Redraw draws them again."
 	HSCRedrawConfirm     = "Draw the unranked boats again? The draft is built again to place them: your rankings and settings are kept, and changes you made on the Draft tab are lost."
 	HSCSeededFormat      = "%s, %d ranked"
 	HSCPickEvent         = "Choose an event on the left."

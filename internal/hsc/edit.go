@@ -286,7 +286,11 @@ func (f *File) RedealEvent(eventID int) error {
 	for k, b := range boats {
 		ids[k], byID[b.EntryID] = b.EntryID, b
 	}
-	order, ranked := seedOrder(ids, f.Settings.Seeds, f.Settings.Draw)
+	ranks := f.Settings.Seeds
+	if f.Settings.Split != SplitHeats {
+		ranks = nil // flights are drawn, not ranked
+	}
+	order, ranked := seedOrder(ids, ranks, f.Settings.Draw)
 	sevenBoatSwap(order, ranked, f.Settings.Split == SplitHeats && len(races) == 2)
 	for _, i := range races {
 		for lane := 1; lane <= Lanes; lane++ {

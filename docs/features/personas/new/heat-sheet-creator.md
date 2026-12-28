@@ -786,25 +786,33 @@ rather than after the name.
 below, in `internal/hsc/seeding.go`, for Build and Re-deal Event alike.
 Choices made while building it, for the RD to confirm:
 
-- Ranked **flights** are seeded with the same tables (question 2); the
-  7-boat exception applies to heats only.
-- The 7-boat **Final** is the 2-heat pattern without 3rd in heat 1, so
-  lane 1 is empty; the progressions reference has no 7-boat pattern.
+- **Flights aren't ranked** (author, 2026-12-28, question 2): with flights
+  every boat is drawn at random, rankings neither place nor print, and the
+  Entries tab's ranking fields are off. Rankings apply to heats.
+- The 7-boat **Final** is the 2-heat pattern (which the progressions
+  reference gives for 7 to 12 entries) without the 3rd of heat 1, so
+  lane 1 is empty - confirmed by the author, 2026-12-28.
   Seven boats never get a Petite Final: four are left over.
 - The **draw** gives each unranked boat its own place from the draft's
   draw number, so a boat added or scratched leaves the others' order
   alone. A draft is drawn once, when it is opened; **Redraw...** on
   Format & Times draws again (a built draft is rebuilt, after asking).
-- Follow-up: **Fill From Heats...** still writes "Top 3 to Final" on both
-  heats of a hand-made 2-heat split; it does not know the 7-boat rules.
+- **Fill From Heats...** (2026-12-28) fills a Final from two heats of 3 and
+  4 boats as Build does, whichever heat is which: Top 2 from the 3-boat
+  heat, Top 3 from the 4-boat heat, lane 1 empty. It refuses a Petite
+  Final from them. Generalised the same day for any uneven hand split:
+  each heat advances one fewer than its boats (at least 1), never more
+  than the pattern's 3 (two heats) or 2 (three heats); a short heat takes
+  the pattern slot whose missing boat would sit in lane 1, then lane 6,
+  and those lanes stay empty. A heat with no boats yet counts as full.
+  A Petite Final from a short heat starts after that heat's own Top.
 
 - Deal ranked boats into heats (and flights - see the questions) in the
   snake order, and into lanes 3, 4, 2, 5, 1, 6, matching every table in the
   reference: one race, 2, 3 and 4 heats.
 - Seven boats in heats: heat 1 takes 3 boats with Top 2 to the Final,
   heat 2 takes 4 with Top 3; with 5 or more ranked, the 5th / 6th swap.
-  The Final's lanes from these uneven heats need checking against the
-  progressions reference.
+  The Final keeps the 2-heat layout with lane 1 empty.
 - Unranked boats are placed by a random draw. The draw is saved in the
   draft, so rebuilding gives the same sheet; a **Redraw** button on
   Format & Times draws again. An event with no rankings is all drawn.
@@ -857,18 +865,30 @@ read from the download and a hull-sharing input.
 
 #### Questions for the RD
 
-1. Is RegattaCentral's A / B / C the final order, or can the
-   accommodations change it? (The plan makes it editable either way.)
-2. Ranked **flights** - the reference covers heats only. Seed ranked
-   flights with the same tables, or draw them at random?
-3. Does Boat (A / B) affect placement at all - for example keeping a
-   school's A and B out of the same heat?
-4. Which crews count as "practising together": the same school only, or
-   also composites and clubs that share water?
-5. The minimum gap for hot docking and double rowing: one number for the
-   regatta (in minutes or races)?
-6. Should the printed heat sheet show the letter ("Lakeside Crew B")?
-   The plan assumes yes, only where a school has two or more boats.
+Answered (author, 2026-12-28):
+
+1. RegattaCentral's A / B / C is final - accommodations don't change it.
+   (The Boat column stays editable for a correction.)
+2. Flights are not ranked: they are drawn at random.
+3. Boat (A / B) doesn't affect placement.
+4. "Practising together" is the same school only.
+5. 30 minutes is the right default; the HSC can change it.
+6. Yes, the sheet prints the letter where a school has two or more boats.
+
+7. The 7-boat Final leaves lane 1 empty (author, 2026-12-28). VASRA's
+   seeding reference sends Top 2 from heat 1 (3 boats) and Top 3 from
+   heat 2 (4 boats), and a heat never advances more than 3. The
+   progressions reference's 2-heat Final layout covers 7 to 12 entries; with
+   seven, its 3rd of heat 1 doesn't exist, so that lane stays empty rather
+   than the finalists shifting:
+
+   | Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 |
+   | --- | --- | --- | --- | --- | --- |
+   | empty | 2nd Heat 2 | 1st Heat 1 | 1st Heat 2 | 2nd Heat 1 | 3rd Heat 2 |
+
+   Fill From Heats applies the same rule to any uneven hand split. Seven
+   boats still get no Petite Final (the progressions reference has one at
+   VSRC only).
 
 ## Fyne feasibility spike — draggable table UI
 

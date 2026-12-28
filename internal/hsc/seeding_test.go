@@ -184,7 +184,7 @@ func TestSeparateSchools(t *testing.T) {
 	for i := 1; i <= 8; i++ {
 		ranks[100+i] = i
 	}
-	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: ranks})
+	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: ranks, Heats: true})
 	if got, want := laneIDs(d.Races[0]), [Lanes]int{0, 105, 101, 104, 108, 0}; got != want {
 		t.Errorf("ranked race 1 = %v, want the table's %v", got, want)
 	}
@@ -194,7 +194,7 @@ func TestSeparateSchools(t *testing.T) {
 
 	// Some ranked: they keep their table places; the unranked move round
 	// them.
-	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: map[int]int{101: 1, 102: 2}})
+	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: map[int]int{101: 1, 102: 2}, Heats: true})
 	if d.Races[0].Lanes[3].EntryID != 101 || d.Races[1].Lanes[3].EntryID != 102 {
 		t.Errorf("ranked boats moved: %v / %v", laneIDs(d.Races[0]), laneIDs(d.Races[1]))
 	}

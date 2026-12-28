@@ -19,6 +19,16 @@ const Lanes = 6
 // (hsc-rc-data-mapping.md).
 var laneOrder = [Lanes]int{3, 4, 2, 5, 1, 6}
 
+// rankings are the rankings that place and print: heats are ranked,
+// flights are not (practice racing, drawn at random), so with flights there
+// are none.
+func (o Options) rankings() map[int]int {
+	if !o.Heats {
+		return nil
+	}
+	return o.Seeds
+}
+
 // Options shape a draft. The zero value is valid: RC's school names as
 // written, no seeds, flights, and no start times.
 type Options struct {
@@ -307,7 +317,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		for k, e := range racing {
 			ids[k], byID[e.ID] = e.ID, e
 		}
-		order, ranked := seedOrder(ids, opts.Seeds, opts.Draw)
+		order, ranked := seedOrder(ids, opts.rankings(), opts.Draw)
 		sevenBoatSwap(order, ranked, opts.Heats)
 
 		races := (len(racing) + Lanes - 1) / Lanes
@@ -335,7 +345,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			e := byID[id]
 			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke, Boat: opts.letters[e.ID],
 				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
-			if s, ok := opts.Seeds[e.ID]; ok {
+			if s, ok := opts.rankings()[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)
 				seedUsed[e.ID] = true
 			}
@@ -379,7 +389,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
 	}
 	sort.Strings(d.Notes.UnknownSchools)
-	for id := range opts.Seeds {
+	for id := range opts.rankings() {
 		if !seedUsed[id] {
 			d.Notes.UnknownSeeds = append(d.Notes.UnknownSeeds, id)
 		}
