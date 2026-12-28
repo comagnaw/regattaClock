@@ -716,6 +716,124 @@ kept. The participant data in the same download also carries birthdates
 - No birth date, email or phone number ever reaches a draft, a report or
   a log line.
 
+### Rankings, boat letters and accommodations (plan, 2026-12-27)
+
+*Not built yet: a plan for review.* Prompted by the RD explaining
+RegattaCentral's A / B / C boats, and checked against the reference
+[VASRA Rankings and Seedings](../reference/VASRA%20Rankings%20and%20Seedings.pdf).
+
+#### Terms
+
+- **Ranking** - the coaches' ranking of an event's boats across schools,
+  1 = the best, from the Coaches Association's ranking committees. The app
+  calls this a "seed" today; it is renamed **Ranking** everywhere the HSC
+  sees it.
+- **Seeding** - placing boats in heats and lanes from their rankings, by
+  the reference's tables.
+- **Boat** - a school's own order of its boats in an event: **A** is its
+  best, then **B**, **C**. Coaches set it at entry and in the accommodations
+  they send before the regatta. RegattaCentral carries it in the entry's
+  `seed` field (Al Urquia: A 214, B 7, C 3, blank 22). The app drops it
+  today; it is restored.
+
+#### What the app does today, against the reference
+
+| Case | Reference | App today |
+| --- | --- | --- |
+| Straight final (one race) | lanes 1-6: 5th, 3rd, 1st, 2nd, 4th, 6th | the same |
+| 2, 3 or 4 heats | dealt in a snake: rank 1 to heat 1, 2 to heat 2 (lane 3); then back, 3 to heat 2, 4 to heat 1 (lane 4); and so on | dealt round and round: 3 to heat 1, 4 to heat 2 - wrong from rank 3 on |
+| 7 boats in 2 heats | heat 1 has 3 boats, Top 2 advance; heat 2 has 4, Top 3 advance; when 5 or more are ranked, 5th and 6th swap (5th to heat 2 lane 2, 6th or unranked to heat 1 lane 2) | heat 1 has 4 boats, heat 2 has 3, both Top 3; no swap |
+| Unranked boats | random draw for their places | RegattaCentral's order |
+| Unranked event | random draw | RegattaCentral's order |
+| Later rounds | by the progressions, rankings ignored | the same |
+| Crews that practise together | the RD may move them so they don't row side by side | nothing |
+
+#### Plan
+
+**A. Ranking and Boat on the Entries tab.**
+
+- Rename Seed to **Ranking** in the UI, help and docs. The draft file
+  keeps its `seeds` key, so saved drafts still open.
+- Read RegattaCentral's letter into each entry. The Entries tab gets a
+  **Boat** column (A / B / C) beside Ranking, filled from RegattaCentral
+  and editable: a coach's accommodations can re-order a school's boats
+  after entry. An edit is saved like a ranking and outlives a fresh
+  download.
+- Where a school has two or more boats in an event, the letter follows its
+  name - "Lakeside Crew B" - in the Entries list, the Draft lanes and the
+  exported sheet. A school's only boat shows no letter.
+
+  *Downstream (checked 2026-12-27):* the web results already match
+  "Lakeside Crew B" to *Lakeside Crew* - the school list's matcher strips
+  a trailing boat letter A-D for the logo and former name, and publishes
+  the name with its letter. The results workbook, the schedule and the
+  RD's reader keep the name as printed, and the Finish Timer's school
+  list shows the two boats apart; nothing totals results by school. Two
+  rules follow:
+  - Print exactly the school, a space, then the capital letter. "(B)",
+    "-B", or a letter past D would not match on the web results and would
+    be listed as unknown schools.
+  - Never put the letter in the Info row: it holds the ranking (and a
+    later round's source race), and the reader looks there for exhibition
+    and scratch markers.
+
+**B. Seeding by the reference.**
+
+- Deal ranked boats into heats (and flights - see the questions) in the
+  snake order, and into lanes 3, 4, 2, 5, 1, 6, matching every table in the
+  reference: one race, 2, 3 and 4 heats.
+- Seven boats in heats: heat 1 takes 3 boats with Top 2 to the Final,
+  heat 2 takes 4 with Top 3; with 5 or more ranked, the 5th / 6th swap.
+  The Final's lanes from these uneven heats need checking against the
+  progressions reference.
+- Unranked boats are placed by a random draw. The draw is saved in the
+  draft, so rebuilding gives the same sheet; a **Redraw** button on
+  Format & Times draws again. An event with no rankings is all drawn.
+- Tests transcribe each table of the reference, so a change that breaks
+  one shows up.
+- Existing drafts keep their placement until rebuilt: the draft owns
+  placement.
+
+**C. Crews that practise together.**
+
+- The reference leaves this to the RD, so the app warns, it does not move
+  ranked boats: a first-round race with two boats of one school in
+  adjacent lanes is flagged on the Draft tab, for the HSC to move.
+- The random draw avoids it for unranked boats where it can, redrawing
+  those boats only.
+
+**D. Accommodations, feeding the hot-dock warnings.**
+
+- **Double rowing or coxing:** RegattaCentral lists each crew's
+  participants by id, so the app finds a person entered in two crews and
+  warns when their races are too close.
+- **Hull sharing:** not in RegattaCentral. The HSC marks two entries as
+  sharing a hull, on the Entries tab; the same spacing warning applies.
+- **Hot docking:** the minimum time between two such races, set once for
+  the regatta on Format & Times; the warning shows on both races in the
+  Draft.
+
+#### Order
+
+A, then B (B depends on A's Ranking rename only for its wording), then C,
+then D. A and B are each one PR; C is small; D needs the participant ids
+read from the download and a hull-sharing input.
+
+#### Questions for the RD
+
+1. Is RegattaCentral's A / B / C the final order, or can the
+   accommodations change it? (The plan makes it editable either way.)
+2. Ranked **flights** - the reference covers heats only. Seed ranked
+   flights with the same tables, or draw them at random?
+3. Does Boat (A / B) affect placement at all - for example keeping a
+   school's A and B out of the same heat?
+4. Which crews count as "practising together": the same school only, or
+   also composites and clubs that share water?
+5. The minimum gap for hot docking and double rowing: one number for the
+   regatta (in minutes or races)?
+6. Should the printed heat sheet show the letter ("Lakeside Crew B")?
+   The plan assumes yes, only where a school has two or more boats.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
