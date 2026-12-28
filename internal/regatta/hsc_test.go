@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -190,7 +191,7 @@ func TestDraftTable(t *testing.T) {
 		{"Not in School List", "5", "A, B, C +2 more"},
 		{"Scratched", "2", "left off"},
 		{"No Entries", "1", "W-8+"},
-		{"Old Seeds", "1", "ignored"},
+		{"Old Rankings", "1", "ignored"},
 		{"One-Boat Races", "2", "#1, #4"},
 		{"Over 24 Entries", "1", "M-1x"},
 		{"Timing Ignored", "1", "#99"},
@@ -661,12 +662,12 @@ func TestHSCSeedsSplit(t *testing.T) {
 		name, sub = rows[0].(*widget.Label).Text, rows[1].(*widget.Label).Text
 	}
 	item()
-	if name != "M-2x" || sub != "1 entry, 0 seeded" {
+	if name != "M-2x" || sub != "1 entry, 0 ranked" {
 		t.Errorf("item = %q / %q", name, sub)
 	}
 	v.seedEntry(21).SetText("1")
 	item()
-	if sub != "1 entry, 1 seeded" {
+	if sub != "1 entry, 1 ranked" {
 		t.Errorf("after a seed: %q", sub)
 	}
 }
@@ -823,9 +824,9 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	before := v.file.Placed.Races[0].Lanes
 	v.seedSplit.list.Select(0)
 	row := v.entryControls(12).(*fyne.Container).Objects
-	row[0].(*fyne.Container).Objects[0].(*focusEntry).SetText("1")
-	row[1].(*widget.Check).SetChecked(true)                                           // exhibition
-	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(true) // scratched
+	row[1].(*fyne.Container).Objects[0].(*focusEntry).SetText("1")                    // after the Boat slot
+	row[2].(*widget.Check).SetChecked(true)                                           // exhibition
+	v.entryControls(11).(*fyne.Container).Objects[3].(*widget.Check).SetChecked(true) // scratched
 	if s := savedSettings(t, v); s.Seeds[12] != 1 || !s.Exhibition[12] || !s.Scratched[11] {
 		t.Errorf("marks not saved: seeds %v, exhibition %v, scratched %v", s.Seeds, s.Exhibition, s.Scratched)
 	}
@@ -841,7 +842,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"1 EXH", "SCR"}) {
 		t.Errorf("printed info rows = %q, want 12's seed and exhibition, 11 scratched", got)
 	}
-	v.entryControls(11).(*fyne.Container).Objects[2].(*widget.Check).SetChecked(false)
+	v.entryControls(11).(*fyne.Container).Objects[3].(*widget.Check).SetChecked(false)
 	if savedSettings(t, v).Scratched[11] {
 		t.Error("scratch not cleared")
 	}
@@ -989,7 +990,7 @@ func TestEventListFitsItsText(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
 	loadTestRegatta(t, v)
-	if sw := v.seedSplit.strut.MinSize().Width; sw < fyne.MeasureText("2 entries, 0 seeded", theme.TextSize(), fyne.TextStyle{Italic: true}).Width {
+	if sw := v.seedSplit.strut.MinSize().Width; sw < fyne.MeasureText("2 entries, 0 ranked", theme.TextSize(), fyne.TextStyle{Italic: true}).Width {
 		t.Errorf("entries list %v is narrower than its text", sw)
 	}
 }
@@ -2825,5 +2826,55 @@ func TestHSCAddRaceElsewhere(t *testing.T) {
 	}
 	if want := "Next: Fill From Heats... on #2 to add the 1st / Heat 2 places."; !v.edit.renumbered.Visible() || v.edit.renumbered.Text != want {
 		t.Errorf("note = %q (shown %v)", v.edit.renumbered.Text, v.edit.renumbered.Visible())
+	}
+}
+
+// The Entries tab's Boat column offers a letter only for a school with two
+// or more boats in the event, starting at RC's; a letter other than RC's is
+// saved, RC's own clears it; the draft prints it after the school.
+func TestHSCBoatColumn(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.loaded("998", hsc.Regatta{Name: "Boats", Events: []hsc.Event{{ID: 1, Class: "W-1x", Entries: []hsc.Entry{
+		{ID: 11, EventID: 1, School: "Lakeside Crew", Stroke: "A. Stone", Boat: "A"},
+		{ID: 12, EventID: 1, School: "Lakeside Crew", Stroke: "B. Rivers", Boat: "B"},
+		{ID: 13, EventID: 1, School: "Hillview", Stroke: "C. Marsh", Boat: "A"},
+	}}}})
+	var sels []*widget.Select
+	var walk func(o fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Select:
+			sels = append(sels, w)
+		case *fyne.Container:
+			for _, c := range w.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(v.seedSplit.detail.Content)
+	if len(sels) != 2 || sels[0].Selected != "A" || sels[1].Selected != "B" { // Hillview's only boat has none
+		t.Fatalf("boat selects = %d", len(sels))
+	}
+	sels[0].SetSelected("B")
+	if got := savedSettings(t, v).Boats; got[11] != "B" {
+		t.Errorf("saved boats = %v", got)
+	}
+	sels[0].SetSelected("A") // RC's letter again
+	if got := savedSettings(t, v).Boats; len(got) != 0 {
+		t.Errorf("RC's letter kept an override: %v", got)
+	}
+	sels[1].SetSelected("C")
+	v.split.SetSelected(common.HSCFlights)
+	v.preview()
+	var schools []string
+	for _, l := range v.draft.Races[0].Lanes[1:] {
+		if l.School != "" {
+			schools = append(schools, l.SchoolText())
+		}
+	}
+	sort.Strings(schools)
+	if !reflect.DeepEqual(schools, []string{"Hillview", "Lakeside Crew A", "Lakeside Crew C"}) {
+		t.Errorf("draft schools = %q", schools)
 	}
 }

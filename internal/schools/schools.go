@@ -53,8 +53,9 @@ type Match struct {
 
 var (
 	nonWord = regexp.MustCompile(`[^a-z0-9&]+`)
-	// A boat's letter or number, or its class, after the school's name.
-	reEntrySuffix = regexp.MustCompile(`\s+([A-D]|[1-4]V?|[WJ][1-8]|Junior)$`)
+	// A boat's letter (A-F, one per lane) or number, or its class, after
+	// the school's name.
+	reEntrySuffix = regexp.MustCompile(`\s+([A-F]|[1-4]V?|[WJ][1-8]|Junior)$`)
 	reClassSuffix = regexp.MustCompile(`\s*\(?\b([MW]-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*[x+]?)\)?$`)
 )
 

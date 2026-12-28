@@ -53,6 +53,10 @@ type Entry struct {
 	Stroke string `json:"stroke,omitempty"`
 	// Scratched is true for an entry RC marks scratched (status SCR).
 	Scratched bool `json:"scratched,omitempty"`
+	// Boat is the school's order of its boats in the event - "A" its best,
+	// then "B", "C" - from RC's seed field (not the coaches' ranking).
+	// Empty when RC has none.
+	Boat string `json:"boat,omitempty"`
 }
 
 // RC's JSON, read field by field: only what a heat sheet needs is decoded.
@@ -88,6 +92,7 @@ type rcEntry struct {
 	StatusCode     string `json:"statusCode"`
 	Composite      bool   `json:"composite"`
 	CompositeLabel string `json:"compositeLabel"`
+	Seed           string `json:"seed"` // the boat letter, A / B / C
 }
 
 // ParseRegatta reads RC's bulk regatta response (Client.Bulk) and the entries
@@ -146,6 +151,7 @@ func ParseRegatta(bulk json.RawMessage, entries ...json.RawMessage) (Regatta, er
 				School:    school,
 				Stroke:    StrokeName(x.Label),
 				Scratched: strings.EqualFold(x.StatusCode, "SCR") || strings.EqualFold(x.Status, "Scratched"),
+				Boat:      BoatLetter(x.Seed),
 			})
 		}
 	}

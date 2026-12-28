@@ -36,6 +36,8 @@ func TestMatch(t *testing.T) {
 		"snoopy  high":           {Name: "Snoopy High", School: "Snoopy High", Known: true},
 		"shs":                    {Name: "Snoopy High", School: "Snoopy High", Known: true},
 		"Snoopy A":               {Name: "Snoopy High A", School: "Snoopy High", Known: true},
+		"Snoopy High F":          {Name: "Snoopy High F", School: "Snoopy High", Known: true}, // a sixth boat
+		"Snoopy High G":          {Name: "Snoopy High G"},                                     // past six lanes
 		"Linus Academy (W-3-4+)": {Name: "Linus Academy W-3-4+", School: "Linus Academy", Known: true},
 		"B&B":                    {Name: "Beagle & Bird", School: "Beagle & Bird", Known: true},
 		"Woodstock School":       {Name: "Woodstock School"},

@@ -121,6 +121,9 @@ func (f *File) Build(list *schools.List, at time.Time) error {
 	races := append([]Race(nil), d.Races...)
 	for i := range races {
 		races[i].Time = ""
+		for l := range races[i].Lanes {
+			races[i].Lanes[l].Boat = "" // printed letters are worked out each time
+		}
 	}
 	notes := d.Notes
 	notes.UnusedTiming = nil // worked out again whenever the draft is timed
@@ -142,6 +145,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	if err := opts.validate(); err != nil {
 		return Draft{}, err
 	}
+	opts.letters = PrintedBoats(f.Regatta, opts.Boats)
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
 	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
 	for i := range d.Unplaced {
@@ -190,6 +194,7 @@ func (o Options) markEntry(l *Lane) {
 	if s, ok := o.Seeds[l.EntryID]; ok {
 		l.Info = strconv.Itoa(s)
 	}
+	l.Boat = o.letters[l.EntryID]
 	l.Exhibition = o.Exhibition[l.EntryID]
 	l.Scratched = o.Scratched[l.EntryID]
 }

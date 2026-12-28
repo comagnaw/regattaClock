@@ -31,7 +31,11 @@ type Settings struct {
 	Center       int         `json:"center,omitempty"`     // minutes; 0 uses DefaultCenter
 	Breaks       []Gap       `json:"breaks,omitempty"`
 	Centers      []Gap       `json:"centers,omitempty"` // center changes, each holding until the next
-	Seeds        map[int]int `json:"seeds,omitempty"`   // RC entry id -> seed
+	Seeds        map[int]int `json:"seeds,omitempty"`   // RC entry id -> coaches' ranking
+	// Boats are the HSC's boat letters (A, B, ...) by RC entry id, where
+	// they differ from RC's - a coach's accommodations can reorder a
+	// school's boats after entry.
+	Boats map[int]string `json:"boats,omitempty"`
 	// Exhibition and Scratched mark entries by RC entry id: racing for
 	// exhibition, or scratched by the HSC (RC's own scratches are left off
 	// the draft). They follow the boat wherever it is placed.
@@ -63,6 +67,7 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 	o := Options{
 		Schools:    list,
 		Seeds:      s.Seeds,
+		Boats:      s.Boats,
 		Exhibition: s.Exhibition,
 		Scratched:  s.Scratched,
 		Heats:      s.Split == SplitHeats,
