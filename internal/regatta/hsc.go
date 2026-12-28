@@ -101,7 +101,9 @@ type hscView struct {
 	petite     *widget.Check
 	firstStart *widget.Entry
 	center     *widget.Entry
-	schedule   *infoBand // the live schedule band
+	hotDock    *widget.Entry   // least minutes between races sharing a rower, cox or hull
+	hullList   *fyne.Container // the shared hulls, each with Remove
+	schedule   *infoBand       // the live schedule band
 	breaks     *gapRows
 	centers    *gapRows
 
@@ -126,6 +128,7 @@ type hscView struct {
 	draftFindTimer  *time.Timer       // the crew search waits for a pause in typing
 	draftFindLine   *canvas.Rectangle // outlines the crew search while it filters
 	draftLane       int               // the crew's lane chosen in draftRaceNum; 0 for none
+	hotRaces        map[int]bool      // races in a hot dock, for the cards
 	edit            *editBar
 	refitForm       func()         // re-sizes the open edit dialog to its content
 	filter          draftFilter    // the running list's class and crew filters
@@ -1010,6 +1013,9 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.firstStart.SetPlaceHolder(common.HSCFirstStartHint)
 	v.center = widget.NewEntry()
 	v.center.SetPlaceHolder(common.HSCCenterHint)
+	v.hotDock = widget.NewEntry()
+	v.hotDock.SetPlaceHolder(common.HSCHotDockHint)
+	v.hullList = container.NewVBox()
 
 	v.schedule = newInfoBand()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
@@ -1036,6 +1042,13 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		text.NoteWrapping(common.HSCTimesNote),
 		v.breaks.content(),
 		v.centers.content(),
+		widget.NewSeparator(),
+		text.BoldLabel(common.HSCAccommodationsLabel),
+		widget.NewForm(widget.NewFormItem(common.HSCHotDockLabel, v.hotDock)),
+		text.NoteWrapping(common.HSCAccommodationsNote),
+		text.BoldLabel(common.HSCHullsLabel),
+		v.hullList,
+		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
 	)))
 	return v.schedule.parent
 }
@@ -1047,7 +1060,7 @@ func (v *hscView) loadFormatFields() {
 		return
 	}
 	v.split.OnChanged, v.petite.OnChanged = nil, nil
-	v.firstStart.OnChanged, v.center.OnChanged = nil, nil
+	v.firstStart.OnChanged, v.center.OnChanged, v.hotDock.OnChanged = nil, nil, nil
 
 	s := v.settings
 	v.split.SetSelected(splitLabel(s.Split))
@@ -1059,6 +1072,12 @@ func (v *hscView) loadFormatFields() {
 		center = strconv.Itoa(s.Center)
 	}
 	v.center.SetText(center)
+	hot := ""
+	if s.HotDock > 0 {
+		hot = strconv.Itoa(s.HotDock)
+	}
+	v.hotDock.SetText(hot)
+	v.fillHulls()
 	v.breaks.set(s.Breaks)
 	v.centers.set(s.Centers)
 
@@ -1066,6 +1085,7 @@ func (v *hscView) loadFormatFields() {
 	v.petite.OnChanged = v.onPetite
 	v.firstStart.OnChanged = v.onFirstStart
 	v.center.OnChanged = v.onCenter
+	v.hotDock.OnChanged = v.onHotDock
 	v.refreshSchedule()
 }
 
@@ -1244,6 +1264,96 @@ func (v *hscView) onPetite(on bool) {
 func (v *hscView) onFirstStart(t string) {
 	v.settings.FirstStart = strings.TrimSpace(t)
 	v.save()
+}
+
+// onHotDock saves the hot-dock gap; blank or not a number uses the default.
+func (v *hscView) onHotDock(t string) {
+	n, err := strconv.Atoi(strings.TrimSpace(t))
+	if err != nil || n < 1 {
+		n = 0
+	}
+	v.settings.HotDock = n
+	v.save()
+}
+
+// crewChoices lists the regatta's racing crews for a picker, in event
+// order: "M-1x - Lakeside Crew B - A. Stone", with each one's entry id.
+func (v *hscView) crewChoices() (titles []string, ids []int) {
+	if v.regatta == nil {
+		return nil, nil
+	}
+	letters := hsc.PrintedBoats(*v.regatta, v.settings.Boats)
+	for _, ev := range v.regatta.Events {
+		for _, e := range sortedEntries(ev.Entries, v.sheetSchool) {
+			if e.Scratched {
+				continue
+			}
+			school := hsc.Lane{School: v.sheetSchool(e.School), Boat: letters[e.ID]}.SchoolText()
+			titles = append(titles, strings.Join([]string{ev.Class, school, e.Stroke}, " - "))
+			ids = append(ids, e.ID)
+		}
+	}
+	return titles, ids
+}
+
+// fillHulls lists the shared hulls, each with a Remove button.
+func (v *hscView) fillHulls() {
+	if v.hullList == nil {
+		return
+	}
+	v.hullList.RemoveAll()
+	titles, ids := v.crewChoices()
+	name := map[int]string{}
+	for i, id := range ids {
+		name[id] = titles[i]
+	}
+	if len(v.settings.Hulls) == 0 {
+		v.hullList.Add(text.Note(common.HSCHullsNone))
+	}
+	for i, h := range v.settings.Hulls {
+		i := i
+		remove := widget.NewButtonWithIcon("", theme.DeleteIcon(), func() {
+			v.settings.Hulls = append(v.settings.Hulls[:i:i], v.settings.Hulls[i+1:]...)
+			v.save()
+			v.fillHulls()
+		})
+		v.hullList.Add(container.NewBorder(nil, nil, nil, remove,
+			text.Truncating(name[h.A]+"   +   "+name[h.B])))
+	}
+	v.hullList.Refresh()
+}
+
+// addHull asks for two crews that share a hull.
+func (v *hscView) addHull() {
+	titles, ids := v.crewChoices()
+	if len(ids) < 2 {
+		return
+	}
+	a, b := newRaceSelect(titles, nil), newRaceSelect(titles, nil)
+	a.SetSelectedIndex(0)
+	b.SetSelectedIndex(1)
+	v.form(common.HSCHullTitle, []*widget.FormItem{
+		widget.NewFormItem(common.HSCHullFirst, a),
+		widget.NewFormItem(common.HSCHullSecond, b),
+	}, func() {
+		v.doAddHull(ids[a.SelectedIndex()], ids[b.SelectedIndex()])
+	})
+}
+
+// doAddHull records that crews x and y share a hull, once.
+func (v *hscView) doAddHull(x, y int) {
+	if x == y {
+		dialog.ShowInformation(common.HSCHullTitle, common.HSCHullSame, v.r.window)
+		return
+	}
+	for _, h := range v.settings.Hulls {
+		if (h.A == x && h.B == y) || (h.A == y && h.B == x) {
+			return
+		}
+	}
+	v.settings.Hulls = append(v.settings.Hulls, hsc.HullPair{A: x, B: y})
+	v.save()
+	v.fillHulls()
 }
 
 func (v *hscView) onCenter(t string) {
@@ -1452,8 +1562,11 @@ func (v *hscView) setRaceFilter(f draftFilter) {
 // fillDraft fills the running list, keeping the race and crew chosen if
 // they are still shown, or else choosing the first race shown.
 func (v *hscView) fillDraft() {
-	v.draftRows, v.draftRefs = nil, nil
+	v.draftRows, v.draftRefs, v.hotRaces = nil, nil, map[int]bool{}
 	if v.draft != nil {
+		for _, h := range v.draft.Notes.HotDocks {
+			v.hotRaces[h.First], v.hotRaces[h.Second] = true, true
+		}
 		v.draftRows = v.filter.filterRows(raceOrderRows(v.draft))
 		v.draftRefs = progressionRefs(v.draft.Races)
 	}
@@ -1536,6 +1649,7 @@ type raceCard struct {
 	onHeadDrag func(race int, pos fyne.Position)
 	barAfter   int                    // for a break strip, the race before it
 	found      func(hsc.Lane) bool    // a crew the crew search matches, drawn in colour
+	hot        map[int]bool           // races in a hot dock: their number in amber
 	frame      *eventFrame            // this card\'s part of the chosen event's box
 	run        eventRun               // how the card sits in a run of the event's races
 	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
@@ -1571,6 +1685,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 				c.drop = v.drag.target
 				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
 				c.found = v.filter.laneFound
+				c.hot = v.hotRaces
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -1758,6 +1873,14 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	r := row.race
 	c.raceNum = r.Number
 	c.num.SetText(strconv.Itoa(r.Number))
+	imp := widget.MediumImportance
+	if c.hot[r.Number] {
+		imp = widget.WarningImportance
+	}
+	if c.num.Importance != imp {
+		c.num.Importance = imp
+		c.num.Refresh()
+	}
 	c.time.SetText(raceTime(*r))
 	c.info[0].SetText(r.Class)
 	c.info[1].SetText(r.Flight)

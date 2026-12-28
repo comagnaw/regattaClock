@@ -2940,3 +2940,65 @@ func TestHSCSideBySide(t *testing.T) {
 		}
 	}
 }
+
+// A rower in two crews whose races start closer than the hot-dock gap:
+// the band lists the pair, the race number is amber, and the edit bar
+// names the other race. A shorter gap clears it; shared hulls are added
+// and removed on Format & Times.
+func TestHSCHotDock(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.loaded("997", hsc.Regatta{Name: "Docks", Events: []hsc.Event{
+		{ID: 1, Class: "M-1x", Entries: []hsc.Entry{
+			{ID: 11, EventID: 1, School: "Lakeside Crew", Stroke: "A. Stone", Crew: []int{7}},
+			{ID: 12, EventID: 1, School: "Hillview", Stroke: "B. Rivers", Crew: []int{8}},
+		}},
+		{ID: 2, Class: "M-2x", Entries: []hsc.Entry{{ID: 21, EventID: 2, School: "Lakeside Crew", Stroke: "C. Marsh", Crew: []int{7, 9}}}},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	if !reflect.DeepEqual(v.draft.Notes.HotDocks, []hsc.HotDock{{First: 1, Second: 2, Minutes: 7}}) {
+		t.Fatalf("hot docks = %+v", v.draft.Notes.HotDocks)
+	}
+	found := false
+	for _, c := range draftTable(v.draft) {
+		found = found || c == (bandCol{common.HSCNoteHotDock, "1", "#1/#2"})
+	}
+	if !found {
+		t.Errorf("band = %v", draftTable(v.draft))
+	}
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	if v.draftCards[o].num.Importance != widget.WarningImportance {
+		t.Error("race 1's number isn't amber")
+	}
+	v.selectLane(1, 0)
+	if !strings.HasPrefix(v.edit.raceNote.Text, "Hot dock: #2 (7 min)") || v.edit.raceNote.Importance != widget.WarningImportance {
+		t.Errorf("edit bar = %q", v.edit.raceNote.Text)
+	}
+	v.hotDock.SetText("5")
+	v.preview()
+	if len(v.draft.Notes.HotDocks) != 0 || savedSettings(t, v).HotDock != 5 {
+		t.Errorf("a 5-minute gap: %+v", v.draft.Notes.HotDocks)
+	}
+
+	// Shared hulls: picked, saved, listed and removed.
+	v.addHull()
+	pick := dialogWidgets[*raceSelect](t, v)
+	pick[0].SetSelectedIndex(0) // M-1x Hillview (schools in order)
+	pick[1].SetSelectedIndex(2) // M-2x Lakeside
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	if got := savedSettings(t, v).Hulls; !reflect.DeepEqual(got, []hsc.HullPair{{A: 12, B: 21}}) {
+		t.Fatalf("hulls = %+v", got)
+	}
+	v.doAddHull(21, 12) // the same pair again
+	if len(v.settings.Hulls) != 1 {
+		t.Errorf("a pair added twice: %+v", v.settings.Hulls)
+	}
+	row := v.hullList.Objects[0].(*fyne.Container)
+	test.Tap(row.Objects[1].(*widget.Button))
+	if got := savedSettings(t, v).Hulls; len(got) != 0 {
+		t.Errorf("after Remove: %+v", got)
+	}
+}

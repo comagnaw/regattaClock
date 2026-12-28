@@ -893,6 +893,11 @@ func draftTable(d *hsc.Draft) []bandCol {
 	add(common.HSCNoteUnknownSeeds, len(n.UnknownSeeds), common.HSCNoteIgnored)
 	add(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), raceList(n.SingleBoatRaces))
 	add(common.HSCNoteSideBySide, len(n.SideBySide), raceList(n.SideBySide))
+	var pairs []string
+	for _, h := range n.HotDocks {
+		pairs = append(pairs, fmt.Sprintf(common.HSCHotDockPairFormat, h.First, h.Second))
+	}
+	add(common.HSCNoteHotDock, len(n.HotDocks), shortList(pairs, bandListMax))
 	add(common.HSCNoteBeyond, len(n.BeyondProgression), shortList(n.BeyondProgression, bandListMax))
 	add(common.HSCNoteUnusedTiming, len(n.UnusedTiming), raceList(n.UnusedTiming))
 	if len(cols) == 2 {

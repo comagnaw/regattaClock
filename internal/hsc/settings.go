@@ -39,6 +39,12 @@ type Settings struct {
 	// Draw is the random draw that orders unranked boats; 0 until the
 	// first build sets one. Redraw sets a new one.
 	Draw int64 `json:"draw,omitempty"`
+	// HotDock is the least time, in minutes, between two races that share
+	// a rower, coxswain or hull; 0 uses DefaultHotDock.
+	HotDock int `json:"hotDock,omitempty"`
+	// Hulls are pairs of entries sharing a boat (hull), by RC entry id:
+	// coaches say so in their accommodations; RC doesn't know.
+	Hulls []HullPair `json:"hulls,omitempty"`
 	// Exhibition and Scratched mark entries by RC entry id: racing for
 	// exhibition, or scratched by the HSC (RC's own scratches are left off
 	// the draft). They follow the boat wherever it is placed.
@@ -50,6 +56,23 @@ type Settings struct {
 type Gap struct {
 	After   int `json:"after"`
 	Minutes int `json:"minutes"`
+}
+
+// HullPair is two entries sharing a hull.
+type HullPair struct {
+	A int `json:"a"`
+	B int `json:"b"`
+}
+
+// DefaultHotDock is the hot-dock gap, in minutes, until the HSC sets one.
+const DefaultHotDock = 30
+
+// HotDockMinutes is the hot-dock gap in force: HotDock, or DefaultHotDock.
+func (s Settings) HotDockMinutes() int {
+	if s.HotDock <= 0 {
+		return DefaultHotDock
+	}
+	return s.HotDock
 }
 
 // CenterMinutes is the standard center in force: Center, or DefaultCenter
@@ -72,6 +95,8 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		Seeds:      s.Seeds,
 		Boats:      s.Boats,
 		Draw:       s.Draw,
+		HotDock:    time.Duration(s.HotDockMinutes()) * time.Minute,
+		Hulls:      s.Hulls,
 		Exhibition: s.Exhibition,
 		Scratched:  s.Scratched,
 		Heats:      s.Split == SplitHeats,

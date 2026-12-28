@@ -828,7 +828,17 @@ stays, noted.
 - The random draw avoids it for unranked boats where it can, redrawing
   those boats only.
 
-**D. Accommodations, feeding the hot-dock warnings.**
+**D. Accommodations, feeding the hot-dock warnings.** *Built (2026-12-28,
+PoC branch).* Each entry keeps its rowers' and coxswain's RC participant
+ids (coaches aside; ids only, no names). Format & Times has an
+**Accommodations** section: the **hot dock** gap (30 minutes until the
+HSC sets one - question 5) and **Shared hulls**, pairs of crews picked from
+the regatta's crews. A pair of races closer than the gap that shares a
+person or a hull is a hot dock: the Draft band lists the pairs ("#1/#2"),
+the race numbers turn amber, and the edit bar names the other race and the
+minutes between them. The gap is measured between starts, from the race
+times, or from the centers and breaks when the draft has no first start.
+At Al Urquia, 76 people are in two or more crews.
 
 - **Double rowing or coxing:** RegattaCentral lists each crew's
   participants by id, so the app finds a person entered in two crews and

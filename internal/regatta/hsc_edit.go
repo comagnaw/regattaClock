@@ -122,7 +122,19 @@ func (v *hscView) refreshEditBar() {
 	if e == nil {
 		return
 	}
-	if v.file == nil {
+	// The rows show once a draft is open. Showing or hiding them changes
+	// the bar's height, so the tab is laid out again - or the bar would
+	// overlap the filter row under it.
+	open := v.file != nil
+	if open != e.root.Objects[0].Visible() {
+		defer func() {
+			e.root.Refresh()
+			if v.draftBand != nil && v.draftBand.parent != nil {
+				v.draftBand.parent.Refresh()
+			}
+		}()
+	}
+	if !open {
 		for _, o := range e.root.Objects[:2] {
 			o.Hide()
 		}
@@ -156,6 +168,7 @@ func (v *hscView) refreshEditBar() {
 	switch {
 	case race == nil:
 		e.raceTag.SetText(common.HSCTagRace)
+		e.raceNote.Importance = widget.MediumImportance
 		e.raceNote.SetText(common.HSCEditPickRace)
 		if v.filter.on() {
 			e.raceNote.SetText(common.HSCFilterMoveNote)
@@ -163,6 +176,12 @@ func (v *hscView) refreshEditBar() {
 	default:
 		e.raceTag.SetText(fmt.Sprintf("%s #%d", common.HSCTagRace, race.Number))
 		e.raceNote.SetText(raceRule(*race, v.draftRefs))
+		e.raceNote.Importance = widget.MediumImportance
+		if hot := hotDockText(v.draft, race.Number); hot != "" {
+			e.raceNote.SetText(strings.TrimSpace(hot + "   " + e.raceNote.Text))
+			e.raceNote.Importance = widget.WarningImportance
+		}
+		e.raceNote.Refresh()
 	}
 	for _, b := range e.race {
 		enable(b, race != nil)
@@ -867,4 +886,30 @@ func (t *tapCell) Tapped(*fyne.PointEvent) {
 	if t.onTap != nil {
 		t.onTap()
 	}
+}
+
+// hotDockText says which races are too close to race n for a rower, cox
+// or hull they share: "Hot dock: #15 (12 min)", one after another.
+func hotDockText(d *hsc.Draft, n int) string {
+	if d == nil {
+		return ""
+	}
+	var parts []string
+	for _, h := range d.Notes.HotDocks {
+		other := 0
+		switch n {
+		case h.First:
+			other = h.Second
+		case h.Second:
+			other = h.First
+		default:
+			continue
+		}
+		format := common.HSCHotDockWithFormat
+		if h.Hull {
+			format = common.HSCHotDockHullFormat
+		}
+		parts = append(parts, fmt.Sprintf(format, other, h.Minutes))
+	}
+	return strings.Join(parts, ",  ")
 }
