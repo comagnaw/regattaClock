@@ -883,6 +883,10 @@ Still open:
    | --- | --- | --- | --- | --- | --- |
    | empty | 2nd Heat 2 | 1st Heat 1 | 1st Heat 2 | 2nd Heat 1 | 3rd Heat 2 |
 
+   *Advancement (author, 2026-12-28):* a heat advances at most 3 - a heat
+   of 4 or more boats advances 3, and the 3-boat heat of a 7-boat event
+   advances 2, as the app does. What is still open is the lanes:
+
    To check: on a past 7-boat event raced in heats, which lanes did the
    five finalists take? If the RD's sheet centred them (lanes 2-6, or a
    different order - say 1st Heat 2 in lane 3), the app should match it.
