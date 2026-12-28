@@ -219,6 +219,10 @@ type Notes struct {
 	// boat. The RD usually merges such an event into a compatible race; the
 	// draft leaves that to them.
 	SingleBoatRaces []int `json:"singleBoatRaces,omitempty"`
+	// SideBySide are the numbers of races with two boats of one school in
+	// adjacent lanes - crews that practise together, which the RD may want
+	// apart. Worked out each time the draft is made.
+	SideBySide []int `json:"-"`
 	// BeyondProgression are events racing heats with more boats than the
 	// progression reference covers (24): their heats have no advance rule
 	// and no later rounds. Boat classes, in RC's event order.
@@ -330,6 +334,11 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			r, ln := seat(i, races)
 			block[r].Lanes[ln] = lane
 		}
+		ptrs := make([]*Race, len(block))
+		for k := range block {
+			ptrs[k] = &block[k]
+		}
+		separate(ptrs, rankedSet(order[:ranked]))
 		d.Races = append(d.Races, block...)
 
 		if progresses {
@@ -349,6 +358,9 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		d.Races[i].Number = i + 1
 		if i < firstRound && d.Races[i].Boats() == 1 {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, d.Races[i].Number)
+		}
+		if len(d.Races[i].SideBySide()) > 0 {
+			d.Notes.SideBySide = append(d.Notes.SideBySide, d.Races[i].Number)
 		}
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)

@@ -133,3 +133,86 @@ func TestDraw(t *testing.T) {
 		t.Errorf("a new draw gave the same order: %v", c)
 	}
 }
+
+// withSeparation turns the separation of crews that practise together back
+// on for a test (the package's tests run without it).
+func withSeparation(t *testing.T) {
+	saved := separate
+	separate = separateSchools
+	t.Cleanup(func() { separate = saved })
+}
+
+// SideBySide finds two racing boats of one school in adjacent lanes; a
+// scratched boat or a placeholder doesn't count.
+func TestSideBySide(t *testing.T) {
+	var r Race
+	r.Lanes[2] = Lane{EntryID: 1, School: "Lakeside"}
+	r.Lanes[3] = Lane{EntryID: 2, School: "Lakeside"}
+	r.Lanes[4] = Lane{EntryID: 3, School: "Hillview"}
+	r.Lanes[5] = Lane{EntryID: 4, School: "Hillview", Scratched: true}
+	if got := r.SideBySide(); !reflect.DeepEqual(got, []int{2}) {
+		t.Errorf("side by side = %v, want [2]", got)
+	}
+	r.Lanes[5] = Lane{School: "1st", Info: "Heat 1", Placeholder: true}
+	if got := r.SideBySide(); !reflect.DeepEqual(got, []int{2}) {
+		t.Errorf("with a placeholder = %v", got)
+	}
+}
+
+// Unranked boats are swapped so no two of one school race side by side;
+// ranked boats stay where the tables put them, and a pair the ranking
+// forces is noted for the RD.
+func TestSeparateSchools(t *testing.T) {
+	withSeparation(t)
+	// Eight boats of two schools in flights: the snake puts each school
+	// side by side; the unranked are swapped apart.
+	d, err := Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range d.Races {
+		if got := r.SideBySide(); len(got) != 0 {
+			t.Errorf("race %d still side by side at %v: %v", r.Number, got, laneIDs(r))
+		}
+	}
+	if len(d.Notes.SideBySide) != 0 {
+		t.Errorf("noted = %v", d.Notes.SideBySide)
+	}
+
+	// All ranked: nothing moves, and the pairs are noted.
+	ranks := map[int]int{}
+	for i := 1; i <= 8; i++ {
+		ranks[100+i] = i
+	}
+	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: ranks})
+	if got, want := laneIDs(d.Races[0]), [Lanes]int{0, 105, 101, 104, 108, 0}; got != want {
+		t.Errorf("ranked race 1 = %v, want the table's %v", got, want)
+	}
+	if !reflect.DeepEqual(d.Notes.SideBySide, []int{1, 2}) {
+		t.Errorf("noted = %v, want both races", d.Notes.SideBySide)
+	}
+
+	// Some ranked: they keep their table places; the unranked move round
+	// them.
+	d, _ = Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Seeds: map[int]int{101: 1, 102: 2}})
+	if d.Races[0].Lanes[3].EntryID != 101 || d.Races[1].Lanes[3].EntryID != 102 {
+		t.Errorf("ranked boats moved: %v / %v", laneIDs(d.Races[0]), laneIDs(d.Races[1]))
+	}
+}
+
+// The placed draft notes races with two boats of one school side by side,
+// and a hand edit that parts them clears the note.
+func TestSideBySideNotedAfterAnEdit(t *testing.T) {
+	f := builtFile(t) // no separation in tests: races 1-3 each have a pair
+	if d := mustDraft(t, f); !reflect.DeepEqual(d.Notes.SideBySide, []int{1, 2, 3}) {
+		t.Fatalf("noted = %v", d.Notes.SideBySide)
+	}
+	// Race 3: 203 (Lakeside) in lane 2 beside 201 (Lakeside) in lane 3;
+	// moved out to lane 6.
+	if err := f.MoveBoat(Spot{3, 2}, Spot{3, 6}); err != nil {
+		t.Fatal(err)
+	}
+	if d := mustDraft(t, f); !reflect.DeepEqual(d.Notes.SideBySide, []int{1, 2}) {
+		t.Errorf("after parting race 3 = %v", d.Notes.SideBySide)
+	}
+}

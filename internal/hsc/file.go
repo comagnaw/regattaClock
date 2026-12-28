@@ -127,6 +127,7 @@ func (f *File) Build(list *schools.List, at time.Time) error {
 	}
 	notes := d.Notes
 	notes.UnusedTiming = nil // worked out again whenever the draft is timed
+	notes.SideBySide = nil   // worked out again whenever the draft is made
 	f.Placed = &Placement{Built: at, Races: races, Notes: notes}
 	return nil
 }
@@ -160,6 +161,9 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		}
 		if r := d.Races[i]; r.Boats() == 1 && !r.hasPlaceholder() {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, r.Number)
+		}
+		if len(d.Races[i].SideBySide()) > 0 {
+			d.Notes.SideBySide = append(d.Notes.SideBySide, d.Races[i].Number)
 		}
 	}
 	// A boat racing in another event's race carries its own event's class.

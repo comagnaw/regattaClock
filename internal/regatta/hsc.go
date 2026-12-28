@@ -1786,9 +1786,19 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	// switch; the heading's light band is the same in both themes.
 	// The chosen crew's lane is outlined: yellow on the dark theme, where
 	// the accent blue is lost on the list's blue selection.
+	// Two boats of one school side by side are outlined in amber, the
+	// band's Side by Side note.
+	apart := map[int]bool{}
+	for _, l := range r.SideBySide() {
+		apart[l], apart[l+1] = true, true
+	}
 	for i, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 		line.StrokeWidth = 1
+		if apart[i%hsc.Lanes+1] {
+			line.StrokeColor = uitheme.Color(theme.ColorNameWarning)
+			line.StrokeWidth = 2
+		}
 		if sel.Race == r.Number && i%hsc.Lanes == sel.Lane-1 {
 			line.StrokeColor = uitheme.ChosenOutline()
 			line.StrokeWidth = 2

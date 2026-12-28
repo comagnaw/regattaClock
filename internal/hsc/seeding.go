@@ -79,3 +79,113 @@ func seat(i, races int) (race, lane int) {
 	}
 	return pos, laneOrder[round]
 }
+
+// Crews that practise together - two boats of one school - shouldn't race
+// in adjacent lanes; the reference leaves moving them to the RD. The app
+// warns (Race.SideBySide, Notes.SideBySide) and, when it deals, swaps
+// unranked boats to avoid it where it can (separateSchools). Ranked boats
+// stay where their ranking puts them.
+
+// SideBySide is the lanes of race r whose boat has a boat of the same
+// school in the next lane: for each such pair, the lower lane. Scratched
+// boats and placeholders don't count.
+func (r Race) SideBySide() []int {
+	var out []int
+	for lane := 1; lane < Lanes; lane++ {
+		a, b := r.Lanes[lane], r.Lanes[lane+1]
+		if racing(a) && racing(b) && a.School == b.School {
+			out = append(out, lane)
+		}
+	}
+	return out
+}
+
+// racing reports whether a lane holds a boat that races.
+func racing(l Lane) bool {
+	return l.EntryID != 0 && !l.Placeholder && !l.Scratched && l.School != ""
+}
+
+// sideBySide counts the adjacent same-school pairs in races.
+func sideBySide(races []*Race) int {
+	n := 0
+	for _, r := range races {
+		n += len(r.SideBySide())
+	}
+	return n
+}
+
+// separate keeps an event's crews that practise together apart:
+// separateSchools. The package's tests turn it off, so a layout can be read
+// off a fixture that alternates two schools; TestSeparateSchools covers it.
+var separate = separateSchools
+
+// separateSchools swaps unranked boats among an event's races until no two
+// boats of one school sit side by side, or no swap of an unranked boat
+// makes it better. Ranked boats never move. The swaps follow the draw's
+// placement, so the same draw always gives the same sheet.
+func separateSchools(races []*Race, ranked map[int]bool) {
+	type spot struct{ race, lane int }
+	var spots []spot
+	for ri, r := range races {
+		for lane := 1; lane <= Lanes; lane++ {
+			if l := r.Lanes[lane]; l.EntryID != 0 && !ranked[l.EntryID] {
+				spots = append(spots, spot{ri, lane})
+			}
+		}
+	}
+	swap := func(a, b spot) {
+		la, lb := &races[a.race].Lanes[a.lane], &races[b.race].Lanes[b.lane]
+		*la, *lb = *lb, *la
+	}
+	for range Lanes * len(races) { // each pass removes at least one pair
+		cur := sideBySide(races)
+		if cur == 0 {
+			return
+		}
+		improved := false
+	search:
+		for _, a := range spots {
+			if !clashes(*races[a.race], a.lane) {
+				continue
+			}
+			for _, b := range spots {
+				if a == b {
+					continue
+				}
+				swap(a, b)
+				if sideBySide(races) < cur {
+					improved = true
+					break search
+				}
+				swap(a, b)
+			}
+		}
+		if !improved {
+			return
+		}
+	}
+}
+
+// clashes reports whether the boat in lane has a boat of its school beside
+// it.
+func clashes(r Race, lane int) bool {
+	l := r.Lanes[lane]
+	if !racing(l) {
+		return false
+	}
+	for _, n := range []int{lane - 1, lane + 1} {
+		if n >= 1 && n <= Lanes && racing(r.Lanes[n]) && r.Lanes[n].School == l.School {
+			return true
+		}
+	}
+	return false
+}
+
+// rankedSet is ids as a set.
+func rankedSet(ids []int) map[int]bool {
+	out := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
+}

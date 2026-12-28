@@ -2913,3 +2913,30 @@ func TestHSCRedraw(t *testing.T) {
 		t.Errorf("after confirming: draw %d, built %v", got, v.file.Placed != nil)
 	}
 }
+
+// Two boats of one school side by side: the band lists the race, and the
+// card outlines both lanes in amber.
+func TestHSCSideBySide(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1: 11 Lakeside lane 3; race 2: 21 Lakeside lane 3
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 2, Lane: 4})
+	v.selectLane(1, 0) // the moved crew's chosen outline would cover lane 4's
+	found := false
+	for _, c := range draftTable(v.draft) {
+		if c == (bandCol{common.HSCNoteSideBySide, "1", "#2"}) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("band = %v", draftTable(v.draft))
+	}
+	o := v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(2, o) // race 1, the break, race 2
+	c := v.draftCards[o]
+	warn := uitheme.Color(theme.ColorNameWarning)
+	for lane := 1; lane <= hsc.Lanes; lane++ {
+		line := c.lines[lane-1] // the school row
+		if amber := line.StrokeColor == warn; amber != (lane == 3 || lane == 4) {
+			t.Errorf("lane %d amber = %v", lane, amber)
+		}
+	}
+}

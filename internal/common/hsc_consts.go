@@ -281,6 +281,7 @@ const (
 	HSCNoteUnknownSeeds   = "Old Rankings"
 	HSCNoteIgnored        = "ignored"
 	HSCNoteSingleBoat     = "One-Boat Races"
+	HSCNoteSideBySide     = "Side by Side"
 	HSCNoteBeyond         = "Over 24 Entries"
 	HSCNoteUnusedTiming   = "Timing Ignored"
 	HSCNotesTitle         = "Notes"
@@ -331,6 +332,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCBuildButton, "Places every crew into races from the RC download, the format and the rankings. After this, the draft keeps its placement and you edit it by hand."},
 		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - it offers to save a copy of the draft first, to go back to from Draft Copies... on the RegattaCentral tab."},
 		{HSCExportButton, "Writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file; the draft itself is not changed."},
+		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber, and their races listed in the band above. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},
 		{HSCDraftFindPlaceholder, "Above the lanes: shows only the races with a crew whose school or stroke has all the words you type - say a school's races, for a coach. Works with the Race filter."},

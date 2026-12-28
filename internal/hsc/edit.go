@@ -297,6 +297,11 @@ func (f *File) RedealEvent(eventID int) error {
 		r, ln := seat(i, len(races))
 		f.Placed.Races[races[r]].Lanes[ln] = byID[id]
 	}
+	ptrs := make([]*Race, len(races))
+	for k, i := range races {
+		ptrs[k] = &f.Placed.Races[i]
+	}
+	separate(ptrs, rankedSet(order[:ranked]))
 	return nil
 }
 
