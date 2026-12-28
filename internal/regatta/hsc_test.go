@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -2334,26 +2333,37 @@ func TestHSCSaveCopy(t *testing.T) {
 	}
 }
 
-// A rebuild saves a copy first unless unticked: the copy holds the draft
-// from before the rebuild, hand edits and all.
+// A Start Over with unsaved work offers to keep the draft first, as
+// "Before last start over" - one name, replaced each time - unless
+// unticked: it holds the draft from before, hand edits and all.
 func TestHSCRebuildSavesCopy(t *testing.T) {
 	_, v := draftEditWindow(t)
-	now = func() time.Time { return time.Date(2026, 12, 26, 15, 0, 0, 0, time.Local) }
-	t.Cleanup(func() { now = time.Now })
+	path := filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, common.HSCCopyRebuildName))
 	v.doAddRace(2, "M-2x", "Extra") // three races
 	v.confirmRebuild()
 	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
 	if len(v.file.Placed.Races) != 2 {
 		t.Fatalf("rebuilt draft has %d races", len(v.file.Placed.Races))
 	}
-	name := fmt.Sprintf(common.HSCCopyRebuildFormat, now().Format(common.HSCCopyWhenFormat))
-	c, err := hsc.LoadFile(filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, name)))
-	if err != nil || len(c.Placed.Races) != 3 {
-		t.Fatalf("pre-rebuild copy: %v, %v", c, err)
+	if c, err := hsc.LoadFile(path); err != nil || len(c.Placed.Races) != 3 {
+		t.Fatalf("pre-rebuild version: %v, %v", c, err)
 	}
 
-	// Unticked: no copy.
-	now = func() time.Time { return time.Date(2026, 12, 26, 16, 0, 0, 0, time.Local) }
+	// Again: the same name is replaced, not added to.
+	v.doAddRace(2, "M-2x", "Extra")
+	v.doAddRace(3, "M-2x", "Extra 2") // four races
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if c, err := hsc.LoadFile(path); err != nil || len(c.Placed.Races) != 4 {
+		t.Errorf("second pre-rebuild version: %v", err)
+	}
+	if n := versionCount(t, v); n != 1 {
+		t.Errorf("versions = %d, want the one, replaced", n)
+	}
+
+	// Unticked: nothing saved.
+	_ = os.Remove(path)
+	v.doAddRace(2, "M-2x", "Extra")
 	v.confirmRebuild()
 	for _, c := range dialogWidgets[*widget.Check](t, v) {
 		if c.Text == common.HSCCopyFirst {
@@ -2361,26 +2371,43 @@ func TestHSCRebuildSavesCopy(t *testing.T) {
 		}
 	}
 	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	name = fmt.Sprintf(common.HSCCopyRebuildFormat, now().Format(common.HSCCopyWhenFormat))
-	if _, err := os.Stat(filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, name))); err == nil {
-		t.Error("a copy was saved with the box unticked")
+	if _, err := os.Stat(path); err == nil {
+		t.Error("a version was saved with the box unticked")
 	}
 }
 
-// Versions... lists the versions, newest first; Restore saves the draft as
-// a version, then makes the version the draft - everything but the export
-// history - and the version itself is unchanged.
+// versionCount is how many versions the open draft has in its folder.
+func versionCount(t *testing.T, v *hscView) int {
+	t.Helper()
+	drafts, err := hsc.RegattaDrafts(filepath.Dir(v.filePath), v.file.RegattaID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, d := range drafts {
+		if d.Copy != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// Versions... lists the versions; Restore makes one the draft - everything
+// but the export history - and the version itself is unchanged. Hopping
+// between saved versions leaves no extra files; unsaved work is offered a
+// "Before last restore"; Delete removes a version.
 func TestHSCVersions(t *testing.T) {
 	_, v := draftEditWindow(t)
 	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
 	t.Cleanup(func() { now = time.Now })
+	dir := filepath.Dir(v.filePath)
 	original := v.filePath
+	verPath := func(name string) string { return filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, name)) }
 	id := v.file.Placed.Races[0].Lanes[3].EntryID
+	v.saveCopy("One", false)
 	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
 	v.saveCopy("Two", false)
 	v.export() // v1, from the draft
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm)) // saves "Before start over ..."
 
 	v.showVersions()
 	var lines []string
@@ -2388,13 +2415,25 @@ func TestHSCVersions(t *testing.T) {
 		lines = append(lines, l.Text)
 	}
 	joined := strings.Join(lines, " | ")
-	if !strings.Contains(joined, "Two - saved Dec 26 14:30, 2 races") || !strings.Contains(joined, "Before start over Dec 26 14:30") {
+	if !strings.Contains(joined, "Two - saved Dec 26 14:30, 2 races") || !strings.Contains(joined, "One - saved") {
 		t.Errorf("versions = %q", joined)
 	}
 	if strings.Contains(joined, "The draft - saved") {
 		t.Error("the draft itself is listed as a version")
 	}
-	v.restoreVersion(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
+
+	// Nothing unsaved: Restore asks without the box, and saves nothing.
+	v.confirmRestore(verPath("One"), "One")
+	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
+		t.Error("the keep box is offered with nothing unsaved")
+	}
+	test.Tap(dialogButton(t, v, common.HSCRestoreButton))
+	v.restoreVersion(verPath("Two"), false)
+	v.restoreVersion(verPath("One"), false)
+	if n := versionCount(t, v); n != 2 {
+		t.Errorf("hopping between versions left %d versions, want 2", n)
+	}
+	v.restoreVersion(verPath("Two"), false)
 	if v.filePath != original || v.file.Copy != "" || v.file.Restored != "Two" {
 		t.Fatalf("after restore: %s copy %q restored %q", v.filePath, v.file.Copy, v.file.Restored)
 	}
@@ -2404,29 +2443,30 @@ func TestHSCVersions(t *testing.T) {
 	if len(v.file.Exports) != 1 || !strings.Contains(v.barState.Text, "restored from Two") {
 		t.Errorf("exports %d, bar %q", len(v.file.Exports), v.barState.Text)
 	}
+
 	// Building on it saves to the draft, never the version.
 	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 2, Lane: 5})
-	ver, err := hsc.LoadFile(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
-	if err != nil || ver.Placed.Races[1].Lanes[5].EntryID != 0 {
+	if ver, err := hsc.LoadFile(verPath("Two")); err != nil || ver.Placed.Races[1].Lanes[5].EntryID != 0 {
 		t.Error("an edit after restoring changed the version")
 	}
-	// Restoring again kept what was there first, under a new name.
-	drafts, _ := hsc.RegattaDrafts(filepath.Dir(original), v.file.RegattaID)
-	var names []string
-	for _, d := range drafts {
-		names = append(names, d.Copy)
+	// Unsaved work: the box is offered, ticked, and keeps it.
+	v.confirmRestore(verPath("One"), "One")
+	if checks := dialogWidgets[*widget.Check](t, v); len(checks) != 1 || !checks[0].Checked {
+		t.Fatal("the keep box isn't offered, ticked, with unsaved work")
 	}
-	if !slices.Contains(names, "Before restore Dec 26 14:30") {
-		t.Errorf("versions = %q", names)
+	test.Tap(dialogButton(t, v, common.HSCRestoreButton))
+	if kept, err := hsc.LoadFile(verPath(common.HSCRestoreSnapshotName)); err != nil || kept.Placed.Races[1].Lanes[5].EntryID == 0 {
+		t.Errorf("Before last restore doesn't hold the unsaved work: %v", err)
 	}
-	v.restoreVersion(filepath.Join(filepath.Dir(original), hsc.CopyFileName(v.file.Regatta.Name, "Two")))
-	drafts, _ = hsc.RegattaDrafts(filepath.Dir(original), v.file.RegattaID)
-	names = names[:0]
-	for _, d := range drafts {
-		names = append(names, d.Copy)
+
+	// Delete removes the version's file; the draft stays.
+	v.confirmDeleteVersion(verPath("One"), "One")
+	test.Tap(dialogButton(t, v, "Yes"))
+	if _, err := os.Stat(verPath("One")); err == nil {
+		t.Error("the version wasn't deleted")
 	}
-	if !slices.Contains(names, "Before restore Dec 26 14:30 (2)") {
-		t.Errorf("a second restore replaced the first's version: %q", names)
+	if _, err := os.Stat(original); err != nil {
+		t.Error("deleting a version removed the draft")
 	}
 }
 

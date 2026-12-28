@@ -3,6 +3,7 @@ package regatta
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -63,6 +64,7 @@ func (v *hscView) saveCopy(name string, ask bool) bool {
 		return false
 	}
 	applog.Info("HSC draft copy saved", "component", "hsc", "file", filepath.Base(path))
+	v.unsaved = false // a version holds the draft as it is
 	if ask {
 		dialog.ShowInformation(common.HSCSaveCopyTitle, fmt.Sprintf(common.HSCCopySavedFormat, filepath.Base(path)), v.r.window)
 	}
@@ -72,9 +74,14 @@ func (v *hscView) saveCopy(name string, ask bool) bool {
 // confirmRebuildWith asks before a rebuild, with a "Save a copy first" box,
 // ticked, that saves the draft as it is before rebuild runs.
 func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) {
+	// The box is offered only when the draft holds work no version has;
+	// otherwise there is nothing a version would keep.
 	keep := widget.NewCheck(common.HSCCopyFirst, nil)
-	keep.SetChecked(true)
-	body := container.NewVBox(text.Wrapping(msg), keep)
+	keep.SetChecked(v.unsaved)
+	body := container.NewVBox(text.Wrapping(msg))
+	if v.unsaved {
+		body.Add(keep)
+	}
 	d := dialog.NewCustomConfirm(title, common.HSCRebuildConfirm, common.CancelButtonText, body,
 		func(yes bool) {
 			if !yes {
@@ -83,7 +90,7 @@ func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) 
 				}
 				return
 			}
-			if keep.Checked && !v.saveSnapshot(common.HSCCopyRebuildFormat) {
+			if keep.Checked && !v.saveSnapshot(common.HSCCopyRebuildName) {
 				return
 			}
 			rebuild()
@@ -115,7 +122,11 @@ func (v *hscView) showVersions() {
 			d.Hide()
 			v.confirmRestore(path, name)
 		})
-		rows.Add(container.NewBorder(nil, nil, nil, restore, text.Wrapping(draftCopyLine(info))))
+		del := widget.NewButton(common.HSCDeleteVersionButton, func() {
+			d.Hide()
+			v.confirmDeleteVersion(path, name)
+		})
+		rows.Add(container.NewBorder(nil, nil, nil, container.NewHBox(restore, del), text.Wrapping(draftCopyLine(info))))
 	}
 	if n == 0 {
 		rows.Add(text.Wrapping(common.HSCVersionsNone))
@@ -126,53 +137,70 @@ func (v *hscView) showVersions() {
 }
 
 // confirmRestore asks, then restores the version at path into the draft.
+// When the draft holds work no version has, a ticked box saves it first as
+// "Before last restore".
 func (v *hscView) confirmRestore(path, name string) {
-	dialog.ShowConfirm(common.HSCRestoreTitle, fmt.Sprintf(common.HSCRestoreFormat, name), func(yes bool) {
-		if yes {
-			v.restoreVersion(path)
-		}
-	}, v.r.window)
+	keep := widget.NewCheck(common.HSCCopyFirst, nil)
+	keep.SetChecked(v.unsaved)
+	body := container.NewVBox(text.Wrapping(fmt.Sprintf(common.HSCRestoreFormat, name)))
+	if v.unsaved {
+		body.Add(keep)
+	}
+	d := dialog.NewCustomConfirm(common.HSCRestoreTitle, common.HSCRestoreButton, common.CancelButtonText, body,
+		func(yes bool) {
+			if yes {
+				v.restoreVersion(path, keep.Checked)
+			}
+		}, v.r.window)
+	d.Resize(fyne.NewSize(460, d.MinSize().Height))
+	d.Show()
 }
 
-// restoreVersion saves the draft as it is as a version ("Before restore
-// ..."), then makes the version at path the draft: everything it holds but
-// the export history. The version itself is left as it was.
-func (v *hscView) restoreVersion(path string) {
+// restoreVersion makes the version at path the draft: everything it holds
+// but the export history. With keep, the draft as it was is saved first as
+// "Before last restore". The version itself is left as it was.
+func (v *hscView) restoreVersion(path string, keep bool) {
 	ver, err := hsc.LoadFile(path)
 	if err != nil {
 		dialog.ShowError(errors.New(v.openError(err)), v.r.window)
 		return
 	}
-	if !v.saveSnapshot(common.HSCRestoreSnapshotFormat) {
+	if keep && !v.saveSnapshot(common.HSCRestoreSnapshotName) {
 		return
 	}
 	applog.Info("HSC version restored", "component", "hsc", "version", ver.Copy)
 	v.useDraft(v.file.Restore(ver), v.filePath)
+	v.unsaved = false // the draft is the version, as saved
 }
 
-// saveSnapshot saves the draft as a version named by format and the time
-// ("Before restore Dec 28 14:30"), with " (2)", " (3)"... when that name is
-// taken, so an automatic version never replaces another.
-func (v *hscView) saveSnapshot(format string) bool {
-	base := fmt.Sprintf(format, now().Format(common.HSCCopyWhenFormat))
+// saveSnapshot saves the draft as the automatic version name ("Before last
+// restore"), replacing the one before: one undo, not a growing list.
+func (v *hscView) saveSnapshot(name string) bool {
 	v.writeFile()
-	dir := filepath.Dir(v.filePath)
-	for i := 1; ; i++ {
-		name := base
-		if i > 1 {
-			name = fmt.Sprintf("%s (%d)", base, i)
-		}
-		_, err := v.file.SaveCopy(dir, name, now(), false)
-		if errors.Is(err, hsc.ErrCopyExists) {
-			continue
-		}
-		if err != nil {
-			applog.Warn("HSC version save failed", "component", "hsc", "error", err)
-			dialog.ShowError(err, v.r.window)
-			return false
-		}
-		return true
+	if _, err := v.file.SaveCopy(filepath.Dir(v.filePath), name, now(), true); err != nil {
+		applog.Warn("HSC version save failed", "component", "hsc", "error", err)
+		dialog.ShowError(err, v.r.window)
+		return false
 	}
+	return true
+}
+
+// confirmDeleteVersion asks, then deletes the version file at path and
+// shows the list again.
+func (v *hscView) confirmDeleteVersion(path, name string) {
+	dialog.ShowConfirm(common.HSCDeleteVersionTitle, fmt.Sprintf(common.HSCDeleteVersionFormat, name), func(yes bool) {
+		if !yes {
+			v.showVersions()
+			return
+		}
+		if err := os.Remove(path); err != nil {
+			applog.Warn("HSC version delete failed", "component", "hsc", "error", err)
+			dialog.ShowError(err, v.r.window)
+			return
+		}
+		applog.Info("HSC version deleted", "component", "hsc", "version", name)
+		v.showVersions()
+	}, v.r.window)
 }
 
 // draftCopyLine is a draft's line in the copies list: "Before merging 1x -

@@ -435,10 +435,13 @@ the same HSC window.
          is; **Versions…** lists them, newest first, with **Restore**,
          which brings back *everything* the version holds (rankings, marks,
          format, times, races) except the export history, so heat sheet
-         numbers carry on. A restore and a Start Over each save the draft
-         as a version first ("Before restore Dec 28 14:30", "Before start
-         over …", with " (2)" when the name is taken), so both can be
-         undone. A version is never edited: to build on Version 2, restore
+         numbers carry on. When the draft has changes no version holds,
+         Restore and Start Over offer a ticked box to keep it first, as
+         "Before last restore" or "Before last start over" - one name
+         each, replaced every time, so the list doesn't grow on its own;
+         with nothing unsaved they just go ahead (author, 2026-12-28: a
+         timestamped version per restore was noise). **Delete…** in the
+         list removes a version's file. A version is never edited: to build on Version 2, restore
          it, edit, and Save Version… under a new name. The bar says
          "restored from Version 2" until the next Start Over. **Open…** is
          the file browser, for another regatta's draft; opening a version
