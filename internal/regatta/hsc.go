@@ -72,16 +72,11 @@ type hscView struct {
 	// whether it still follows the settings.
 	barName, barFile, barState *widget.Label
 	savedAt, rebuiltAt         time.Time
-	// unsaved is set by any change to the draft - an edit, a ranking, the
-	// format, times - and cleared when it is saved as a version or a
-	// version is restored: whether Start Over and Restore offer to save it
-	// first. A draft opened from disk counts as unsaved.
-	unsaved     bool
-	regatta     *hsc.Regatta
-	regattaKey  string // the RC regatta id regatta and settings belong to
-	settings    hscSettings
-	schoolList  *schools.List
-	schoolLabel *widget.Label
+	regatta                    *hsc.Regatta
+	regattaKey                 string // the RC regatta id regatta and settings belong to
+	settings                   hscSettings
+	schoolList                 *schools.List
+	schoolLabel                *widget.Label
 
 	// Seeds tab.
 	seedSplit *eventSplit
@@ -548,7 +543,6 @@ func (v *hscView) openFile(f *hsc.File, path string) {
 		f, path = draft, draftPath
 	}
 	v.useDraft(f, path)
-	v.unsaved = true
 	events, entries, scratched := regattaCounts(f.Regatta)
 	v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadedFormat,
 		f.Regatta.Name, events, entries, scratched, f.Downloaded.Local().Format(common.HSCWhenFormat)))
@@ -1471,7 +1465,6 @@ func (v *hscView) chooseSchoolList() {
 
 // save stores the current regatta's settings.
 func (v *hscView) save() {
-	v.unsaved = true
 	// Built or not can change here (a format chosen, or one that can't be
 	// built); refresh the tabs only then, so typing a ranking keeps its focus.
 	was := v.file != nil && v.file.Placed != nil

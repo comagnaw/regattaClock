@@ -76,6 +76,39 @@ func (f *File) Restore(v *File) *File {
 	return &r
 }
 
+// SameWork reports whether o holds the same work as the draft f, so that
+// replacing f with o loses nothing: the same download, the same settings,
+// and - unless f's placement still follows its settings, which a build
+// gives again - the same races and unplaced boats. Versions and the draft
+// are compared this way before Restore and Start Over offer to keep the
+// draft.
+func (f *File) SameWork(o *File) bool {
+	if o == nil || !f.Downloaded.Equal(o.Downloaded) || !sameJSON(normal(f.Settings), normal(o.Settings)) {
+		return false
+	}
+	if f.Placed == nil || f.Placed.Auto {
+		return true
+	}
+	return o.Placed != nil && sameJSON(f.Placed.Races, o.Placed.Races) && sameJSON(f.Placed.Unplaced, o.Placed.Unplaced)
+}
+
+// normal is s with its defaults filled in, so a setting left at its default
+// and one set to it compare the same.
+func normal(s Settings) Settings {
+	if s.Center <= 0 {
+		s.Center = DefaultCenter
+	}
+	return s
+}
+
+// sameJSON reports whether a and b save the same: the draft file's own
+// notion of equal, ignoring what isn't saved.
+func sameJSON(a, b any) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(ja) == string(jb)
+}
+
 // RegattaDrafts lists the draft files in dir for RC regatta id: the draft
 // itself first, then its copies, newest first. Files that aren't drafts, or
 // are another regatta's, are skipped.

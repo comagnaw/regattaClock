@@ -297,7 +297,6 @@ func (v *hscView) applyEdit(do func(f *hsc.File) error, race, lane int) {
 	if p := v.file.Placed; p != nil {
 		p.Auto, p.Edited = false, true
 	}
-	v.unsaved = true
 	v.showRenumbered(v.file.Renumbered())
 	v.applyPlaced()
 	v.settings.Breaks, v.settings.Centers = v.file.Settings.Breaks, v.file.Settings.Centers

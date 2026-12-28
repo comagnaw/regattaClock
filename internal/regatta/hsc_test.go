@@ -3185,3 +3185,51 @@ func savedLayoutHas(t *testing.T, v *hscView, id int) bool {
 	t.Helper()
 	return savedLayout(t, v)[0][2] == id
 }
+
+// Three versions with different lanes, Start Over, then opening a version
+// file (which opens the draft): nothing has changed since, so neither
+// Restore nor Start Over offers to keep the draft. A ranking change does.
+func TestHSCNoKeepBoxWithoutChanges(t *testing.T) {
+	_, v := draftEditWindow(t)
+	dir := filepath.Dir(v.filePath)
+	for i, to := range []int{6, 5, 1} {
+		v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: to})
+		v.saveCopy(fmt.Sprintf("V%d", i+1), false)
+		v.doMoveBoat(hsc.Spot{Race: 1, Lane: to}, hsc.Spot{Race: 1, Lane: 3})
+	}
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	path := filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, "V2"))
+	f, err := hsc.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.openFile(f, path)
+	closeDialogs(v)
+
+	v.confirmRestore(path, "V2")
+	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
+		t.Error("Restore offers to keep a draft with no changes")
+	}
+	closeDialogs(v)
+	v.confirmRebuild()
+	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
+		t.Error("Start Over offers to keep a draft with no changes")
+	}
+	closeDialogs(v)
+
+	v.settings.Seeds = map[int]int{11: 1}
+	v.save()
+	v.confirmRestore(path, "V2")
+	if len(dialogWidgets[*widget.Check](t, v)) != 1 {
+		t.Error("Restore doesn't offer to keep a ranking change")
+	}
+}
+
+// closeDialogs takes every dialog off the window.
+func closeDialogs(v *hscView) {
+	o := v.r.window.Canvas().Overlays()
+	for o.Top() != nil {
+		o.Remove(o.Top())
+	}
+}

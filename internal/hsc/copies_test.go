@@ -124,3 +124,34 @@ func TestRestore(t *testing.T) {
 		t.Error("the version itself changed")
 	}
 }
+
+// SameWork: a version holds the draft's work when the download and settings
+// match, and - for a placement edited by hand - the races too.
+func TestSameWork(t *testing.T) {
+	at := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	races := []Race{{Number: 1, Class: "M-1x"}}
+	draft := &File{Downloaded: at, Placed: &Placement{Races: races, Edited: true}}
+	draft.Settings.Seeds = map[int]int{11: 1}
+	ver := &File{Downloaded: at, Copy: "Two", Placed: &Placement{Races: races}}
+	ver.Settings.Seeds = map[int]int{11: 1}
+	ver.Settings.Center = DefaultCenter // the default, set
+	if !draft.SameWork(ver) {
+		t.Error("an identical version isn't the same work")
+	}
+	moved := &File{Downloaded: at, Settings: ver.Settings, Placed: &Placement{Races: []Race{{Number: 1, Class: "W-1x"}}}}
+	if draft.SameWork(moved) {
+		t.Error("different races are the same work for a hand-edited draft")
+	}
+	draft.Placed.Auto, draft.Placed.Edited = true, false
+	if !draft.SameWork(moved) {
+		t.Error("a placement that follows the settings was compared")
+	}
+	ranked := &File{Downloaded: at, Placed: moved.Placed}
+	ranked.Settings.Seeds = map[int]int{11: 2}
+	if draft.SameWork(ranked) {
+		t.Error("different rankings are the same work")
+	}
+	if draft.SameWork(&File{Downloaded: at.Add(time.Hour), Settings: ver.Settings}) {
+		t.Error("a different download is the same work")
+	}
+}

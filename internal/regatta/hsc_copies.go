@@ -64,7 +64,6 @@ func (v *hscView) saveCopy(name string, ask bool) bool {
 		return false
 	}
 	applog.Info("HSC draft copy saved", "component", "hsc", "file", filepath.Base(path))
-	v.unsaved = false // a version holds the draft as it is
 	if ask {
 		dialog.ShowInformation(common.HSCSaveCopyTitle, fmt.Sprintf(common.HSCCopySavedFormat, filepath.Base(path)), v.r.window)
 	}
@@ -76,10 +75,11 @@ func (v *hscView) saveCopy(name string, ask bool) bool {
 func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) {
 	// The box is offered only when the draft holds work no version has;
 	// otherwise there is nothing a version would keep.
+	unsaved := v.unsavedWork()
 	keep := widget.NewCheck(common.HSCCopyFirst, nil)
-	keep.SetChecked(v.unsaved)
+	keep.SetChecked(unsaved)
 	body := container.NewVBox(text.Wrapping(msg))
-	if v.unsaved {
+	if unsaved {
 		body.Add(keep)
 	}
 	d := dialog.NewCustomConfirm(title, common.HSCRebuildConfirm, common.CancelButtonText, body,
@@ -140,10 +140,11 @@ func (v *hscView) showVersions() {
 // When the draft holds work no version has, a ticked box saves it first as
 // "Before last restore".
 func (v *hscView) confirmRestore(path, name string) {
+	unsaved := v.unsavedWork()
 	keep := widget.NewCheck(common.HSCCopyFirst, nil)
-	keep.SetChecked(v.unsaved)
+	keep.SetChecked(unsaved)
 	body := container.NewVBox(text.Wrapping(fmt.Sprintf(common.HSCRestoreFormat, name)))
-	if v.unsaved {
+	if unsaved {
 		body.Add(keep)
 	}
 	d := dialog.NewCustomConfirm(common.HSCRestoreTitle, common.HSCRestoreButton, common.CancelButtonText, body,
@@ -170,7 +171,6 @@ func (v *hscView) restoreVersion(path string, keep bool) {
 	}
 	applog.Info("HSC version restored", "component", "hsc", "version", ver.Copy)
 	v.useDraft(v.file.Restore(ver), v.filePath)
-	v.unsaved = false // the draft is the version, as saved
 }
 
 // saveSnapshot saves the draft as the automatic version name ("Before last
@@ -181,6 +181,28 @@ func (v *hscView) saveSnapshot(name string) bool {
 		applog.Warn("HSC version save failed", "component", "hsc", "error", err)
 		dialog.ShowError(err, v.r.window)
 		return false
+	}
+	return true
+}
+
+// unsavedWork reports whether the draft holds work no version in its folder
+// has (see hsc.File.SameWork): what Restore and Start Over would lose.
+func (v *hscView) unsavedWork() bool {
+	if v.file == nil {
+		return false
+	}
+	v.file.Settings = v.settings
+	drafts, err := hsc.RegattaDrafts(filepath.Dir(v.filePath), v.file.RegattaID)
+	if err != nil {
+		return true
+	}
+	for _, d := range drafts {
+		if d.Copy == "" {
+			continue
+		}
+		if ver, err := hsc.LoadFile(d.Path); err == nil && v.file.SameWork(ver) {
+			return false
+		}
 	}
 	return true
 }
