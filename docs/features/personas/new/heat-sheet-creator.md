@@ -1030,6 +1030,62 @@ Manual moves (Move Up / Down, Move To..., drag) are unchanged.
 2. *Format & Times:* the layout choice and the Recovery field, the ? help,
    and the rebuild prompt for a hand-edited draft.
 
+### Write-in entries (plan, 2026-12-29)
+
+*Not built yet: a plan for review.* A break-glass step, not the norm: a
+team that can't enter through RegattaCentral, but has told the HSC it is
+committed to racing, is entered by hand as a **write-in**.
+
+**Decided (author, 2026-12-29):**
+
+- A write-in has a **school** (from the school list, or typed), a
+  **stroke** ("I. Surname") and an optional **boat letter** - nothing more.
+- It **prints like any other crew** on the heat sheet: no mark.
+- It has **no crew list**, so hot docks aren't found for it; a **shared
+  hull** on Format & Times is the override when the HSC knows of one.
+
+**The model.**
+
+- **Kept in the draft's settings** (`Settings.WriteIns`), not in the
+  RegattaCentral download: a new download replaces the download, and
+  settings already carry rankings, marks and hulls through downloads,
+  versions, New and Save As.
+- **Negative entry ids** (-1, -2, ...): RegattaCentral's are positive, so
+  they never collide. Rankings, boat letters, Exhibition and Scratched,
+  moves, drags and hulls all key off the id and work unchanged.
+- **Joins its event when the draft is built**, so seeding, heat count,
+  lanes and the export treat it as any crew.
+
+**Where it needs care.**
+
+1. *A hand-edited draft.* A draft that follows the settings is built again
+   and places the write-in. A hand-edited one puts it in **Unplaced** - Place
+   or drag it into a lane - rather than rebuilding over the edits. (A small
+   slice of re-sync, step 4; the Unplaced list exists.)
+2. *No crew list.* No hot docks for it (above), and the athlete count can't
+   include it: the facts line adds "+ N write-in boats" so the count isn't
+   silently short.
+3. *The team enters in RegattaCentral after all.* A later download then
+   holds the real entry and the write-in. A **likely match** - the same
+   school in the same event - is flagged for the HSC to delete the
+   write-in.
+
+**On screen.**
+
+- *Entries tab:* **Add Write-in...** for the event on show (school, stroke,
+  boat letter); the row is tagged *Write-in*, with **Edit...** and
+  **Delete...**; Ranking, Exhibition and Scratched as for any crew.
+- *Draft band:* a **Write-ins N** chip filtering to their races, a reminder
+  they aren't in RegattaCentral, warning when one looks entered there too.
+- *? help* on Entries: what a write-in is, and that it is break-glass.
+
+**Plan.**
+
+1. *The model:* `Settings.WriteIns`, negative ids, joining the build,
+   Unplaced for a hand-edited draft, the likely-match check; tests.
+2. *The screens:* the Entries dialog and row, the Draft chip, the facts
+   line note, the help.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
