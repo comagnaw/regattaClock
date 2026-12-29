@@ -666,6 +666,77 @@ the same HSC window.
      entries actually change in the weeks before.
    - *Passes if:* the HSC trusts it enough to export from the result.
 
+### Re-sync with RegattaCentral (plan, 2026-12-29)
+
+*Not built yet: a plan for review.* Step 4 above, worked out against what
+the draft now holds. Entries keep changing in RegattaCentral after the HSC
+has started - late entries, scratches, crew changes - so the HSC needs to
+bring a new download into a draft they have already edited, without losing
+their work.
+
+**Today.** A download is applied only to a draft that still follows its
+settings; it is built again, which is safe, since nothing was edited by
+hand. A hand-edited or exported draft keeps its old download, and the
+status line says re-sync is the next step.
+
+**The reference.** The draft already keeps the download it was made from
+(`File.Regatta`). Re-sync compares a new download with it, **entry by
+entry, by RegattaCentral's entry id**, and lists the differences.
+
+| Change in RegattaCentral | In the draft once accepted |
+| --- | --- |
+| A new entry | Placed if the draft follows its settings; else in **Unplaced**, for the HSC to place |
+| An entry scratched or gone | Its lane **flagged** "Withdrawn in RC" (see question 1) |
+| A new stroke, or a changed crew list | The lane's stroke updated; hot docks use the new crew list |
+| A new boat letter, or a renamed school | Printed as RegattaCentral now has it |
+| An entry moved to another event | Its lane **flagged** "Now in W-2x" for the HSC to move (question 2) |
+| A new event | Listed; its entries go to Unplaced |
+| An event gone | Listed; its lanes flagged as withdrawn |
+| The regatta's name or dates | Listed, and taken |
+
+What the HSC set stays: rankings, Exhibition and Scratched marks, boat
+letters they changed, shared hulls, write-ins, race order and every hand
+edit. A write-in RegattaCentral now has too is the existing **Write-in in
+RC?** warning.
+
+**On screen.**
+
+- **Check RC for changes...** on the RegattaCentral tab, beside Download,
+  for the regatta open. It downloads (no overview to confirm: it is the
+  same regatta), then shows **Changes in RegattaCentral**: a line per
+  change, grouped as above, with counts, and **Accept** or **Cancel**.
+  "No changes since the last download" when there are none.
+- **Accept** applies them all and makes the new download the draft's
+  reference. It is an ordinary unsaved change: open the version again and
+  choose Don't Save to go back, as after New.
+- *Draft band:* a **Withdrawn** chip and a **Moved** chip, filtering to the
+  flagged races, until the HSC deals with each lane - unplacing it,
+  moving it, or marking it Scratched.
+- **Download from RegattaCentral** on a draft for the same regatta becomes
+  the same check, so there is one way in.
+
+**Plan.**
+
+1. *The model:* compare two downloads (`hsc.Changes`), apply them to a
+   draft (`File.Resync`), the flags on lanes; unit tests with simulated
+   changes to the captured downloads - added, scratched, gone, crew,
+   letter, moved, event added and gone, and a draft with hand edits,
+   write-ins and marks that keeps them.
+2. *The screens:* Check RC for changes..., the review dialog, the
+   Withdrawn and Moved chips, the help.
+3. *Real data:* the HSC's test - the rebuilt Al Urquia draft, then a new
+   download - and downloads of an upcoming regatta once a week to see how
+   entries really change.
+
+**Questions for the author.**
+
+1. *Withdrawn:* leave the lane in place, flagged, for the HSC to decide
+   (unplace it, or mark it Scratched so it prints SCR) - or empty it on
+   Accept?
+2. *Moved to another event:* flag it for the HSC to move by hand, or move
+   it into the new event's Unplaced on Accept?
+3. *Accept:* all or nothing, or a tick box per change?
+
 ### Investigation: waiver status (author, 2026-12-23)
 
 **The need.** Before a regatta, the RD has to confirm that every participant
