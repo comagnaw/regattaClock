@@ -211,7 +211,7 @@ func (v *hscView) refreshEditBar() {
 		e.crewNote.SetText("")
 	default:
 		e.crewTag.SetText(common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditLaneFormat, lane))
-		e.crewNote.SetText("")
+		e.crewNote.SetText(crewHotDockText(v.draft, race.Number, crew))
 	}
 	for _, b := range e.lane {
 		enable(b, hasBoat)
@@ -889,6 +889,33 @@ func (t *tapCell) Tapped(*fyne.PointEvent) {
 
 // hotDockText says which races are too close to race n for a rower, cox
 // or hull they share: "Hot dock: #15 (12 min)", one after another.
+// crewHotDockText is the crew row's note for a crew that needs a hot dock:
+// the other race it is in and how far apart they start - "Hot dock: also
+// in #5, 7 min apart". Empty when it needs none.
+func crewHotDockText(d *hsc.Draft, n, entryID int) string {
+	if d == nil || entryID == 0 {
+		return ""
+	}
+	var parts []string
+	for _, h := range d.Notes.HotDocks {
+		if !slices.Contains(h.Entries, entryID) {
+			continue
+		}
+		other := h.Second
+		if n == h.Second {
+			other = h.First
+		} else if n != h.First {
+			continue
+		}
+		format := common.HSCCrewHotDockFormat
+		if h.Hull {
+			format = common.HSCCrewHotDockHullFormat
+		}
+		parts = append(parts, fmt.Sprintf(format, other, h.Minutes))
+	}
+	return strings.Join(parts, ",  ")
+}
+
 func hotDockText(d *hsc.Draft, n int) string {
 	if d == nil {
 		return ""

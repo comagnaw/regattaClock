@@ -1,6 +1,7 @@
 package hsc
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -19,6 +20,9 @@ type HotDock struct {
 	Minutes int
 	// Hull is true when only a shared hull links them, not a person.
 	Hull bool
+	// Entries are the RC entry ids of the crews that need the hot dock - in
+	// either race - sorted: the boats to move to fix it.
+	Entries []int
 }
 
 // hotDocks finds the pairs of races closer than o.HotDock that share a
@@ -60,6 +64,11 @@ func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 			h = HotDock{First: races[i].Number, Second: races[j].Number, Minutes: int(gap / time.Minute), Hull: hull}
 		}
 		h.Hull = h.Hull && hull // a shared person outranks a shared hull
+		for _, e := range []int{e1, e2} {
+			if !slices.Contains(h.Entries, e) {
+				h.Entries = append(h.Entries, e)
+			}
+		}
 		found[k] = h
 	}
 
@@ -84,6 +93,7 @@ func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 
 	out := make([]HotDock, 0, len(found))
 	for _, h := range found {
+		sort.Ints(h.Entries)
 		out = append(out, h)
 	}
 	sort.Slice(out, func(i, j int) bool {

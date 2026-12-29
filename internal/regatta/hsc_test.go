@@ -2926,7 +2926,7 @@ func TestHSCHotDock(t *testing.T) {
 	v.split.SetSelected(common.HSCFlights)
 	v.firstStart.SetText("08:00")
 	v.tabs.SelectIndex(3)
-	if !reflect.DeepEqual(v.draft.Notes.HotDocks, []hsc.HotDock{{First: 1, Second: 2, Minutes: 7}}) {
+	if !reflect.DeepEqual(v.draft.Notes.HotDocks, []hsc.HotDock{{First: 1, Second: 2, Minutes: 7, Entries: []int{11, 21}}}) {
 		t.Fatalf("hot docks = %+v", v.draft.Notes.HotDocks)
 	}
 	if w := warningFor(v.draftBand.warns, common.HSCNoteHotDock); w == nil || w.count != 1 || !reflect.DeepEqual(w.races, []int{1, 2}) {
@@ -2941,6 +2941,34 @@ func TestHSCHotDock(t *testing.T) {
 	if !strings.HasPrefix(v.edit.raceNote.Text, "Hot dock: #2 (7 min)") || v.edit.raceNote.Importance != widget.WarningImportance {
 		t.Errorf("edit bar = %q", v.edit.raceNote.Text)
 	}
+	// The crew that needs the hot dock - 11, not 12 in the same race - is
+	// outlined red, and choosing it names the other race.
+	laneOf := func(race, id int) int {
+		for l := 1; l <= hsc.Lanes; l++ {
+			if v.draft.Races[race-1].Lanes[l].EntryID == id {
+				return l
+			}
+		}
+		t.Fatalf("entry %d not in race %d", id, race)
+		return 0
+	}
+	hot, other := laneOf(1, 11), laneOf(1, 12)
+	v.selectLane(2, 0) // nothing chosen in race 1, so no chosen outline there
+	o = v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	red := uitheme.Color(theme.ColorNameError)
+	if lines := v.draftCards[o].lines; lines[hot-1].StrokeColor != red || lines[other-1].StrokeColor == red {
+		t.Errorf("hot-dock crew in lane %d not red, or lane %d red too", hot, other)
+	}
+	v.selectLane(1, hot)
+	if got := v.edit.crewNote.Text; got != fmt.Sprintf(common.HSCCrewHotDockFormat, 2, 7) {
+		t.Errorf("crew note = %q", got)
+	}
+	v.selectLane(1, other)
+	if v.edit.crewNote.Text != "" {
+		t.Errorf("crew without a hot dock has note %q", v.edit.crewNote.Text)
+	}
+
 	v.hotDock.SetText("5")
 	v.preview()
 	if len(v.draft.Notes.HotDocks) != 0 || savedSettings(t, v).HotDock != 5 {

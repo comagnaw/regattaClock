@@ -135,6 +135,7 @@ type hscView struct {
 	draftFindLine   *canvas.Rectangle // outlines the crew search while it filters
 	draftLane       int               // the crew's lane chosen in draftRaceNum; 0 for none
 	hotRaces        map[int]bool      // races in a hot dock, for the cards
+	hotEntries      map[int]bool      // crews that need a hot dock, outlined on the cards
 	edit            *editBar
 	refitForm       func()         // re-sizes the open edit dialog to its content
 	filter          draftFilter    // the running list's class and crew filters
@@ -1773,10 +1774,13 @@ func (v *hscView) setRaceFilter(f draftFilter) {
 // fillDraft fills the running list, keeping the race and crew chosen if
 // they are still shown, or else choosing the first race shown.
 func (v *hscView) fillDraft() {
-	v.draftRows, v.draftRefs, v.hotRaces = nil, nil, map[int]bool{}
+	v.draftRows, v.draftRefs, v.hotRaces, v.hotEntries = nil, nil, map[int]bool{}, map[int]bool{}
 	if v.draft != nil {
 		for _, h := range v.draft.Notes.HotDocks {
 			v.hotRaces[h.First], v.hotRaces[h.Second] = true, true
+			for _, e := range h.Entries {
+				v.hotEntries[e] = true
+			}
 		}
 		v.draftRows = v.filter.filterRows(raceOrderRows(v.draft))
 		v.draftRefs = progressionRefs(v.draft.Races)
@@ -1865,6 +1869,7 @@ type raceCard struct {
 	barAfter   int                    // for a break strip, the race before it
 	found      func(hsc.Lane) bool    // a crew the crew search matches, drawn in colour
 	hot        map[int]bool           // races in a hot dock: their number in amber
+	hotCrews   map[int]bool           // crews that need a hot dock: their lane outlined in red
 	frame      *eventFrame            // this card\'s part of the chosen event's box
 	run        eventRun               // how the card sits in a run of the event's races
 	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
@@ -1900,7 +1905,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 				c.drop = v.drag.target
 				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
 				c.found = v.filter.laneFound
-				c.hot = v.hotRaces
+				c.hot, c.hotCrews = v.hotRaces, v.hotEntries
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -2125,7 +2130,8 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	// The chosen crew's lane is outlined: yellow on the dark theme, where
 	// the accent blue is lost on the list's blue selection.
 	// Two boats of one school side by side are outlined in amber, the
-	// band's Side by Side note.
+	// band's Side by Side warning; a crew that needs a hot dock in red, so
+	// the boat to move stands out from the race's others.
 	apart := map[int]bool{}
 	for _, l := range r.SideBySide() {
 		apart[l], apart[l+1] = true, true
@@ -2133,8 +2139,13 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	for i, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 		line.StrokeWidth = 1
-		if apart[i%hsc.Lanes+1] {
+		lane := i%hsc.Lanes + 1
+		if apart[lane] {
 			line.StrokeColor = uitheme.Color(theme.ColorNameWarning)
+			line.StrokeWidth = 2
+		}
+		if id := r.Lanes[lane].EntryID; id != 0 && c.hotCrews[id] {
+			line.StrokeColor = uitheme.Color(theme.ColorNameError)
 			line.StrokeWidth = 2
 		}
 		if sel.Race == r.Number && i%hsc.Lanes == sel.Lane-1 {
