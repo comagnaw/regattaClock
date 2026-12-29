@@ -1069,6 +1069,29 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string, l
 		unplaced = append(unplaced, fmt.Sprintf(common.HSCUnplacedItemFormat, l.School, l.Rower, eventOf(l.EntryID)))
 	}
 	items(common.HSCNoteUnplaced, unplaced)
+	// Events a re-sync changed the size of enough to need other races, in a
+	// hand-edited draft: their races, until Re-deal Event gives them new
+	// ones (an event with no race yet is listed).
+	if f != nil {
+		var fr []int
+		var fnew []string
+		for _, fc := range f.FormatChanges(list) {
+			has := false
+			for _, r := range d.Races {
+				if r.Class == fc.Class {
+					fr, has = append(fr, r.Number), true
+				}
+			}
+			if !has {
+				fnew = append(fnew, fmt.Sprintf(common.HSCFormatChangedNewFormat, fc.Class, fc.Boats))
+			}
+		}
+		if n := len(f.FormatChanges(list)); n > 0 && len(fnew) == 0 {
+			races(common.HSCNoteFormatChanged, n, fr)
+		} else if n > 0 {
+			items(common.HSCNoteFormatChanged, fnew)
+		}
+	}
 	items(common.HSCNoteUnknownSchools, n.UnknownSchools)
 	items(common.HSCNoteBeyond, n.BeyondProgression)
 	var timing []string

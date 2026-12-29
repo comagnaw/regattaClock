@@ -763,6 +763,15 @@ draft out again, so it just happens. In a hand-edited draft:
    its boats waiting in Unplaced, and keeps breaks between the same races.
 2. *The screens:* Check RC for changes..., the review dialog with its
    tick boxes, the Format changed chip, the help.
+   *Built (2026-12-29):* **Check RC for Changes...** under Download on the
+   RegattaCentral tab - Download on the regatta already open does the same -
+   downloads again and shows **Changes in RegattaCentral**, grouped (new
+   entries, scratched, moved, new stroke, school renamed, boat letter, crew,
+   events added and gone, the regatta), a tick box each; Accept takes the
+   ticked ones, and the status says how many. "No changes in RegattaCentral
+   since the draft's download" when there are none. The Draft band's
+   **Format Changed** chip filters to an event that needs other races, and
+   the help on both tabs explains it.
 3. *Real data:* the HSC's test - the rebuilt Al Urquia draft, then a new
    download - and downloads of an upcoming regatta once a week to see how
    entries really change.
