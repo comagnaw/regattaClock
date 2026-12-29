@@ -416,9 +416,8 @@ the same HSC window.
          the Draft tab, or an export, *keeps* the placement; from then on
          a format change asks first, as before, and a ranking change only
          prints. **Build Draft** and its "Build the Draft?" prompt are
-         gone; **Rebuild Draft…** is **Start Over from Settings…**, at the
-         right of the edit bar, and the draft follows the settings again
-         after it. A download is applied to a draft that still follows
+         gone; **Rebuild Draft…** became **New…** on the bar (below), and
+         the draft follows the settings again after it. A download is applied to a draft that still follows
          the settings. (`Placement.Auto` and `Placement.Edited`; a draft
          saved before them is kept.)
        - **A draft bar above the tabs** names the regatta and the file,
@@ -439,8 +438,14 @@ the same HSC window.
          lists the regatta's versions with **Open** and **Delete…**, and
          **Browse…** for another regatta's draft or version; with unsaved
          changes it asks first - **Save**, **Don't Save** or **Cancel**.
-         **Start Over** changes only the draft: to undo it, open the
-         version again and choose Don't Save. Underneath, the regatta's
+         **New…** (once Start Over, on the Draft tab) starts an
+         **untitled** draft from the rankings, format and times - every
+         race laid out again, Draft-tab edits not carried over - after
+         asking about unsaved changes; the version that was open stays as
+         saved, so a Save can't overwrite it with the fresh layout. A
+         settings change on a hand-edited draft (flights or heats, Petite
+         Finals, Redraw) still asks and lays it out again in place, in the
+         open version. Underneath, the regatta's
          draft file still saves every change at once (it holds the open
          version's name, `File.Open`), so closing the app loses nothing:
          the changes are there, unsaved, next time. "Unsaved" is the

@@ -114,7 +114,7 @@ type hscView struct {
 
 	// Draft tab.
 	draftBand       *infoBand      // races, boats and notes
-	rebuildButton   *widget.Button // Start Over from Settings...
+	newButton       *widget.Button // New...: an untitled draft from the settings
 	exportButton    *widget.Button
 	saveButton      *widget.Button // Save: back to the open version
 	saveAsButton    *widget.Button // Save As...
@@ -196,12 +196,13 @@ func (v *hscView) draftBar() fyne.CanvasObject {
 	v.barFile = text.Note("")
 	v.barState = text.Note(common.HSCNoDraft)
 	open := widget.NewButton(common.HSCOpenDraftButton, v.showOpen)
+	v.newButton = widget.NewButton(common.HSCNewButton, v.startNew)
 	v.saveButton = widget.NewButton(common.HSCSaveButton, v.saveDraft)
 	v.saveAsButton = widget.NewButton(common.HSCSaveAsButton, func() { v.saveAsDialog(nil) })
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
 	v.exportButton.Importance = widget.HighImportance
 	bar := container.NewBorder(nil, nil, nil,
-		container.NewHBox(open, v.saveButton, v.saveAsButton, v.exportButton),
+		container.NewHBox(open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton),
 		container.NewHBox(v.barName, v.barFile, v.barState))
 	v.applyPlaced() // nothing to save or export until a draft is open
 	return bar
@@ -636,11 +637,11 @@ func (v *hscView) applyPlaced() {
 			}
 		}
 	}
-	if v.rebuildButton != nil {
-		if v.file == nil || v.file.Placed == nil {
-			v.rebuildButton.Disable()
+	if v.newButton != nil {
+		if v.file == nil {
+			v.newButton.Disable()
 		} else {
-			v.rebuildButton.Enable()
+			v.newButton.Enable()
 		}
 	}
 	v.refreshDraftStatus()
@@ -1497,14 +1498,13 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.draftBand = newInfoBand()
 	v.draftBand.show(common.HSCDraftEmpty, nil)
 	v.draftRunPane = v.newRunningList()
-	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
 	v.applyPlaced()
 
 	v.edit = v.newEditBar()
 	// Races, boats and notes stay pinned above the running list; the edit
-	// bar under them acts on what is chosen in it, with Start Over and the
-	// help - the tab as a whole - at its right.
-	whole := container.NewVBox(container.NewHBox(v.rebuildButton, v.helpButton()))
+	// bar under them acts on what is chosen in it, with the help at its
+	// right.
+	whole := container.NewVBox(v.helpButton())
 	top := container.NewVBox(v.draftBand.band,
 		container.NewBorder(nil, nil, nil, whole, v.edit.root))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRunPane)
@@ -2247,9 +2247,29 @@ func (v *hscView) buildDraft() {
 	v.preview()
 }
 
-// confirmRebuild asks before a rebuild discards the placement.
-func (v *hscView) confirmRebuild() {
-	v.confirmRebuildWith(common.HSCRebuildTitle, common.HSCRebuildMessage, v.buildDraft, nil)
+// startNew is New...: it asks, then asks about unsaved changes, then starts
+// an untitled draft from the rankings, format and times (newDraft).
+func (v *hscView) startNew() {
+	if v.file == nil {
+		return
+	}
+	d := dialog.NewCustomConfirm(common.HSCNewTitle, common.HSCNewConfirm, common.CancelButtonText,
+		text.Wrapping(common.HSCNewMessage), func(yes bool) {
+			if yes {
+				v.askSave(v.newDraft)
+			}
+		}, v.r.window)
+	d.Resize(fyne.NewSize(460, d.MinSize().Height))
+	d.Show()
+}
+
+// newDraft makes the draft untitled and lays out every race again from the
+// rankings, format and times. The version that was open is left as saved.
+func (v *hscView) newDraft() {
+	v.file.Open, v.version = "", nil
+	applog.Info("HSC new draft", "component", "hsc")
+	v.buildDraft()
+	v.refreshDraftStatus()
 }
 
 // export writes the next version of the heat sheet beside the draft. The

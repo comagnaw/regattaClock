@@ -74,7 +74,7 @@ const (
 
 	// Seeds tab.
 	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Rankings place boats in heats only - flights aren't ranked and are drawn at random, so with Flights chosen the rankings are off. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
-	HSCSeedsPlacedNote   = "The draft has been edited by hand or exported: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, use Re-deal Event... or Start Over from Settings... on the Draft tab). Exhibition and Scratched follow the crew wherever it is."
+	HSCSeedsPlacedNote   = "The draft has been edited by hand or exported: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, use Re-deal Event... on the Draft tab, or New... above the tabs). Exhibition and Scratched follow the crew wherever it is."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter rankings."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
@@ -268,15 +268,15 @@ const (
 	HSCBreakItem            = "Break"
 	HSCBreakItemFormat      = "Break   %s - %s"
 	HSCBreakMinutesFormat   = "%d min"
-	HSCRebuildButton        = "Start Over from Settings..."
-	HSCKeptAndLost          = "The draft is built again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
+	HSCNewButton            = "New..."
+	HSCNewTitle             = "Start a New Draft?"
+	HSCNewMessage           = "Start a new untitled draft from your rankings, format and times? Every race is laid out again from them; changes made on the Draft tab (moved crews, added or merged races, relabels, placeholders) aren't carried over. The version you have open stays as it was saved."
+	HSCNewConfirm           = "New Draft"
 	HSCFormatChangeTitle    = "Change the Format?"
 	HSCFormatChangeFormat   = "The draft has been edited by hand or exported. Changing to %s builds it again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatPetiteOn       = "Petite Finals"
 	HSCFormatPetiteOff      = "no Petite Finals"
-	HSCRebuildConfirm       = "Start Over"
-	HSCRebuildTitle         = "Start Over from Settings?"
-	HSCRebuildMessage       = HSCKeptAndLost
+	HSCRebuildConfirm       = "Rebuild"
 	HSCExportButton         = "Export Heat Sheet"
 	HSCExportedTitle        = "Heat Sheet Exported"
 	HSCExportedFormat       = "Saved %s in %s.\n\nChanges made to it in Excel don't come back into the draft: make them here and export again."
@@ -351,7 +351,7 @@ var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
 		{"Following the settings", "Until you edit the draft here or export it, it is built again whenever the rankings or the format change - the bar above the tabs says \"follows your rankings and format\". Your first edit here, or an export, keeps the placement as it is from then on."},
 		{HSCSaveButton + " / " + HSCSaveAsButton, "Above the tabs. The bar names the open version and says when it has unsaved changes. Save writes them back to that version; Save As... saves them under a new name and opens it. Open... opens another version, asking first about unsaved changes - Don't Save drops them. Your changes are also kept as you go, so closing the app loses nothing."},
-		{HSCRebuildButton, "Places every crew again from scratch, from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost - nothing is saved to the open version until you Save, so to undo it, open the version again and choose Don't Save. The draft then follows the settings again."},
+		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the band lists the pairs, the race number turns amber, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber, and their races listed in the band above. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},

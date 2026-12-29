@@ -225,8 +225,9 @@ func (v *hscView) openVersion(path string) {
 	v.useDraft(v.file.FromVersion(ver), v.filePath)
 }
 
-// confirmRebuildWith asks before a rebuild. Nothing is saved to the open
-// version until Save, so the message says how to undo it.
+// confirmRebuildWith asks before a settings change lays out a hand-edited
+// draft again (flights or heats, Petite Finals, Redraw). Nothing is saved
+// to the open version until Save, so the message says how to undo it.
 func (v *hscView) confirmRebuildWith(title, msg string, rebuild, cancel func()) {
 	if v.file != nil && v.file.Open != "" {
 		msg += "\n\n" + fmt.Sprintf(common.HSCRebuildUndoFormat, v.file.Open)

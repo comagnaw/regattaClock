@@ -822,8 +822,8 @@ func TestDraftBarState(t *testing.T) {
 func TestHSCDraftFileWorkflow(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if !v.exportButton.Disabled() || !v.saveButton.Disabled() || !v.saveAsButton.Disabled() || !v.rebuildButton.Disabled() {
-		t.Error("export, save or start over offered with no draft")
+	if !v.exportButton.Disabled() || !v.saveButton.Disabled() || !v.saveAsButton.Disabled() || !v.newButton.Disabled() {
+		t.Error("export, save or new offered with no draft")
 	}
 	loadTestRegatta(t, v)
 	folder := r.App.Preferences().String(common.PrefHSCDraftsFolder)
@@ -838,7 +838,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 
 	// Built as soon as the format allows: it follows the settings, so the
 	// format note is hidden and Start Over is offered.
-	if v.file.Placed == nil || !v.file.Placed.Auto || !v.placedNote.Hidden || v.rebuildButton.Disabled() {
+	if v.file.Placed == nil || !v.file.Placed.Auto || !v.placedNote.Hidden || v.newButton.Disabled() {
 		t.Fatalf("not auto-built: placed %v, note hidden %v", v.file.Placed != nil, v.placedNote.Hidden)
 	}
 	if !strings.Contains(v.barState.Text, common.HSCBarFollows) || v.barName.Text != "Test Spring Regatta" {
@@ -1861,7 +1861,7 @@ func TestHSCDraftHelpCoversButtons(t *testing.T) {
 		return false
 	}
 	var buttons []*widget.Button
-	buttons = append(buttons, v.rebuildButton, v.exportButton, v.edit.place, v.edit.placeholder)
+	buttons = append(buttons, v.newButton, v.exportButton, v.edit.place, v.edit.placeholder)
 	buttons = append(buttons, v.edit.race...)
 	buttons = append(buttons, v.edit.lane...)
 	for _, b := range buttons {
@@ -3085,11 +3085,15 @@ func TestHSCOpenVersionAsksToSave(t *testing.T) {
 	v.saveAs("One", nil)
 	v.export()
 
-	// Start Over, then undo it: open One again, Don't Save.
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	if v.draft.Races[0].Lanes[6].EntryID == id {
-		t.Fatal("Start Over kept the moved crew")
+	// New: an untitled draft from the settings, One left as saved; then
+	// back to One - the new draft isn't saved, so it asks: Don't Save.
+	v.startNew()
+	test.Tap(dialogButton(t, v, common.HSCNewConfirm))
+	if v.draft.Races[0].Lanes[6].EntryID == id || v.file.Open != "" || v.barFile.Text != common.HSCUntitled {
+		t.Fatalf("New: moved crew kept %v, open %q", v.draft.Races[0].Lanes[6].EntryID == id, v.file.Open)
+	}
+	if !v.file.Placed.Auto {
+		t.Error("a new draft doesn't follow the settings")
 	}
 	v.askSave(func() { v.openVersion(versionPath(v, "One")) })
 	test.Tap(dialogButton(t, v, common.HSCDontSaveButton))
@@ -3100,7 +3104,7 @@ func TestHSCOpenVersionAsksToSave(t *testing.T) {
 		t.Errorf("exports = %d, want the draft's 1", len(v.file.Exports))
 	}
 	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[0].Lanes[6].EntryID != id {
-		t.Error("Start Over reached the version")
+		t.Error("New reached the version")
 	}
 
 	// No changes: opens without asking.
@@ -3144,5 +3148,29 @@ func TestHSCOpenVersionFileAndDelete(t *testing.T) {
 	}
 	if n := versionCount(t, v); n != 1 {
 		t.Errorf("versions = %d, want Three", n)
+	}
+}
+
+// New with unsaved changes asks Save / Don't Save / Cancel first; Cancel
+// leaves the draft as it was.
+func TestHSCNewAsksAboutChanges(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.saveAs("One", nil)
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
+	moved := v.file.Placed.Races[0].Lanes[6].EntryID
+	v.startNew()
+	test.Tap(dialogButton(t, v, common.HSCNewConfirm))
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.file.Open != "One" || v.file.Placed.Races[0].Lanes[6].EntryID != moved {
+		t.Fatal("Cancel changed the draft")
+	}
+	v.startNew()
+	test.Tap(dialogButton(t, v, common.HSCNewConfirm))
+	test.Tap(dialogButton(t, v, common.HSCSaveButton))
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[0].Lanes[6].EntryID != moved {
+		t.Error("Save didn't write the change to One before New")
+	}
+	if v.file.Open != "" || v.file.Placed.Races[0].Lanes[6].EntryID == moved {
+		t.Errorf("after New: open %q", v.file.Open)
 	}
 }
