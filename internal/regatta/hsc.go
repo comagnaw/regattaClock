@@ -741,7 +741,9 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	v.seedFindLine = newFindLine()
 	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
 	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
-	return sideMargins(v.seedTab)
+	// The event list runs to the window's left edge; the margin is between
+	// it and the entries (see newEventSplit), with the top and right ones.
+	return container.New(layout.NewCustomPaddedLayout(viewMargin, 0, 0, viewMargin), v.seedTab)
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -2291,7 +2293,9 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), dim f
 	s.right = container.NewStack(s.detail)
 	s.strut = canvas.NewRectangle(color.Transparent)
 	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
-	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
+	// The views' margin sits between the list and the pane beside it.
+	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil,
+		container.New(layout.NewCustomPaddedLayout(0, 0, viewMargin, 0), s.right))
 	return s
 }
 
