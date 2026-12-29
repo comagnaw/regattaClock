@@ -3591,3 +3591,31 @@ func TestHSCWriteInKeptAndInRC(t *testing.T) {
 		t.Errorf("in-RC warning = %+v", v.draftBand.warns)
 	}
 }
+
+// Deleting a write-in whose lane is chosen on the Draft tab leaves no lane
+// chosen, and the next write-in gets a new id.
+func TestHSCDeleteChosenWriteIn(t *testing.T) {
+	_, v := draftEditWindow(t)
+	ev := v.regatta.Events[0].ID
+	v.changeWriteIns(func(f *hsc.File) error { _, err := f.AddWriteIn(ev, "First", "K. Lake", "", nil); return err })
+	id := v.settings.WriteIns[0].ID
+	for _, r := range v.draft.Races {
+		for l := 1; l <= hsc.Lanes; l++ {
+			if r.Lanes[l].EntryID == id {
+				v.selectLane(r.Number, l)
+			}
+		}
+	}
+	if v.draftLane == 0 {
+		t.Fatal("the write-in isn't placed")
+	}
+	v.confirmDeleteWriteIn(id)
+	test.Tap(dialogButton(t, v, "Yes"))
+	if v.draftLane != 0 {
+		t.Errorf("lane %d still chosen after the write-in went", v.draftLane)
+	}
+	v.changeWriteIns(func(f *hsc.File) error { _, err := f.AddWriteIn(ev, "Second", "M. Shore", "", nil); return err })
+	if got := v.settings.WriteIns[0].ID; got == id {
+		t.Errorf("the new write-in reused id %d", got)
+	}
+}

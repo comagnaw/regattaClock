@@ -59,6 +59,10 @@ type Settings struct {
 	// WriteIns are entries the HSC made by hand (writein.go), joined to
 	// their events whenever the draft is made.
 	WriteIns []WriteIn `json:"writeIns,omitempty"`
+	// LastWriteIn is the lowest write-in id ever given out, so a deleted
+	// write-in's id is never reused: a new one with the old id would take
+	// its ranking, marks and - by the draw - its lane.
+	LastWriteIn int `json:"lastWriteIn,omitempty"`
 }
 
 // RecoveryMinutes is the recovery time in force: Recovery, or

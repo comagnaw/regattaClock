@@ -85,9 +85,14 @@ func (v *hscView) confirmDeleteWriteIn(id int) {
 		}
 	}
 	dialog.ShowConfirm(common.HSCDeleteWriteInTitle, fmt.Sprintf(common.HSCDeleteWriteInFormat, name), func(yes bool) {
-		if yes {
-			v.changeWriteIns(func(f *hsc.File) error { return f.RemoveWriteIn(id) })
+		if !yes {
+			return
 		}
+		// Its lane, if chosen on the Draft tab, isn't the write-in's any more.
+		if race, lane := v.chosen(); race != nil && lane != 0 && race.Lanes[lane].EntryID == id {
+			v.draftLane = 0
+		}
+		v.changeWriteIns(func(f *hsc.File) error { return f.RemoveWriteIn(id) })
 	}, v.r.window)
 }
 
