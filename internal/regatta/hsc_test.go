@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -826,18 +827,19 @@ func TestDraftForDownload(t *testing.T) {
 // whether the placement follows the settings, was edited by hand, or is
 // kept.
 func TestDraftBarState(t *testing.T) {
-	at := time.Date(2026, 12, 28, 10, 41, 0, 0, time.Local)
+	at := time.Date(2026, 12, 28, 10, 41, 7, 0, time.Local) // seconds show: a rebuild can follow another within the minute
 	for _, c := range []struct {
 		p              *hsc.Placement
 		named, unsaved bool
-		rebuilt        time.Time
+		rebuilt        rebuildMark
 		want           string
 	}{
-		{nil, false, true, time.Time{}, "not saved as a version · not built yet"},
-		{&hsc.Placement{Auto: true}, true, false, time.Time{}, "saved · follows your rankings and format"},
-		{&hsc.Placement{Auto: true}, true, true, at, "unsaved changes · follows your rankings and format · rebuilt 10:41"},
-		{&hsc.Placement{Edited: true}, true, true, time.Time{}, "unsaved changes · edited by hand"},
-		{&hsc.Placement{}, true, false, time.Time{}, "saved · placement kept"},
+		{nil, false, true, rebuildMark{}, "not saved as a version · not built yet"},
+		{&hsc.Placement{Auto: true}, true, false, rebuildMark{}, "saved · follows your rankings and format"},
+		{&hsc.Placement{Auto: true}, true, true, rebuildMark{at: at}, "unsaved changes · follows your rankings and format · rebuilt 10:41:07"},
+		{&hsc.Placement{Auto: true}, true, true, rebuildMark{at: at, same: true}, "unsaved changes · follows your rankings and format · rebuilt 10:41:07, no change"},
+		{&hsc.Placement{Edited: true}, true, true, rebuildMark{}, "unsaved changes · edited by hand"},
+		{&hsc.Placement{}, true, false, rebuildMark{}, "saved · placement kept"},
 	} {
 		if got := draftBarState(c.p, c.named, c.unsaved, c.rebuilt); got != c.want {
 			t.Errorf("%+v = %q, want %q", c.p, got, c.want)
@@ -3040,7 +3042,7 @@ func TestHSCAutoBuildFollowsRankings(t *testing.T) {
 	}
 	v.settings.Seeds = map[int]int{12: 1}
 	v.save()
-	if lane3() != 12 || v.rebuiltAt.IsZero() || !strings.Contains(v.barState.Text, "rebuilt") {
+	if lane3() != 12 || v.rebuilt.at.IsZero() || v.rebuilt.same || !strings.Contains(v.barState.Text, "rebuilt") {
 		t.Errorf("after re-ranking: lane 3 = %d, bar %q", lane3(), v.barState.Text)
 	}
 	if !savedLayoutHas(t, v, 12) {
@@ -3398,5 +3400,100 @@ func TestHSCRecoveryWarning(t *testing.T) {
 	v.preview()
 	if warningFor(v.draftBand.warns, common.HSCNoteRecovery) != nil {
 		t.Errorf("a 5-minute recovery still warns: %+v", v.draftBand.warns)
+	}
+}
+
+// Race order on Format & Times: a draft that follows the settings is laid
+// out again at once; a hand-edited one asks, Cancel putting the choice
+// back. The recovery time is saved, blank using the default.
+func TestHSCLayoutControls(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.loaded("994", hsc.Regatta{Name: "Order", Events: []hsc.Event{
+		{ID: 1, Class: "W-8+", Entries: []hsc.Entry{{ID: 11, EventID: 1, School: "A", Stroke: "A. A"}}},
+		{ID: 2, Class: "M-1x", Entries: []hsc.Entry{{ID: 21, EventID: 2, School: "B", Stroke: "B. B"}}},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	if v.layout.Selected != common.HSCLayoutRC || v.file.Placed.Races[0].Class != "W-8+" {
+		t.Fatalf("default = %q, first race %q", v.layout.Selected, v.file.Placed.Races[0].Class)
+	}
+	v.layout.SetSelected(common.HSCLayoutSmall)
+	if s := savedSettings(t, v); s.Layout != hsc.LayoutSmallFirst || v.file.Placed.Races[0].Class != "M-1x" {
+		t.Errorf("small first: saved %q, first race %q", s.Layout, v.file.Placed.Races[0].Class)
+	}
+
+	// Hand-edited: asks; Cancel puts it back, the order unchanged.
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+	v.layout.SetSelected(common.HSCLayoutRC)
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.layout.Selected != common.HSCLayoutSmall || v.settings.Layout != hsc.LayoutSmallFirst || v.file.Placed.Races[0].Class != "M-1x" {
+		t.Errorf("after Cancel: %q, %q, first race %q", v.layout.Selected, v.settings.Layout, v.file.Placed.Races[0].Class)
+	}
+	v.layout.SetSelected(common.HSCLayoutRC)
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if v.settings.Layout != hsc.LayoutRC || v.file.Placed.Races[0].Class != "W-8+" {
+		t.Errorf("after Rebuild: %q, first race %q", v.settings.Layout, v.file.Placed.Races[0].Class)
+	}
+
+	v.recovery.SetText("45")
+	if s := savedSettings(t, v); s.Recovery != 45 || s.RecoveryMinutes() != 45 {
+		t.Errorf("recovery = %d", s.Recovery)
+	}
+	v.recovery.SetText("")
+	if s := savedSettings(t, v); s.Recovery != 0 || s.RecoveryMinutes() != hsc.DefaultRecovery {
+		t.Errorf("blank recovery = %d", s.Recovery)
+	}
+	// Opening the draft again shows what was saved.
+	v.layout.SetSelected(common.HSCLayoutLongest)
+	v.recovery.SetText("50")
+	r.startHeatSheetCreator()
+	w := r.heatSheet
+	if w.layout.Selected != common.HSCLayoutLongest || w.recovery.Text != "50" {
+		t.Errorf("reopened: %q, %q", w.layout.Selected, w.recovery.Text)
+	}
+}
+
+// markRebuild notes every rebuild, saying when the races came out the same;
+// a first build isn't one.
+func TestMarkRebuild(t *testing.T) {
+	now := time.Date(2026, 12, 29, 9, 0, 0, 0, time.Local)
+	a := &hsc.Placement{Races: []hsc.Race{{Number: 1, Class: "W-1x"}}}
+	b := &hsc.Placement{Races: []hsc.Race{{Number: 1, Class: "M-1x"}}}
+	if m := markRebuild(nil, a, now); !m.at.IsZero() {
+		t.Error("a first build marked as a rebuild")
+	}
+	if m := markRebuild(a, b, now); !m.at.Equal(now) || m.same {
+		t.Errorf("changed = %+v", m)
+	}
+	if m := markRebuild(a, &hsc.Placement{Races: a.Races}, now); !m.same {
+		t.Errorf("same = %+v", m)
+	}
+}
+
+// The Format & Times help gives Race order its own section, closed by a
+// note on the rules every order keeps - not another item.
+func TestHSCFormatHelpRaceOrder(t *testing.T) {
+	var order *common.HSCHelpSection
+	for i := range common.HSCFormatHelp {
+		if common.HSCFormatHelp[i].Title == common.HSCLayoutLabel {
+			order = &common.HSCFormatHelp[i]
+		}
+	}
+	if order == nil || len(order.Items) != 4 || order.Note == "" {
+		t.Fatalf("Race order section = %+v", order)
+	}
+	for _, it := range order.Items {
+		if !slices.Contains([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest, common.HSCLayoutHeats}, it.Name) {
+			t.Errorf("item %q isn't a race order", it.Name)
+		}
+	}
+	_, v := draftEditWindow(t)
+	v.showFormatHelp()
+	found := false
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		found = found || l.Text == order.Note
+	}
+	if !found {
+		t.Error("the help doesn't show the Race order note")
 	}
 }

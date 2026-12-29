@@ -34,6 +34,7 @@ const (
 	HSCBarNotBuilt           = "not built yet"
 	HSCBarFollows            = "follows your rankings and format"
 	HSCBarRebuiltFormat      = "rebuilt %s"
+	HSCBarRebuiltSameFormat  = "rebuilt %s, no change"
 	HSCBarEdited             = "edited by hand"
 	HSCBarKept               = "placement kept"
 	HSCNeedDraftsFolder      = "Choose a drafts folder before downloading: the draft is saved there."
@@ -115,6 +116,13 @@ const (
 	HSCCenterHint          = "7"
 	HSCAccommodationsLabel = "Accommodations"
 	HSCHotDockLabel        = "Hot dock"
+	HSCRecoveryLabel       = "Recovery"
+	HSCRecoveryHint        = "60"
+	HSCLayoutLabel         = "Race order"
+	HSCLayoutRC            = "RegattaCentral order"
+	HSCLayoutSmall         = "Small boats first"
+	HSCLayoutLongest       = "Longest events first"
+	HSCLayoutHeats         = "Heats first"
 	HSCHotDockHint         = "30"
 	HSCHullsLabel          = "Shared hulls"
 	HSCHullsNone           = "None yet."
@@ -340,6 +348,9 @@ type HSCHelpItem struct {
 type HSCHelpSection struct {
 	Title, Intro string
 	Items        []HSCHelpItem
+	// Note closes the section: what holds for all of its items, rather
+	// than another item.
+	Note string
 }
 
 // Section headings and units on the RegattaCentral and Format & Times tabs.
@@ -370,9 +381,16 @@ var HSCFormatHelp = []HSCHelpSection{
 		{HSCFlights, "Practice racing: an event too big for one race is split into flights, with no ranking and no races after them. Boats are placed by a random draw."},
 		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw."},
 		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's."},
+
 		{HSCRedraw, "The random draw is kept with the draft, so every rebuild places the boats the same. Redraw draws them again."},
 		{HSCSchoolListLabel, "A schools.json that turns RegattaCentral's school names into the names printed on the sheet. Without one, schools are printed as RegattaCentral has them."},
 	}},
+	{Title: HSCLayoutLabel, Intro: "The choice under Flights / Heats: which races run first.", Items: []HSCHelpItem{
+		{HSCLayoutRC, "Every event's first round (heats, flights or a straight final) in RegattaCentral's event order, then the semi-finals, then the finals."},
+		{HSCLayoutSmall, "Round by round - every first round, then the semi-finals, then the finals - with the small boats first in each: 1x, then 2x, then 4x and 4+, then 8+, the women's and men's events of a class together. Suits flights: calmer water in the morning for the small boats."},
+		{HSCLayoutLongest, "As Small boats first, with the events that race semi-finals (19 to 24 entries) first in each round, so they have time for their semis before their finals. Suits heats."},
+		{HSCLayoutHeats, "Every heat before any final: all the heats, small boats to large, then the semi-finals, then every final - an event small enough for one race races its straight final with the other finals. When the last heats can't keep a hot dock, a final takes their slot so the crew gets its time. With flights it is Small boats first."},
+	}, Note: "Every order keeps an event's races in a round back to back and off a break (Heat 1 before Heat 2), its Petite Final right before its Final, the recovery time between rounds, and crews racing twice at least the hot-dock time apart - where the regatta allows; the Draft tab's chips show what couldn't be kept. Breaks stay after their race numbers. Move races by hand afterwards as you like; changing the order once the draft is edited asks first."},
 	{Title: HSCTimesSection, Items: []HSCHelpItem{
 		{HSCFirstStartLabel, "When the first race starts, in 24-hour time (08:30). Leave it blank to leave every race's time blank."},
 		{HSCCenterLabel, "Minutes between race starts; 7 if blank."},
@@ -381,6 +399,7 @@ var HSCFormatHelp = []HSCHelpSection{
 	}},
 	{Title: HSCAccommodationsLabel, Items: []HSCHelpItem{
 		{HSCHotDockLabel, "The least time, in minutes, between two races that share a rower, a coxswain or a hull; 30 if blank. Rowers and coxswains in two crews are found from RegattaCentral's crew lists, and the Draft tab warns when their races start closer than this."},
+		{HSCRecoveryLabel, "The least time, in minutes, between a round's start and the start of the round it feeds - heats to semi-finals, semi-finals to the final; 60 if blank. The race order keeps it where it can, and the Draft tab's Recovery chip shows where it doesn't."},
 		{HSCHullsLabel, "Two crews that share a boat, when a coach says so: the Draft tab warns when their races are closer than the hot-dock time."},
 	}},
 }

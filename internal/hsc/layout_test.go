@@ -190,3 +190,90 @@ func TestLayoutLabelOrder(t *testing.T) {
 		t.Errorf("Flight 1 at %d, Flight 2 at %d: %q", one, two, titles(d))
 	}
 }
+
+// An event's heats race back to back, never with a break between them: a
+// break where they'd have fallen moves them after it, and another race
+// fills the slot before it.
+func TestLayoutBreakKeepsHeatsTogether(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 3, 100), event(2, "W-1x", 8, 200), event(3, "M-2x", 3, 300), event(4, "W-4x", 3, 400)}}
+	d, err := Build(r, Options{Heats: true, Layout: LayoutSmallFirst, FirstStart: "08:00", Center: 10 * time.Minute,
+		Recovery: 20 * time.Minute, Breaks: []Break{{After: 2, Length: 30 * time.Minute}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1, h2 := indexOf(d, "W-1x Heat 1"), indexOf(d, "W-1x Heat 2")
+	if h2 != h1+1 || h1 < 2 && h2 >= 2 {
+		t.Errorf("heats at %d and %d, the break after race 2: %q", h1+1, h2+1, titles(d))
+	}
+	if got := titles(d)[:2]; got[1] == "W-1x Heat 1" {
+		t.Errorf("first two races %q put Heat 1 before the break", got)
+	}
+}
+
+// Heats first: every heat before any final - a straight final races with
+// the other finals, small to large.
+func TestLayoutHeatsFirst(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 3, 100), event(2, "W-1x", 8, 200), event(3, "W-8+", 3, 300), event(4, "M-2x", 8, 400)}}
+	d, err := Build(r, Options{Heats: true, Layout: LayoutHeatsFirst, FirstStart: "08:00", Center: 10 * time.Minute, Recovery: 20 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"W-1x Heat 1", "W-1x Heat 2", "M-2x Heat 1", "M-2x Heat 2", "M-1x Final", "W-1x Final", "M-2x Final", "W-8+ Final"}
+	if got := titles(d); !reflect.DeepEqual(got, want) {
+		t.Errorf("order =\n%q\nwant\n%q", got, want)
+	}
+	// With flights there are no finals after them: Small boats first.
+	small, _ := Build(r, Options{Layout: LayoutSmallFirst})
+	heats, _ := Build(r, Options{Layout: LayoutHeatsFirst})
+	if !reflect.DeepEqual(titles(small), titles(heats)) {
+		t.Errorf("flights: heats first %q, small first %q", titles(heats), titles(small))
+	}
+}
+
+// A block is checked race by race: a hot dock with an event's second heat,
+// not its first, still moves the event's heats later.
+func TestLayoutBlockHotDock(t *testing.T) {
+	r := Regatta{Events: []Event{
+		event(1, "M-1x", 8, 100), // Heat 1, Heat 2
+		event(2, "M-2x", 8, 200), // Heat 1, Heat 2
+		event(3, "W-4x", 3, 300), event(4, "W-8+", 3, 400),
+	}}
+	// A rower in M-1x Heat 2 also rows in M-2x Heat 2 (the snake puts entry
+	// 102 in Heat 2 and 202 in Heat 2).
+	d0, _ := Build(r, Options{Heats: true})
+	heat2 := func(d Draft, class string) map[int]bool {
+		ids := map[int]bool{}
+		for _, race := range d.Races {
+			if race.Class == class && race.Flight == "Heat 2" {
+				for _, l := range race.Lanes[1:] {
+					if l.EntryID != 0 {
+						ids[l.EntryID] = true
+					}
+				}
+			}
+		}
+		return ids
+	}
+	var a, b int
+	for id := range heat2(d0, "M-1x") {
+		a = id
+	}
+	for id := range heat2(d0, "M-2x") {
+		b = id
+	}
+	for ei := range r.Events {
+		for k, e := range r.Events[ei].Entries {
+			if e.ID == a || e.ID == b {
+				r.Events[ei].Entries[k].Crew = []int{7}
+			}
+		}
+	}
+	d, err := Build(r, Options{Heats: true, Layout: LayoutHeatsFirst, FirstStart: "08:00", Center: 10 * time.Minute,
+		HotDock: 25 * time.Minute, Recovery: 10 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Notes.HotDocks) != 0 {
+		t.Errorf("hot docks = %+v in %q", d.Notes.HotDocks, titles(d))
+	}
+}

@@ -8,7 +8,6 @@ import (
 	"math"
 	"math/rand/v2"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -71,8 +70,8 @@ type hscView struct {
 	// The draft bar, above the tabs: what is open, when it was saved, and
 	// whether it still follows the settings.
 	barName, barFile, barState *widget.Label
-	version                    *hsc.File // the open version as saved: unsaved changes are the difference
-	rebuiltAt                  time.Time
+	version                    *hsc.File   // the open version as saved: unsaved changes are the difference
+	rebuilt                    rebuildMark // the last rebuild, for the bar
 	regatta                    *hsc.Regatta
 	regattaKey                 string // the RC regatta id regatta and settings belong to
 	settings                   hscSettings
@@ -105,6 +104,8 @@ type hscView struct {
 	split      *widget.RadioGroup
 	placedNote *widget.Label // shown once the draft is built
 	petite     *widget.Check
+	layout     *widget.RadioGroup // race order layout
+	recovery   *widget.Entry
 	firstStart *widget.Entry
 	center     *widget.Entry
 	hotDock    *widget.Entry   // least minutes between races sharing a rower, cox or hull
@@ -446,7 +447,7 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 		v.regattaID.SetText(f.RegattaID)
 	}
 	v.draft = nil
-	v.rebuiltAt = time.Time{}
+	v.rebuilt = rebuildMark{}
 	v.loadFormatFields()
 	v.fillSeeds()
 	if f.Placed == nil {
@@ -483,9 +484,7 @@ func (v *hscView) autoBuild() {
 		return
 	}
 	v.file.Placed.Auto = true
-	if before != nil && !reflect.DeepEqual(before.Races, v.file.Placed.Races) {
-		v.rebuiltAt = time.Now()
-	}
+	v.rebuilt = markRebuild(before, v.file.Placed, time.Now())
 }
 
 // kept reports whether the draft's placement is kept as it is: edited by
@@ -530,7 +529,7 @@ func (v *hscView) refreshDraftStatus() {
 	}
 	v.barFile.SetText(name)
 	unsaved := v.unsavedChanges()
-	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuiltAt))
+	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuilt))
 	if v.saveButton != nil {
 		if unsaved {
 			v.saveButton.Enable()
@@ -1166,6 +1165,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats}, nil)
 	v.split.Horizontal = true
 	v.petite = widget.NewCheck(common.HSCPetiteFinals, nil)
+	v.layout = widget.NewRadioGroup([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest, common.HSCLayoutHeats}, nil)
+	v.layout.Required = true
 	v.placedNote = text.NoteWrapping(common.HSCFormatPlacedNote)
 	v.placedNote.Hide()
 	v.firstStart = widget.NewEntry()
@@ -1174,6 +1175,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.center.SetPlaceHolder(common.HSCCenterHint)
 	v.hotDock = widget.NewEntry()
 	v.hotDock.SetPlaceHolder(common.HSCHotDockHint)
+	v.recovery = widget.NewEntry()
+	v.recovery.SetPlaceHolder(common.HSCRecoveryHint)
 	v.hullList = container.NewVBox()
 
 	v.schedule = newInfoColumn()
@@ -1192,6 +1195,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		text.BoldLabel(common.HSCSplitLabel),
 		v.split,
 		v.petite,
+		text.BoldLabel(common.HSCLayoutLabel),
+		v.layout,
 		v.placedNote,
 		container.NewHBox(redraw),
 		widget.NewSeparator(),
@@ -1209,7 +1214,10 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	)
 	accommodations := container.NewVBox(
 		sectionHead(common.HSCAccommodationsLabel),
-		widget.NewForm(widget.NewFormItem(common.HSCHotDockLabel, minutes(v.hotDock))),
+		widget.NewForm(
+			widget.NewFormItem(common.HSCHotDockLabel, minutes(v.hotDock)),
+			widget.NewFormItem(common.HSCRecoveryLabel, minutes(v.recovery)),
+		),
 		text.BoldLabel(common.HSCHullsLabel),
 		v.hullList,
 		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
@@ -1236,8 +1244,8 @@ func (v *hscView) loadFormatFields() {
 	if v.split == nil {
 		return
 	}
-	v.split.OnChanged, v.petite.OnChanged = nil, nil
-	v.firstStart.OnChanged, v.center.OnChanged, v.hotDock.OnChanged = nil, nil, nil
+	v.split.OnChanged, v.petite.OnChanged, v.layout.OnChanged = nil, nil, nil
+	v.firstStart.OnChanged, v.center.OnChanged, v.hotDock.OnChanged, v.recovery.OnChanged = nil, nil, nil, nil
 
 	s := v.settings
 	v.split.SetSelected(splitLabel(s.Split))
@@ -1254,12 +1262,20 @@ func (v *hscView) loadFormatFields() {
 		hot = strconv.Itoa(s.HotDock)
 	}
 	v.hotDock.SetText(hot)
+	rec := ""
+	if s.Recovery > 0 {
+		rec = strconv.Itoa(s.Recovery)
+	}
+	v.recovery.SetText(rec)
+	v.layout.SetSelected(layoutLabel(s.Layout))
 	v.fillHulls()
 	v.breaks.set(s.Breaks)
 	v.centers.set(s.Centers)
 
 	v.split.OnChanged = v.onSplit
 	v.petite.OnChanged = v.onPetite
+	v.layout.OnChanged = v.onLayout
+	v.recovery.OnChanged = v.onRecovery
 	v.firstStart.OnChanged = v.onFirstStart
 	v.center.OnChanged = v.onCenter
 	v.hotDock.OnChanged = v.onHotDock
@@ -1481,6 +1497,44 @@ func (v *hscView) onPetite(on bool) {
 
 func (v *hscView) onFirstStart(t string) {
 	v.settings.FirstStart = strings.TrimSpace(t)
+	v.save()
+}
+
+// onLayout saves the race order layout. A draft that follows the settings
+// is laid out again at once; a kept one asks first, as a format change does,
+// and the choice goes back on Cancel.
+func (v *hscView) onLayout(sel string) {
+	next := layoutValue(sel)
+	prev := v.settings.Layout
+	if next == prev {
+		return
+	}
+	if !v.kept() {
+		v.settings.Layout = next
+		v.save()
+		return
+	}
+	v.confirmFormat(sel, func() {
+		v.settings.Layout = next
+		v.save()
+		v.buildDraft()
+	}, func() {
+		handler := v.layout.OnChanged
+		v.layout.OnChanged = nil
+		v.layout.SetSelected(layoutLabel(prev))
+		v.layout.OnChanged = handler
+	})
+}
+
+// onRecovery saves the recovery time; blank or not a number uses the
+// default. It lays a draft that follows the settings out again (save does),
+// and the Recovery warning follows either way.
+func (v *hscView) onRecovery(t string) {
+	n, err := strconv.Atoi(strings.TrimSpace(t))
+	if err != nil || n < 1 {
+		n = 0
+	}
+	v.settings.Recovery = n
 	v.save()
 }
 
@@ -2433,6 +2487,7 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	v.file.Settings = v.settings
+	before := v.file.Placed
 	if err := v.file.Build(v.schoolList, time.Now()); err != nil {
 		if errors.Is(err, hsc.ErrNoSplit) {
 			err = errors.New(common.HSCNeedSplit)
@@ -2441,7 +2496,7 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	v.file.Placed.Auto = true // follows the settings again, until edited or exported
-	v.rebuiltAt = time.Time{}
+	v.rebuilt = markRebuild(before, v.file.Placed, time.Now())
 	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
 	v.writeFile()
 	v.applyPlaced()

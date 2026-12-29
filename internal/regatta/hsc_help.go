@@ -4,6 +4,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -78,6 +79,11 @@ func helpContent(sections []common.HSCHelpSection) fyne.CanvasObject {
 			box.Add(container.NewBorder(nil, nil,
 				container.NewGridWrap(fyne.NewSize(nameWidth, name.MinSize().Height), name), nil,
 				text.Wrapping(it.What)))
+		}
+		if s.Note != "" {
+			// What holds for every item: under the descriptions, in the
+			// note style, so it reads as an addendum, not another item.
+			box.Add(container.New(layout.NewCustomPaddedLayout(0, 0, nameWidth+theme.Padding(), 0), text.NoteWrapping(s.Note)))
 		}
 	}
 	return box
