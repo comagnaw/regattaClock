@@ -702,6 +702,19 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 			}
 			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
 		},
+		// An event with no crew racing - none entered, or all scratched -
+		// is greyed: nothing in it is placed.
+		func(i int) bool {
+			if v.seedMatches != nil {
+				return false
+			}
+			for _, e := range v.regatta.Events[v.seedShown[i]].Entries {
+				if !e.Scratched {
+					return false
+				}
+			}
+			return true
+		},
 		func(i int) {
 			if i < len(v.seedShown) {
 				v.seedEvent = v.seedShown[i]
@@ -1273,6 +1286,8 @@ type infoBand struct {
 	parent *fyne.Container   // the tab layout holding band, re-laid out when it changes height
 	msg    string            // what's shown, for tests
 	cols   []bandCol
+	facts  string         // a strip's facts line, for tests
+	warns  []draftWarning // a strip's warnings, for tests
 	// vertical lays the facts out down a column at the tab's left - one
 	// fact a row - rather than across the top.
 	vertical bool
@@ -1296,9 +1311,21 @@ func newInfoColumn() *infoBand {
 	return b
 }
 
+// showStrip replaces the band's content with one line: facts on the left,
+// chips on the right.
+func (b *infoBand) showStrip(facts string, warns []draftWarning, chips fyne.CanvasObject) {
+	b.msg, b.cols, b.facts, b.warns = "", nil, facts, warns
+	b.box.RemoveAll()
+	b.box.Add(container.NewBorder(nil, nil, nil, chips, middle(text.Truncating(facts))))
+	b.band.Refresh()
+	if b.parent != nil {
+		b.parent.Refresh()
+	}
+}
+
 // show replaces the band's content with msg, or with cols when msg is "".
 func (b *infoBand) show(msg string, cols []bandCol) {
-	b.msg, b.cols = msg, cols
+	b.msg, b.cols, b.facts, b.warns = msg, cols, "", nil
 	b.box.RemoveAll()
 	// The band forces its light-on-blue palette only on what it holds when
 	// it is refreshed, so refresh it once the new labels are in; and its
@@ -1736,7 +1763,7 @@ func (v *hscView) raceFilterMenu() *fyne.Menu {
 
 // setRaceFilter applies a class filter, keeping the crew search.
 func (v *hscView) setRaceFilter(f draftFilter) {
-	f.find = v.filter.find
+	f.find, f.only = v.filter.find, v.filter.only
 	v.filter = f
 	v.draftRaceFilter.SetText(f.label())
 	v.fillDraft()
@@ -1809,6 +1836,10 @@ func (v *hscView) gotoRace(t string) {
 	v.draftRaceNum, v.draftLane = n, 0
 	if v.rowOf(n) < 0 {
 		v.draftFind.SetText("") // refills, keeping race n if it is now shown
+		if v.filter.only != nil {
+			v.filter.only = nil
+			v.showDraftStrip()
+		}
 		v.setRaceFilter(draftFilter{})
 	}
 	v.draftEvent = v.draft.Races[n-1].Class
@@ -2210,8 +2241,9 @@ type eventSplit struct {
 }
 
 // newEventSplit builds the split. item gives an event's name and a line
-// under it; selected is called when an event is chosen.
-func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
+// under it, dim whether to grey it; selected is called when an event is
+// chosen.
+func newEventSplit(length func() int, item func(i int) (name, sub string), dim func(i int) bool, selected func(i int)) *eventSplit {
 	s := &eventSplit{length: length, item: item}
 	s.list = newKeySelectList(
 		length,
@@ -2222,8 +2254,15 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 			}
 			name, sub := item(i)
 			rows := o.(*fyne.Container).Objects
-			rows[0].(*widget.Label).SetText(name)
-			rows[1].(*widget.Label).SetText(sub)
+			imp := widget.MediumImportance
+			if dim(i) {
+				imp = widget.LowImportance
+			}
+			for j, t := range []string{name, sub} {
+				l := rows[j].(*widget.Label)
+				l.Importance = imp
+				l.SetText(t) // refreshes, with the importance
+			}
 		},
 	)
 	s.list.OnSelected = func(i widget.ListItemID) {
@@ -2356,7 +2395,7 @@ func (v *hscView) preview() {
 		return
 	}
 	v.draft = d
-	v.draftBand.show("", append(draftStateCols(v.file), draftTable(d)...))
+	v.showDraftStrip()
 	v.fillDraft()
 }
 

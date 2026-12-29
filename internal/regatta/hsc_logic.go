@@ -282,20 +282,6 @@ func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) str
 	return strings.Join(parts, common.HSCBarSep)
 }
 
-// draftStateCols are the Draft band's first column: the latest export.
-// Whether the draft follows the settings is on the draft bar.
-func draftStateCols(f *hsc.File) []bandCol {
-	if f == nil {
-		return nil
-	}
-	export := bandCol{Head: common.HSCExportHead, Value: common.HSCExportNone}
-	if n := len(f.Exports); n > 0 {
-		last := f.Exports[n-1]
-		export = bandCol{common.HSCExportHead, fmt.Sprintf(common.HSCExportVersion, last.Version), last.At.Local().Format(common.HSCWhenFormat)}
-	}
-	return []bandCol{export}
-}
-
 // progressionRefs is each race's advance rule with the races it sends boats
 // to: "Top 3 to Final (#61), Next 3 to Petite Final (#60)". A rule's round
 // is found among the races of the same event - the Final by its label,
@@ -345,10 +331,18 @@ type draftFilter struct {
 	boat   string // "1x", "2x", "4x", "4+", "8+"
 	gender string // "W" or "M"
 	find   string
+	// only, when set, keeps just the races a warning chip is about.
+	only *warningFilter
+}
+
+// warningFilter is a warning chip's filter: its key, and its races.
+type warningFilter struct {
+	key   string
+	races map[int]bool
 }
 
 func (f draftFilter) on() bool {
-	return f.class != "" || f.boat != "" || f.gender != "" || findActive(f.find)
+	return f.class != "" || f.boat != "" || f.gender != "" || findActive(f.find) || f.only != nil
 }
 
 // label is the Race button's text for the class part.
@@ -444,7 +438,8 @@ func (f draftFilter) filterRows(rows []draftRow) []draftRow {
 	}
 	var out []draftRow
 	for _, row := range rows {
-		if row.race != nil && f.matches(row.race.Class) && f.hasCrew(*row.race) {
+		if row.race != nil && f.matches(row.race.Class) && f.hasCrew(*row.race) &&
+			(f.only == nil || f.only.races[row.race.Number]) {
 			out = append(out, row)
 		}
 	}
@@ -919,41 +914,98 @@ func raceList(ns []int) string {
 // "+N more".
 const bandListMax = 3
 
-// draftTable is the Draft tab's band: Races, Boats, then a column for each
-// kind of note the draft has - how many, and which.
-func draftTable(d *hsc.Draft) []bandCol {
+// draftWarning is one warning chip on the Draft band: what it is about
+// (key, one of the HSCNote names), how many, and either the races it
+// concerns - the chip filters the race list to them - or, for a warning
+// not about races, the items it lists.
+type draftWarning struct {
+	key   string
+	count int
+	races []int
+	items []string
+}
+
+// draftSummary is the Draft band: a line of facts and notices - the latest
+// export, races, boats, crews left off, rankings ignored - and the
+// warnings, in the order their chips show. eventOf names an unplaced
+// crew's event.
+func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (facts string, warns []draftWarning) {
+	var parts []string
+	if f != nil {
+		if n := len(f.Exports); n > 0 {
+			last := f.Exports[n-1]
+			parts = append(parts, fmt.Sprintf(common.HSCFactExportedFormat, last.Version, last.At.Local().Format(common.HSCWhenFormat)))
+		} else {
+			parts = append(parts, common.HSCFactNotExported)
+		}
+	}
 	boats := 0
 	for _, r := range d.Races {
 		boats += r.Boats()
 	}
-	cols := []bandCol{
-		{Head: common.HSCScheduleRaces, Value: strconv.Itoa(len(d.Races))},
-		{Head: common.HSCDraftBoats, Value: strconv.Itoa(boats)},
-	}
+	parts = append(parts, racesText(len(d.Races)), boatsText(boats))
 	n := d.Notes
-	add := func(head string, count int, detail string) {
+	if len(n.Scratched) > 0 {
+		parts = append(parts, fmt.Sprintf(common.HSCFactScratchedFormat, len(n.Scratched)))
+	}
+	if len(n.UnknownSeeds) > 0 {
+		parts = append(parts, fmt.Sprintf(common.HSCFactOldRankingsFormat, len(n.UnknownSeeds)))
+	}
+
+	races := func(key string, count int, ns []int) {
 		if count > 0 {
-			cols = append(cols, bandCol{head, strconv.Itoa(count), detail})
+			warns = append(warns, draftWarning{key: key, count: count, races: sortedUnique(ns)})
 		}
 	}
-	add(common.HSCNoteUnplaced, len(d.Unplaced), common.HSCNoteUnplacedDetail)
-	add(common.HSCNoteUnknownSchools, len(n.UnknownSchools), shortList(n.UnknownSchools, bandListMax))
-	add(common.HSCNoteScratched, len(n.Scratched), common.HSCNoteLeftOff)
-	add(common.HSCNoteEmptyEvents, len(n.EmptyEvents), shortList(n.EmptyEvents, bandListMax))
-	add(common.HSCNoteUnknownSeeds, len(n.UnknownSeeds), common.HSCNoteIgnored)
-	add(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), raceList(n.SingleBoatRaces))
-	add(common.HSCNoteSideBySide, len(n.SideBySide), raceList(n.SideBySide))
-	var pairs []string
+	items := func(key string, list []string) {
+		if len(list) > 0 {
+			warns = append(warns, draftWarning{key: key, count: len(list), items: list})
+		}
+	}
+	var hot []int
 	for _, h := range n.HotDocks {
-		pairs = append(pairs, fmt.Sprintf(common.HSCHotDockPairFormat, h.First, h.Second))
+		hot = append(hot, h.First, h.Second)
 	}
-	add(common.HSCNoteHotDock, len(n.HotDocks), shortList(pairs, bandListMax))
-	add(common.HSCNoteBeyond, len(n.BeyondProgression), shortList(n.BeyondProgression, bandListMax))
-	add(common.HSCNoteUnusedTiming, len(n.UnusedTiming), raceList(n.UnusedTiming))
-	if len(cols) == 2 {
-		cols = append(cols, bandCol{Head: common.HSCNotesTitle, Value: common.HSCNoNotes})
+	races(common.HSCNoteHotDock, len(n.HotDocks), hot)
+	races(common.HSCNoteSideBySide, len(n.SideBySide), n.SideBySide)
+	races(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), n.SingleBoatRaces)
+	var unplaced []string
+	for _, l := range d.Unplaced {
+		unplaced = append(unplaced, fmt.Sprintf(common.HSCUnplacedItemFormat, l.School, l.Rower, eventOf(l.EntryID)))
 	}
-	return cols
+	items(common.HSCNoteUnplaced, unplaced)
+	items(common.HSCNoteUnknownSchools, n.UnknownSchools)
+	items(common.HSCNoteBeyond, n.BeyondProgression)
+	var timing []string
+	for _, r := range n.UnusedTiming {
+		timing = append(timing, fmt.Sprintf(common.HSCTimingIgnoredFormat, r))
+	}
+	items(common.HSCNoteUnusedTiming, timing)
+	return strings.Join(parts, common.HSCBarSep), warns
+}
+
+// sortedUnique is ns in order, each once.
+func sortedUnique(ns []int) []int {
+	seen := map[int]bool{}
+	var out []int
+	for _, x := range ns {
+		if !seen[x] {
+			seen[x] = true
+			out = append(out, x)
+		}
+	}
+	sort.Ints(out)
+	return out
+}
+
+// warningFor is the warning with key among warns, or nil.
+func warningFor(warns []draftWarning, key string) *draftWarning {
+	for i := range warns {
+		if warns[i].key == key {
+			return &warns[i]
+		}
+	}
+	return nil
 }
 
 // bandCol is one column of an info band: a heading, its value, and a
