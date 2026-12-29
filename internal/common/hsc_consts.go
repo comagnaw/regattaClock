@@ -293,6 +293,8 @@ const (
 	// The Draft band: a line of facts, then a chip per warning.
 	HSCFactExportedFormat    = "v%d exported %s"
 	HSCFactNotExported       = "not exported yet"
+	HSCOneAthlete            = "1 athlete"
+	HSCAthletesFormat        = "%d athletes"
 	HSCFactScratchedFormat   = "%d scratched, left off"
 	HSCFactOldRankingsFormat = "%d old rankings ignored"
 	HSCTimingIgnoredFormat   = "A break or center change after race #%d, which the draft doesn't have: fix it on Format & Times."

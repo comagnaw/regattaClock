@@ -272,3 +272,26 @@ func crewIDs(x rcEntry) []int {
 	}
 	return out
 }
+
+// Athletes counts the regatta's entered athletes - rowers and coxswains,
+// from the crew lists - each once however many entries they are in: the
+// people entered to race, not the seats filled down the course. Entries
+// RegattaCentral marks scratched are left out. ok is false when no entry
+// has a crew list (a download without them), so there is nothing to count.
+func (r Regatta) Athletes() (n int, ok bool) {
+	seen := map[int]bool{}
+	for _, ev := range r.Events {
+		for _, e := range ev.Entries {
+			if len(e.Crew) > 0 {
+				ok = true
+			}
+			if e.Scratched {
+				continue
+			}
+			for _, p := range e.Crew {
+				seen[p] = true
+			}
+		}
+	}
+	return len(seen), ok
+}

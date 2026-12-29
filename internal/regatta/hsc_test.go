@@ -204,6 +204,11 @@ func TestDraftSummary(t *testing.T) {
 	if !reflect.DeepEqual(warns, want) {
 		t.Errorf("warnings =\n%+v\nwant\n%+v", warns, want)
 	}
+	// With crew lists, the athletes entered follow the boats.
+	f = &hsc.File{Regatta: hsc.Regatta{Events: []hsc.Event{{Entries: []hsc.Entry{{ID: 1, Crew: []int{7, 8}}, {ID: 2, Crew: []int{7}}}}}}}
+	if facts, _ = draftSummary(f, &hsc.Draft{Races: two}, eventOf); facts != "not exported yet · 2 races · 3 boats · 2 athletes" {
+		t.Errorf("with athletes = %q", facts)
+	}
 }
 
 // openHSC opens the Heat Sheet Creator on a test app with an in-memory

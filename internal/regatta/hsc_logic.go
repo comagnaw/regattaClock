@@ -944,6 +944,11 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 		boats += r.Boats()
 	}
 	parts = append(parts, racesText(len(d.Races)), boatsText(boats))
+	if f != nil {
+		if n, ok := f.Regatta.Athletes(); ok {
+			parts = append(parts, athletesText(n))
+		}
+	}
 	n := d.Notes
 	if len(n.Scratched) > 0 {
 		parts = append(parts, fmt.Sprintf(common.HSCFactScratchedFormat, len(n.Scratched)))
@@ -982,6 +987,14 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 	}
 	items(common.HSCNoteUnusedTiming, timing)
 	return strings.Join(parts, common.HSCBarSep), warns
+}
+
+// athletesText is "1 athlete" or "N athletes".
+func athletesText(n int) string {
+	if n == 1 {
+		return common.HSCOneAthlete
+	}
+	return fmt.Sprintf(common.HSCAthletesFormat, n)
 }
 
 // sortedUnique is ns in order, each once.
