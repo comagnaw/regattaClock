@@ -3368,3 +3368,35 @@ func TestRaceName(t *testing.T) {
 		t.Errorf("note = %q", got)
 	}
 }
+
+// A final starting less than the recovery time after its heats: the band's
+// Recovery chip holds the three races, and the final's race note names the
+// heat and the minutes; a shorter recovery clears it.
+func TestHSCRecoveryWarning(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	ev := hsc.Event{ID: 1, Class: "W-1x"}
+	for i := 1; i <= 8; i++ {
+		ev.Entries = append(ev.Entries, hsc.Entry{ID: 100 + i, EventID: 1, School: fmt.Sprintf("School %d", i), Stroke: "A. Rower"})
+	}
+	v.loaded("995", hsc.Regatta{Name: "Recover", Events: []hsc.Event{ev}})
+	v.split.SetSelected(common.HSCHeats)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	v.preview()
+	w := warningFor(v.draftBand.warns, common.HSCNoteRecovery)
+	if w == nil || w.count != 2 || !reflect.DeepEqual(w.races, []int{1, 2, 3}) {
+		t.Fatalf("recovery warning = %+v", w)
+	}
+	v.selectLane(3, 0)
+	want := fmt.Sprintf(common.HSCRecoveryBeforeFormat, 1, "W-1x Heat 1", 14, hsc.DefaultRecovery)
+	if !strings.Contains(v.edit.raceNote.Text, want) || v.edit.raceNote.Importance != widget.WarningImportance {
+		t.Errorf("race note = %q, want it to hold %q", v.edit.raceNote.Text, want)
+	}
+	v.settings.Recovery = 5
+	v.save()
+	v.preview()
+	if warningFor(v.draftBand.warns, common.HSCNoteRecovery) != nil {
+		t.Errorf("a 5-minute recovery still warns: %+v", v.draftBand.warns)
+	}
+}

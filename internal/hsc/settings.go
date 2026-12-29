@@ -50,6 +50,21 @@ type Settings struct {
 	// the draft). They follow the boat wherever it is placed.
 	Exhibition map[int]bool `json:"exhibition,omitempty"`
 	Scratched  map[int]bool `json:"scratched,omitempty"`
+	// Layout is how the races are ordered (see Layout); "" is
+	// RegattaCentral's event order.
+	Layout Layout `json:"layout,omitempty"`
+	// Recovery is the least time, in minutes, between a round and the round
+	// it feeds; 0 uses DefaultRecovery.
+	Recovery int `json:"recovery,omitempty"`
+}
+
+// RecoveryMinutes is the recovery time in force: Recovery, or
+// DefaultRecovery.
+func (s Settings) RecoveryMinutes() int {
+	if s.Recovery <= 0 {
+		return DefaultRecovery
+	}
+	return s.Recovery
 }
 
 // Gap is a break, or a center change, after a race.
@@ -102,6 +117,8 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		Heats:      s.Split == SplitHeats,
 		FirstStart: strings.TrimSpace(s.FirstStart),
 		Center:     time.Duration(s.CenterMinutes()) * time.Minute,
+		Layout:     s.Layout,
+		Recovery:   time.Duration(s.RecoveryMinutes()) * time.Minute,
 	}
 	o.PetiteFinals = o.Heats && s.PetiteFinals
 	if len(s.Centers) > 0 {

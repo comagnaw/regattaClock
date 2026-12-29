@@ -89,6 +89,14 @@ type Options struct {
 	Centers map[int]time.Duration
 	// Breaks add time after particular races, on top of that race's center.
 	Breaks []Break
+
+	// Layout orders the races (layout.go); LayoutRC, the zero value, is
+	// RegattaCentral's event order.
+	Layout Layout
+	// Recovery is the least time between a round's start and the start of
+	// the round it feeds. The scheduler keeps it; Notes.Recovery reports
+	// where the draft doesn't.
+	Recovery time.Duration
 }
 
 // Break is a pause in racing after a race.
@@ -241,6 +249,9 @@ type Notes struct {
 	// HotDocks are pairs of races too close together for a rower,
 	// coxswain or hull they share. Worked out each time the draft is made.
 	HotDocks []HotDock `json:"-"`
+	// Recovery are rounds starting less than the recovery time after the
+	// round feeding them. Worked out whenever the draft is made.
+	Recovery []RecoveryGap `json:"-"`
 	// BeyondProgression are events racing heats with more boats than the
 	// progression reference covers (24): their heats have no advance rule
 	// and no later rounds. Boat classes, in RC's event order.
@@ -281,8 +292,10 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	}
 
 	// Later rounds follow the whole first round: every event's semi-finals,
-	// then every event's finals, in event order - the order Al Urquia ran.
-	var semis, finals []Race
+	// then every event's finals, in event order - the order Al Urquia ran,
+	// and LayoutRC's. The other layouts reorder them (layout.go), so each
+	// race keeps its event and round.
+	var first, semis, finals []scheduled
 	later := func(class string, lr laterRace) Race {
 		race := Race{Class: class, Flight: lr.label, Progression: lr.progression}
 		for i, src := range lr.lanes {
@@ -294,7 +307,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		return race
 	}
 
-	for _, ev := range r.Events {
+	for evIdx, ev := range r.Events {
 		var racing []Entry
 		for _, e := range ev.Entries {
 			if e.Scratched {
@@ -357,24 +370,34 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			ptrs[k] = &block[k]
 		}
 		separate(ptrs, rankedSet(order[:ranked]))
-		d.Races = append(d.Races, block...)
+		rounds := 1
+		if progresses {
+			rounds = 2
+			if len(p.semis) > 0 {
+				rounds = 3
+			}
+		}
+		for _, race := range block {
+			first = append(first, scheduled{race: race, event: evIdx, round: stageFirst, rounds: rounds})
+		}
 
 		if progresses {
 			for _, lr := range p.semis {
-				semis = append(semis, later(ev.Class, lr))
+				semis = append(semis, scheduled{race: later(ev.Class, lr), event: evIdx, round: stageSemi, rounds: rounds})
 			}
 			for _, lr := range p.finals {
-				finals = append(finals, later(ev.Class, lr))
+				finals = append(finals, scheduled{race: later(ev.Class, lr), event: evIdx, round: stageLast,
+					petite: lr.label == roundPetite, rounds: rounds})
 			}
 		}
 	}
 
-	firstRound := len(d.Races)
-	d.Races = append(d.Races, semis...)
-	d.Races = append(d.Races, finals...)
+	items := append(append(first, semis...), finals...)
+	d.Races = opts.layOut(items, r)
 	for i := range d.Races {
 		d.Races[i].Number = i + 1
-		if i < firstRound && d.Races[i].Boats() == 1 {
+		// One boat in a first-round race (later rounds hold placeholders).
+		if !d.Races[i].hasPlaceholder() && d.Races[i].Boats() == 1 {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, d.Races[i].Number)
 		}
 		if len(d.Races[i].SideBySide()) > 0 {
@@ -384,6 +407,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	d.Notes.HotDocks = opts.hotDocks(d.Races, r)
+	d.Notes.Recovery = opts.recoveryGaps(d.Races)
 
 	for name := range unknown {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
