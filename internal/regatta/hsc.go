@@ -1320,10 +1320,11 @@ func (b *infoBand) show(msg string, cols []bandCol) {
 			if i > 0 {
 				rows.Add(widget.NewSeparator())
 			}
-			rows.Add(container.NewBorder(nil, nil, text.BoldLabel(c.Head), widget.NewLabel(c.Value)))
+			fact := container.NewVBox(container.NewBorder(nil, nil, text.BoldLabel(c.Head), widget.NewLabel(c.Value)))
 			if c.Detail != "" {
-				rows.Add(text.Note(c.Detail))
+				fact.Add(text.Note(c.Detail))
 			}
+			rows.Add(fact)
 		}
 		b.box.Add(container.NewVScroll(rows))
 		return

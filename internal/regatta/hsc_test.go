@@ -503,6 +503,15 @@ func bandShown(b *infoBand) string {
 		if !ok {
 			continue // separator
 		}
+		if b.vertical { // a fact: heading and value on a line, then its detail
+			line := col.Objects[0].(*fyne.Container).Objects
+			detail := ""
+			if len(col.Objects) > 1 {
+				detail = col.Objects[1].(*widget.Label).Text
+			}
+			cols = append(cols, line[0].(*widget.Label).Text+"="+line[1].(*widget.Label).Text+"/"+detail)
+			continue
+		}
 		l := func(i int) string { return col.Objects[i].(*widget.Label).Text }
 		cols = append(cols, l(0)+"="+l(1)+"/"+l(2))
 	}
@@ -608,6 +617,13 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 	for name, b := range map[string]*infoBand{"draft": v.draftBand, "schedule": v.schedule} {
 		if len(b.cols) == 0 {
 			t.Fatalf("%s band shows %q, want the table", name, b.msg)
+		}
+		if b.vertical { // down the side of its tab: as wide as it needs
+			v.tabs.SelectIndex(2)
+			if got, want := b.band.Size().Width, b.band.MinSize().Width; got < want || got == 0 {
+				t.Errorf("%s column is %v wide, want at least %v", name, got, want)
+			}
+			continue
 		}
 		if got, want := b.band.Size().Height, b.band.MinSize().Height; got < want {
 			t.Errorf("%s band is %v high, want at least %v", name, got, want)
