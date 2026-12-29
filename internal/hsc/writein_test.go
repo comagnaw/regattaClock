@@ -156,3 +156,21 @@ func contains(ids []int, id int) bool {
 	}
 	return false
 }
+
+// A deleted write-in's id is never given out again: a new write-in with
+// the old id would take its ranking, marks and, by the draw, its lane.
+func TestWriteInIDsNotReused(t *testing.T) {
+	f := writeInFile(t)
+	a, _ := f.AddWriteIn(1, "First", "", "", nil)
+	if err := f.RemoveWriteIn(a); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := f.AddWriteIn(1, "Second", "", "", nil)
+	if b == a || b != -2 {
+		t.Errorf("after deleting %d, the next write-in is %d, want -2", a, b)
+	}
+	c, _ := f.AddWriteIn(2, "Third", "", "", nil)
+	if c != -3 {
+		t.Errorf("third = %d, want -3", c)
+	}
+}

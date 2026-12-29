@@ -3,6 +3,8 @@ package hsc
 import (
 	"strings"
 	"unicode"
+
+	"github.com/comagnaw/regattaClock/internal/schools"
 )
 
 // BoatLetters are the letters the HSC can give a boat: A to F, one per
@@ -22,13 +24,18 @@ func BoatLetter(seed string) string {
 
 // MultiBoat is the entries whose school has two or more boats in the
 // event, RC's scratches aside: only they need a letter to tell them apart.
-func MultiBoat(r Regatta) map[int]bool {
+// Schools are told apart by the name the sheet prints - list's name for
+// them, when it knows them - so a write-in typed "Mount Vernon" and RC's
+// "Mount Vernon HS" are one school; a nil list compares names as written,
+// ignoring case and spaces at the ends.
+func MultiBoat(r Regatta, list *schools.List) map[int]bool {
 	out := map[int]bool{}
 	for _, ev := range r.Events {
 		bySchool := map[string][]int{}
 		for _, e := range ev.Entries {
 			if !e.Scratched {
-				bySchool[e.School] = append(bySchool[e.School], e.ID)
+				k := strings.ToLower(strings.TrimSpace(sheetSchool(e.School, list)))
+				bySchool[k] = append(bySchool[k], e.ID)
 			}
 		}
 		for _, ids := range bySchool {
@@ -45,8 +52,8 @@ func MultiBoat(r Regatta) map[int]bool {
 // PrintedBoats is the letter each boat prints after its school: the HSC's
 // letter from overrides, or else RC's, for a school with two or more boats
 // in the event. A school's only boat prints none.
-func PrintedBoats(r Regatta, overrides map[int]string) map[int]string {
-	multi := MultiBoat(r)
+func PrintedBoats(r Regatta, overrides map[int]string, list *schools.List) map[int]string {
+	multi := MultiBoat(r, list)
 	out := map[int]string{}
 	for _, ev := range r.Events {
 		for _, e := range ev.Entries {

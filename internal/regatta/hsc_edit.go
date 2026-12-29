@@ -825,7 +825,7 @@ func placeName(n int) string {
 
 // eventOf is the class of the RC event an entry belongs to.
 func (v *hscView) eventOf(entryID int) string {
-	for _, ev := range v.file.Regatta.Events {
+	for _, ev := range v.file.Entries().Events { // write-ins too
 		for _, e := range ev.Entries {
 			if e.ID == entryID {
 				return ev.Class

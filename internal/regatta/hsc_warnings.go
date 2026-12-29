@@ -22,7 +22,7 @@ import (
 // an active warning filter in step with the draft: its races follow the
 // edit just made, and it clears once the warning is gone.
 func (v *hscView) showDraftStrip() {
-	facts, warns := draftSummary(v.file, v.draft, v.eventOf)
+	facts, warns := draftSummary(v.file, v.draft, v.eventOf, v.schoolList)
 	if only := v.filter.only; only != nil {
 		if w := warningFor(warns, only.key); w != nil && w.races != nil {
 			v.filter.only = &warningFilter{key: only.key, races: raceSet(w.races)}

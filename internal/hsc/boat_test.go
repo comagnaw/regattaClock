@@ -1,6 +1,7 @@
 package hsc
 
 import (
+	"github.com/comagnaw/regattaClock/internal/schools"
 	"reflect"
 	"strings"
 	"testing"
@@ -35,13 +36,13 @@ func boatRegatta() Regatta {
 // the HSC's letter replaces RC's.
 func TestPrintedBoats(t *testing.T) {
 	r := boatRegatta()
-	if got := MultiBoat(r); !reflect.DeepEqual(got, map[int]bool{11: true, 12: true}) {
+	if got := MultiBoat(r, nil); !reflect.DeepEqual(got, map[int]bool{11: true, 12: true}) {
 		t.Errorf("multi = %v", got)
 	}
-	if got := PrintedBoats(r, nil); !reflect.DeepEqual(got, map[int]string{11: "A", 12: "B"}) {
+	if got := PrintedBoats(r, nil, nil); !reflect.DeepEqual(got, map[int]string{11: "A", 12: "B"}) {
 		t.Errorf("printed = %v", got)
 	}
-	if got := PrintedBoats(r, map[int]string{11: "B", 12: "A", 14: "C"}); !reflect.DeepEqual(got, map[int]string{11: "B", 12: "A"}) {
+	if got := PrintedBoats(r, map[int]string{11: "B", 12: "A", 14: "C"}, nil); !reflect.DeepEqual(got, map[int]string{11: "B", 12: "A"}) {
 		t.Errorf("with the HSC's letters = %v", got)
 	}
 	if (Lane{School: "Lakeside Crew", Boat: "B"}).SchoolText() != "Lakeside Crew B" || (Lane{School: "Hillview"}).SchoolText() != "Hillview" {
@@ -106,5 +107,31 @@ func TestBoatLettersReadBack(t *testing.T) {
 		if !names[want] {
 			t.Errorf("%q not read back: %v", want, names)
 		}
+	}
+}
+
+// Boats are counted by the school the sheet prints: with the school list, a
+// write-in typed "Mount Vernon" and RC's "Mount Vernon HS" are one school,
+// two boats, so both get their letters; without one, case and spaces at
+// the ends don't count.
+func TestMultiBoatByPrintedSchool(t *testing.T) {
+	r := Regatta{Events: []Event{{ID: 1, Class: "W-1x", Entries: []Entry{
+		{ID: 11, EventID: 1, School: "Mount Vernon HS", Boat: "A"},
+		{ID: -1, EventID: 1, School: "Mount Vernon", Boat: "C"},
+		{ID: 12, EventID: 1, School: "Hillview"},
+	}}}}
+	if got := MultiBoat(r, nil); len(got) != 0 {
+		t.Errorf("without a list = %v", got)
+	}
+	list, err := schools.Parse([]byte(`{"schools": {"Mount Vernon": ["Mount Vernon HS"]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := PrintedBoats(r, nil, list); !reflect.DeepEqual(got, map[int]string{11: "A", -1: "C"}) {
+		t.Errorf("with the list = %v", got)
+	}
+	r.Events[0].Entries[1].School = " mount vernon hs "
+	if got := MultiBoat(r, nil); !got[11] || !got[-1] {
+		t.Errorf("case and spaces = %v", got)
 	}
 }

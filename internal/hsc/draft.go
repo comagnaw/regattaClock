@@ -275,7 +275,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	if err := opts.validate(); err != nil {
 		return Draft{}, err
 	}
-	opts.letters = PrintedBoats(r, opts.Boats)
+	opts.letters = PrintedBoats(r, opts.Boats, opts.Schools)
 
 	d := Draft{Name: r.Name, Date: r.Date}
 	unknown := map[string]bool{}

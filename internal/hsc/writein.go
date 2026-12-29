@@ -69,10 +69,11 @@ func (f *File) AddWriteIn(eventID int, school, stroke, boat string, list *school
 	if !f.hasEvent(eventID) {
 		return 0, ErrNoEvent
 	}
-	id := -1
+	id := min(-1, f.Settings.LastWriteIn-1) // never one given out before
 	for _, w := range f.Settings.WriteIns {
 		id = min(id, w.ID-1)
 	}
+	f.Settings.LastWriteIn = id
 	f.Settings.WriteIns = append(f.Settings.WriteIns, WriteIn{ID: id, EventID: eventID, School: school, Stroke: stroke, Boat: boat})
 	if f.Placed != nil && !f.Placed.Auto {
 		f.Placed.Unplaced = append(f.Placed.Unplaced, Lane{EntryID: id, School: sheetSchool(school, list), Rower: stroke})
