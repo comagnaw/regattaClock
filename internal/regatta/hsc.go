@@ -2137,7 +2137,7 @@ func (v *hscView) scrollToRace(n int) {
 // scroll. The list is as wide as its widest entry (see fit) and the right
 // side takes the rest.
 type eventSplit struct {
-	list   *widget.List
+	list   *keySelectList
 	detail *container.Scroll
 	right  *fyne.Container   // the right pane: detail, or a view's own pane
 	strut  *canvas.Rectangle // sets the list's width
@@ -2150,7 +2150,7 @@ type eventSplit struct {
 // under it; selected is called when an event is chosen.
 func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
 	s := &eventSplit{length: length, item: item}
-	s.list = widget.NewList(
+	s.list = newKeySelectList(
 		length,
 		func() fyne.CanvasObject { return container.NewVBox(text.BoldLabel(""), text.Note("")) },
 		func(i widget.ListItemID, o fyne.CanvasObject) {
@@ -2163,13 +2163,54 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 			rows[1].(*widget.Label).SetText(sub)
 		},
 	)
-	s.list.OnSelected = func(i widget.ListItemID) { selected(i) }
+	s.list.OnSelected = func(i widget.ListItemID) {
+		s.list.follow(i)
+		selected(i)
+	}
 	s.detail = container.NewVScroll(text.Wrapping(common.HSCPickEvent))
 	s.right = container.NewStack(s.detail)
 	s.strut = canvas.NewRectangle(color.Transparent)
 	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
 	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
 	return s
+}
+
+// keySelectList is a List whose Up and Down keys choose the item above or
+// below - Fyne's own only move a keyboard highlight, leaving Space to
+// choose - and whose highlight follows the chosen item, however it was
+// chosen, so the keys carry on from there.
+type keySelectList struct {
+	widget.List
+	keying bool // Up or Down is moving the highlight
+}
+
+func newKeySelectList(length func() int, create func() fyne.CanvasObject, update func(widget.ListItemID, fyne.CanvasObject)) *keySelectList {
+	l := &keySelectList{}
+	l.Length, l.CreateItem, l.UpdateItem = length, create, update
+	// The highlight also moves when the pointer hovers an item; only a
+	// key choosing it selects.
+	l.OnHighlighted = func(id widget.ListItemID) {
+		if l.keying {
+			l.Select(id)
+		}
+	}
+	l.ExtendBaseWidget(l)
+	return l
+}
+
+// TypedKey chooses the item above or below on Up or Down.
+func (l *keySelectList) TypedKey(k *fyne.KeyEvent) {
+	l.keying = k.Name == fyne.KeyUp || k.Name == fyne.KeyDown
+	defer func() { l.keying = false }()
+	l.List.TypedKey(k)
+}
+
+// follow moves the keyboard highlight to the chosen item i, unless a key
+// put it there already.
+func (l *keySelectList) follow(i widget.ListItemID) {
+	if !l.keying {
+		l.Highlight(i)
+	}
 }
 
 // eventListMinWidth is the list's width when it has nothing to measure.

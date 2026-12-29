@@ -3202,3 +3202,34 @@ func TestHSCEntriesLayout(t *testing.T) {
 		t.Error("no Entries help")
 	}
 }
+
+// Up and Down in the Entries event list choose the event above or below,
+// not just highlight it; a pointer hovering an event doesn't choose it.
+func TestHSCEntriesListKeys(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.tabs.SelectIndex(1)
+	list := v.seedSplit.list
+	list.Select(0)
+	first := v.seedEvent
+	r.window.Canvas().Focus(list)
+	list.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if v.seedEvent == first {
+		t.Fatal("Down didn't choose the next event")
+	}
+	list.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+	if v.seedEvent != first {
+		t.Error("Up didn't choose the event above")
+	}
+	list.OnHighlighted(1) // as a hover does
+	if v.seedEvent != first {
+		t.Error("hovering an event chose it")
+	}
+	// Chosen another way, the keys carry on from there.
+	list.Select(1)
+	list.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+	if v.seedEvent != first {
+		t.Error("Up after choosing by click didn't go to the event above")
+	}
+}
