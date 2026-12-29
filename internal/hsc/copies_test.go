@@ -104,3 +104,54 @@ func TestRegattaDrafts(t *testing.T) {
 		t.Errorf("races = %d", list[0].Races)
 	}
 }
+
+// FromVersion brings back everything a version holds but the export
+// history, which stays the draft's so numbering carries on.
+func TestFromVersion(t *testing.T) {
+	draft := &File{RegattaID: "1", Exports: []Export{{Version: 1}, {Version: 2}}}
+	draft.Settings.FirstStart = "09:00"
+	v := &File{RegattaID: "1", Copy: "Version 2", Copied: time.Now(), Exports: []Export{{Version: 1}},
+		Placed: &Placement{Races: []Race{{Number: 1}}}}
+	v.Settings.FirstStart = "08:00"
+	r := draft.FromVersion(v)
+	if r.Copy != "" || !r.Copied.IsZero() || r.Open != "Version 2" {
+		t.Errorf("opened names = %q %v %q", r.Copy, r.Copied, r.Open)
+	}
+	if r.Settings.FirstStart != "08:00" || r.Placed == nil || len(r.Exports) != 2 {
+		t.Errorf("restored = %+v", r)
+	}
+	if v.Copy != "Version 2" {
+		t.Error("the version itself changed")
+	}
+}
+
+// SameWork: a version holds the draft's work when the download, settings
+// and races all match.
+func TestSameWork(t *testing.T) {
+	at := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	races := []Race{{Number: 1, Class: "M-1x"}}
+	draft := &File{Downloaded: at, Placed: &Placement{Races: races, Edited: true}}
+	draft.Settings.Seeds = map[int]int{11: 1}
+	ver := &File{Downloaded: at, Copy: "Two", Placed: &Placement{Races: races}}
+	ver.Settings.Seeds = map[int]int{11: 1}
+	ver.Settings.Center = DefaultCenter // the default, set
+	if !draft.SameWork(ver) {
+		t.Error("an identical version isn't the same work")
+	}
+	moved := &File{Downloaded: at, Settings: ver.Settings, Placed: &Placement{Races: []Race{{Number: 1, Class: "W-1x"}}}}
+	if draft.SameWork(moved) {
+		t.Error("different races are the same work for a hand-edited draft")
+	}
+	draft.Placed.Auto, draft.Placed.Edited = true, false
+	if draft.SameWork(moved) {
+		t.Error("a placement that follows the settings wasn't compared")
+	}
+	ranked := &File{Downloaded: at, Placed: moved.Placed}
+	ranked.Settings.Seeds = map[int]int{11: 2}
+	if draft.SameWork(ranked) {
+		t.Error("different rankings are the same work")
+	}
+	if draft.SameWork(&File{Downloaded: at.Add(time.Hour), Settings: ver.Settings}) {
+		t.Error("a different download is the same work")
+	}
+}

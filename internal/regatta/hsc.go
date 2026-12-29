@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -67,12 +68,16 @@ type hscView struct {
 	file        *hsc.File
 	filePath    string
 	folderLabel *widget.Label
-	draftStatus *widget.Label
-	regatta     *hsc.Regatta
-	regattaKey  string // the RC regatta id regatta and settings belong to
-	settings    hscSettings
-	schoolList  *schools.List
-	schoolLabel *widget.Label
+	// The draft bar, above the tabs: what is open, when it was saved, and
+	// whether it still follows the settings.
+	barName, barFile, barState *widget.Label
+	version                    *hsc.File // the open version as saved: unsaved changes are the difference
+	rebuiltAt                  time.Time
+	regatta                    *hsc.Regatta
+	regattaKey                 string // the RC regatta id regatta and settings belong to
+	settings                   hscSettings
+	schoolList                 *schools.List
+	schoolLabel                *widget.Label
 
 	// Seeds tab.
 	seedSplit *eventSplit
@@ -108,11 +113,11 @@ type hscView struct {
 	centers    *gapRows
 
 	// Draft tab.
-	draftBand       *infoBand // races, boats and notes
-	buildButton     *widget.Button
-	rebuildButton   *widget.Button
+	draftBand       *infoBand      // races, boats and notes
+	newButton       *widget.Button // New...: an untitled draft from the settings
 	exportButton    *widget.Button
-	copyButton      *widget.Button // Save Copy...
+	saveButton      *widget.Button // Save: back to the open version
+	saveAsButton    *widget.Button // Save As...
 	draftEvent      string         // the chosen race's class: its event's races are boxed
 	draftRows       []draftRow     // the race-order view's lines
 	draftRaceNum    int            // the race on show in the race-order view
@@ -180,7 +185,27 @@ func (v *hscView) content() fyne.CanvasObject {
 		uitheme.FullBleed(uitheme.Rule(treeRuleThickness, theme.ColorNameForeground)),
 		text.Header2(common.HSCTitle),
 	)
-	return container.NewBorder(header, nil, nil, nil, v.tabs)
+	return container.NewBorder(container.NewVBox(header, v.draftBar(), widget.NewSeparator()), nil, nil, nil, v.tabs)
+}
+
+// draftBar heads every tab: the regatta, the open version and whether it
+// has unsaved changes and follows the settings - and the actions on the
+// draft as a whole.
+func (v *hscView) draftBar() fyne.CanvasObject {
+	v.barName = text.BoldLabel("")
+	v.barFile = text.Note("")
+	v.barState = text.Note(common.HSCNoDraft)
+	open := widget.NewButton(common.HSCOpenDraftButton, v.showOpen)
+	v.newButton = widget.NewButton(common.HSCNewButton, v.startNew)
+	v.saveButton = widget.NewButton(common.HSCSaveButton, v.saveDraft)
+	v.saveAsButton = widget.NewButton(common.HSCSaveAsButton, func() { v.saveAsDialog(nil) })
+	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
+	v.exportButton.Importance = widget.HighImportance
+	bar := container.NewBorder(nil, nil, nil,
+		container.NewHBox(open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton),
+		container.NewHBox(v.barName, v.barFile, v.barState))
+	v.applyPlaced() // nothing to save or export until a draft is open
+	return bar
 }
 
 // --- RegattaCentral tab -----------------------------------------------------
@@ -201,19 +226,11 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 
 	v.folderLabel = text.Wrapping("")
 	v.refreshFolderLabel()
-	v.draftStatus = text.Wrapping(common.HSCNoDraft)
 	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
-	openDraft := widget.NewButton(common.HSCOpenDraftButton, v.openDraft)
-	copies := widget.NewButton(common.HSCDraftCopiesButton, v.showDraftCopies)
-	// Save Copy... sits with the other draft-file actions; the Draft tab's
-	// toolbar has no room, and a rebuild there offers a copy anyway.
-	v.copyButton = widget.NewButton(common.HSCSaveCopyButton, v.saveCopyDialog)
 
 	return container.NewVScroll(container.NewVBox(
 		text.BoldLabel(common.HSCDraftsFolderLabel),
 		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
-		v.draftStatus,
-		container.NewHBox(openDraft, v.copyButton, copies),
 		widget.NewSeparator(),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
@@ -381,6 +398,7 @@ func (v *hscView) loaded(id string, reg hsc.Regatta) {
 // useDraft makes f, saved at path, the open draft and shows it on every tab.
 func (v *hscView) useDraft(f *hsc.File, path string) {
 	v.file, v.filePath = f, path
+	v.loadOpenVersion()
 	if f.Settings.Seeds == nil {
 		f.Settings.Seeds = map[int]int{}
 	}
@@ -405,10 +423,53 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 		v.regattaID.SetText(f.RegattaID)
 	}
 	v.draft = nil
+	v.rebuiltAt = time.Time{}
 	v.loadFormatFields()
 	v.fillSeeds()
+	if f.Placed == nil {
+		v.autoBuild()
+	}
 	v.applyPlaced()
 	v.writeFile()
+	// Open... is on every tab now, the Draft tab included: show the draft
+	// just opened there, not the one before it.
+	v.refreshSchedule()
+	if v.draftBand != nil {
+		v.draftRaceNum, v.draftLane = 0, 0
+		v.preview()
+		v.refreshEditBar()
+	}
+}
+
+// autoBuild builds the draft again from the settings while it still
+// follows them - built by the window, not edited by hand or exported since
+// - so a ranking or format change shows at once. A draft that can't be
+// built yet (flights or heats not chosen) is left unbuilt; the Draft band
+// says why. It notes the time when the races came out different.
+func (v *hscView) autoBuild() {
+	if v.file == nil || v.kept() {
+		return
+	}
+	if err := v.collectGaps(); err != nil {
+		return
+	}
+	v.file.Settings = v.settings
+	before := v.file.Placed
+	if err := v.file.Build(v.schoolList, time.Now()); err != nil {
+		v.file.Placed = nil
+		return
+	}
+	v.file.Placed.Auto = true
+	if before != nil && !reflect.DeepEqual(before.Races, v.file.Placed.Races) {
+		v.rebuiltAt = time.Now()
+	}
+}
+
+// kept reports whether the draft's placement is kept as it is: edited by
+// hand or exported since it was built. A kept draft is built again only
+// when the HSC says so.
+func (v *hscView) kept() bool {
+	return v.file != nil && v.file.Placed != nil && !v.file.Placed.Auto
 }
 
 // writeFile saves the open draft with the window's settings.
@@ -419,32 +480,41 @@ func (v *hscView) writeFile() {
 	v.file.Settings = v.settings
 	if err := v.file.SaveFile(v.filePath); err != nil {
 		applog.Warn("HSC draft save failed", "component", "hsc", "error", err)
-		if v.draftStatus != nil {
-			v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftSaveFailedFormat, err))
+		if v.barState != nil {
+			v.barState.SetText(fmt.Sprintf(common.HSCDraftSaveFailedFormat, err))
 		}
 		return
 	}
 	v.refreshDraftStatus()
 }
 
-// refreshDraftStatus says which draft is open and whether it is built.
+// refreshDraftStatus shows on the draft bar which draft is open, when it
+// was saved, and whether it follows the settings.
 func (v *hscView) refreshDraftStatus() {
-	if v.draftStatus == nil {
+	if v.barState == nil {
 		return
 	}
 	if v.file == nil {
-		v.draftStatus.SetText(common.HSCNoDraft)
+		v.barName.SetText("")
+		v.barFile.SetText("")
+		v.barState.SetText(common.HSCNoDraft)
 		return
 	}
-	state := common.HSCDraftNotBuilt
-	if v.file.Placed != nil {
-		state = fmt.Sprintf(common.HSCDraftBuiltFormat, v.file.Placed.Built.Local().Format(common.HSCWhenFormat))
+	v.barName.SetText(v.file.Regatta.Name)
+	name := v.file.Open
+	if name == "" {
+		name = common.HSCUntitled
 	}
-	name := filepath.Base(v.filePath)
-	if v.file.Copy != "" {
-		name = fmt.Sprintf(common.HSCDraftCopyStatusFormat, name, v.file.Copy)
+	v.barFile.SetText(name)
+	unsaved := v.unsavedChanges()
+	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuiltAt))
+	if v.saveButton != nil {
+		if unsaved {
+			v.saveButton.Enable()
+		} else {
+			v.saveButton.Disable()
+		}
 	}
-	v.draftStatus.SetText(fmt.Sprintf(common.HSCDraftOpenFormat, name, state))
 }
 
 // openError is the message for a draft that couldn't be opened.
@@ -472,8 +542,21 @@ func (v *hscView) reopenLast() {
 	v.openFile(f, path)
 }
 
-// openFile shows a draft opened from disk, with what its download held.
+// openFile shows a draft opened from disk, with what its download held. A
+// version file (from Browse, or left open by an older regattaClock) is
+// opened in its regatta's draft, asking first about that draft's unsaved
+// changes.
 func (v *hscView) openFile(f *hsc.File, path string) {
+	if f.Copy != "" {
+		draft, draftPath, err := draftOfVersion(f, path)
+		if err != nil {
+			dialog.ShowError(errors.New(v.openError(err)), v.r.window)
+			return
+		}
+		v.openFile(draft, draftPath)
+		v.askSave(func() { v.openVersion(path) })
+		return
+	}
 	v.useDraft(f, path)
 	events, entries, scratched := regattaCounts(f.Regatta)
 	v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadedFormat,
@@ -527,8 +610,8 @@ func (v *hscView) refreshFolderLabel() {
 // that would move boats (flights or heats, Petite Finals, seeds) are
 // locked until the HSC rebuilds, and the Draft tab offers a rebuild.
 func (v *hscView) applyPlaced() {
-	placed := v.file != nil && v.file.Placed != nil
-	// The format stays open on a built draft: changing it asks, then
+	placed := v.kept()
+	// The format stays open on a kept draft: changing it asks, then
 	// rebuilds (onSplit, onPetite).
 	if v.split != nil {
 		if placed {
@@ -545,20 +628,20 @@ func (v *hscView) applyPlaced() {
 		}
 		v.showSeedEvent()
 	}
-	if v.buildButton != nil {
-		if placed {
-			v.buildButton.Hide()
-			v.rebuildButton.Show()
-		} else {
-			v.buildButton.Show()
-			v.rebuildButton.Hide()
+	if v.exportButton != nil {
+		for _, b := range []*widget.Button{v.exportButton, v.saveButton, v.saveAsButton} {
+			if v.file == nil {
+				b.Disable()
+			} else {
+				b.Enable()
+			}
 		}
+	}
+	if v.newButton != nil {
 		if v.file == nil {
-			v.buildButton.Disable()
-			v.exportButton.Disable()
+			v.newButton.Disable()
 		} else {
-			v.buildButton.Enable()
-			v.exportButton.Enable()
+			v.newButton.Enable()
 		}
 	}
 	v.refreshDraftStatus()
@@ -1161,7 +1244,7 @@ func (b *infoBand) show(msg string, cols []bandCol) {
 
 func (v *hscView) onSplit(sel string) {
 	next := splitValue(sel)
-	if !v.placed() {
+	if !v.kept() {
 		v.settings.Split = next
 		v.enablePetite()
 		v.save()
@@ -1206,7 +1289,7 @@ func (v *hscView) redraw() {
 		v.settings.Draw = newDraw()
 		v.save()
 	}
-	if !v.placed() {
+	if !v.kept() {
 		apply()
 		return
 	}
@@ -1214,11 +1297,6 @@ func (v *hscView) redraw() {
 		apply()
 		v.buildDraft()
 	}, nil)
-}
-
-// placed reports whether the draft is built.
-func (v *hscView) placed() bool {
-	return v.file != nil && v.file.Placed != nil
 }
 
 // confirmFormat asks before a format change rebuilds a built draft:
@@ -1245,7 +1323,7 @@ func (v *hscView) enablePetite() {
 }
 
 func (v *hscView) onPetite(on bool) {
-	if !v.placed() {
+	if !v.kept() {
 		v.settings.PetiteFinals = on
 		v.save()
 		return
@@ -1402,6 +1480,13 @@ func (v *hscView) chooseSchoolList() {
 
 // save stores the current regatta's settings.
 func (v *hscView) save() {
+	// Built or not can change here (a format chosen, or one that can't be
+	// built); refresh the tabs only then, so typing a ranking keeps its focus.
+	was := v.file != nil && v.file.Placed != nil
+	v.autoBuild()
+	if now := v.file != nil && v.file.Placed != nil; now != was {
+		v.applyPlaced()
+	}
 	v.writeFile()
 	v.draft = nil
 	v.refreshSchedule()
@@ -1413,18 +1498,15 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	v.draftBand = newInfoBand()
 	v.draftBand.show(common.HSCDraftEmpty, nil)
 	v.draftRunPane = v.newRunningList()
-	v.buildButton = widget.NewButton(common.HSCBuildButton, v.buildDraft)
-	v.rebuildButton = widget.NewButton(common.HSCRebuildButton, v.confirmRebuild)
-	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
-	v.exportButton.Importance = widget.HighImportance
 	v.applyPlaced()
 
 	v.edit = v.newEditBar()
 	// Races, boats and notes stay pinned above the running list; the edit
-	// bar under the buttons acts on what is chosen in it.
+	// bar under them acts on what is chosen in it, with the help at its
+	// right.
+	whole := container.NewVBox(v.helpButton())
 	top := container.NewVBox(v.draftBand.band,
-		container.NewBorder(nil, nil, nil, v.helpButton(), container.NewHBox(v.buildButton, v.rebuildButton, v.exportButton)),
-		v.edit.root)
+		container.NewBorder(nil, nil, nil, whole, v.edit.root))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRunPane)
 	v.refreshEditBar()
 	// The dragged crew's ghost floats above the tab, in a layer of its own.
@@ -2157,15 +2239,37 @@ func (v *hscView) buildDraft() {
 		v.draftBand.show(err.Error(), nil)
 		return
 	}
+	v.file.Placed.Auto = true // follows the settings again, until edited or exported
+	v.rebuiltAt = time.Time{}
 	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
 	v.writeFile()
 	v.applyPlaced()
 	v.preview()
 }
 
-// confirmRebuild asks before a rebuild discards the placement.
-func (v *hscView) confirmRebuild() {
-	v.confirmRebuildWith(common.HSCRebuildTitle, common.HSCRebuildMessage, v.buildDraft, nil)
+// startNew is New...: it asks, then asks about unsaved changes, then starts
+// an untitled draft from the rankings, format and times (newDraft).
+func (v *hscView) startNew() {
+	if v.file == nil {
+		return
+	}
+	d := dialog.NewCustomConfirm(common.HSCNewTitle, common.HSCNewConfirm, common.CancelButtonText,
+		text.Wrapping(common.HSCNewMessage), func(yes bool) {
+			if yes {
+				v.askSave(v.newDraft)
+			}
+		}, v.r.window)
+	d.Resize(fyne.NewSize(460, d.MinSize().Height))
+	d.Show()
+}
+
+// newDraft makes the draft untitled and lays out every race again from the
+// rankings, format and times. The version that was open is left as saved.
+func (v *hscView) newDraft() {
+	v.file.Open, v.version = "", nil
+	applog.Info("HSC new draft", "component", "hsc")
+	v.buildDraft()
+	v.refreshDraftStatus()
 }
 
 // export writes the next version of the heat sheet beside the draft. The
@@ -2195,6 +2299,10 @@ func (v *hscView) export() {
 		return
 	}
 	applog.Info("heat sheet exported", "component", "hsc", "version", len(v.file.Exports))
+	// Once a sheet has gone out, its placement is kept: a ranking change
+	// no longer moves boats without asking.
+	v.file.Placed.Auto = false
+	v.applyPlaced()
 	v.writeFile()
 	v.preview()
 	dialog.ShowInformation(common.HSCExportedTitle, fmt.Sprintf(common.HSCExportedFormat, filepath.Base(path), dir), v.r.window)

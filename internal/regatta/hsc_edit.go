@@ -275,19 +275,12 @@ func (v *hscView) withRace(edit func(n int)) {
 	if v.file == nil || v.draftRaceNum == 0 {
 		return
 	}
+	if v.file.Placed == nil {
+		v.buildDraft() // a draft not built yet: the band says why
+	}
 	if v.file.Placed != nil {
 		edit(v.draftRaceNum)
-		return
 	}
-	dialog.ShowConfirm(common.HSCBuildFirstTitle, common.HSCBuildFirstMessage, func(yes bool) {
-		if !yes {
-			return
-		}
-		v.buildDraft()
-		if v.file.Placed != nil {
-			edit(v.draftRaceNum)
-		}
-	}, v.r.window)
 }
 
 // applyEdit makes an edit on the draft file, then saves and redraws it with
@@ -299,7 +292,13 @@ func (v *hscView) applyEdit(do func(f *hsc.File) error, race, lane int) {
 		dialog.ShowError(err, v.r.window)
 		return
 	}
+	// A hand edit keeps the placement: rankings and format no longer
+	// rebuild it without asking.
+	if p := v.file.Placed; p != nil {
+		p.Auto, p.Edited = false, true
+	}
 	v.showRenumbered(v.file.Renumbered())
+	v.applyPlaced()
 	v.settings.Breaks, v.settings.Centers = v.file.Settings.Breaks, v.file.Settings.Centers
 	v.breaks.set(v.settings.Breaks)
 	v.centers.set(v.settings.Centers)
