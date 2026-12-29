@@ -946,8 +946,8 @@ Flights / Heats:
 | Layout | First in the day | Suits |
 | --- | --- | --- |
 | RegattaCentral order | RC's event order - today's behaviour | a regatta planned in RC |
-| Small boats first | 1x, then 2x / 2-, then 4x / 4+ / 4-, then 8+; rounds follow in order | flights: calmer water in the morning for the small boats |
-| Longest events first | events with the most rounds (heats, semis, final), then small to large | heats: the big fields have time for semis before finals |
+| Small boats first | 1x, then 2x / 2-, then 4x / 4+ / 4-, then 8+ - round by round | flights: calmer water in the morning for the small boats |
+| Longest events first | as Small boats first, with the events that race semi-finals first in each round | heats: the big fields have time for semis before finals |
 
 **One scheduler, the layout its priority.** The scheduler fills the day
 one race slot at a time. Each slot's start time comes from the first race,
@@ -983,6 +983,22 @@ races, and the race note names the other: "Recovery: #12 W-1x Heat 2
 starts 40 min before this race, 60 needed". It is about the race, not a
 boat - every crew advancing is affected - so no lane is outlined. With
 flights there are no later rounds, so no chip.
+
+*Built (2026-12-29, the scheduler):* `internal/hsc/layout.go`. Both
+layouts run **round by round**, as RegattaCentral order does - every first
+round, then the semi-finals, then the finals - and order the events within
+each round. A first try ran each class's rounds straight on (1x heats, then
+1x final, then 2x...); on Al Urquia that left the 8+ finals at the end of
+the day with nothing to race between them and their heats - seven
+recovery gaps - and Longest events first, lifting every event with heats,
+pushed all the single-race events (the 1x finals among them) into the
+afternoon. Round by round has neither problem; Longest events first now
+lifts only the events with semi-finals. An event's races in a round keep
+their label order (Heat 1 before Heat 2). On Al Urquia's download, with
+heats: hot docks 7 in RegattaCentral order, 0 with either layout; no
+recovery gaps. With flights: 7 hot docks down to 1. The Recovery chip and
+race note are on the Draft tab; choosing a layout and the recovery time on
+Format & Times is the next PR.
 
 **Breaks stay after race numbers** (author, 2026-12-29): a break after
 race #N stays after the Nth race of the day, whatever race that is, so

@@ -286,11 +286,16 @@ const (
 	HSCNoteSingleBoat     = "One-Boat Races"
 	HSCNoteSideBySide     = "Side by Side"
 	HSCNoteHotDock        = "Hot Dock"
-	HSCHotDockPairFormat  = "#%d/#%d"
-	HSCHotDockWithFormat  = "Hot dock with #%d %s, %d min apart"
-	HSCHotDockHullFormat  = "Hot dock (shared hull) with #%d %s, %d min apart"
-	HSCNoteBeyond         = "Over 24 Entries"
-	HSCNoteUnusedTiming   = "Timing Ignored"
+	HSCNoteRecovery       = "Recovery"
+	// A race's recovery note: the other race, by number, class and round,
+	// how far apart they start, and the recovery time in force.
+	HSCRecoveryBeforeFormat = "Recovery: #%d %s starts %d min before this race, %d needed"
+	HSCRecoveryAfterFormat  = "Recovery: #%d %s starts %d min after this race, %d needed"
+	HSCHotDockPairFormat    = "#%d/#%d"
+	HSCHotDockWithFormat    = "Hot dock with #%d %s, %d min apart"
+	HSCHotDockHullFormat    = "Hot dock (shared hull) with #%d %s, %d min apart"
+	HSCNoteBeyond           = "Over 24 Entries"
+	HSCNoteUnusedTiming     = "Timing Ignored"
 	// The Draft band: a line of facts, then a chip per warning.
 	HSCFactExportedFormat    = "v%d exported %s"
 	HSCFactNotExported       = "not exported yet"
@@ -414,8 +419,9 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCSaveButton + " / " + HSCSaveAsButton, "Above the tabs. The bar names the open version and says when it has unsaved changes. Save writes them back to that version; Save As... saves them under a new name and opens it. Open... opens another version, asking first about unsaved changes - Don't Save drops them. Your changes are also kept as you go, so closing the app loses nothing."},
 		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
-		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
+		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Recovery, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the Hot Dock chip shows their races, the race number turns amber, the crews that need it are outlined in red (the boats to move - choosing one names its other race), and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
+		{HSCNoteRecovery, "A round starting less than the recovery time (Format & Times) after the round feeding it - heats to semi-finals, semi-finals to the final: the Recovery chip shows their races, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber; the Side by Side chip shows their races. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},

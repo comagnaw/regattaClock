@@ -179,8 +179,14 @@ func (v *hscView) refreshEditBar() {
 		e.raceNote.Importance = widget.MediumImportance
 		// A hot dock takes the note's place: which race, and how close.
 		// The advance rule is on the card.
-		if hot := hotDockText(v.draft, race.Number); hot != "" {
-			e.raceNote.SetText(hot)
+		var warn []string
+		for _, t := range []string{hotDockText(v.draft, race.Number), recoveryText(v.draft, race.Number, v.settings.RecoveryMinutes())} {
+			if t != "" {
+				warn = append(warn, t)
+			}
+		}
+		if len(warn) > 0 {
+			e.raceNote.SetText(strings.Join(warn, ";  "))
 			e.raceNote.Importance = widget.WarningImportance
 		}
 		e.raceNote.Refresh()
@@ -914,6 +920,25 @@ func crewHotDockText(d *hsc.Draft, n, entryID int) string {
 			format = common.HSCCrewHotDockHullFormat
 		}
 		parts = append(parts, fmt.Sprintf(format, other, raceName(d, other), h.Minutes))
+	}
+	return strings.Join(parts, ";  ")
+}
+
+// recoveryText is the race note for a race in a round too close to the
+// round feeding it, or fed by: "Recovery: #12 W-1x Heat 2 starts 40 min
+// before this race, 60 needed". need is the recovery time in force.
+func recoveryText(d *hsc.Draft, n, need int) string {
+	if d == nil {
+		return ""
+	}
+	var parts []string
+	for _, g := range d.Notes.Recovery {
+		switch n {
+		case g.Race:
+			parts = append(parts, fmt.Sprintf(common.HSCRecoveryBeforeFormat, g.Feeder, raceName(d, g.Feeder), g.Minutes, need))
+		case g.Feeder:
+			parts = append(parts, fmt.Sprintf(common.HSCRecoveryAfterFormat, g.Race, raceName(d, g.Race), g.Minutes, need))
+		}
 	}
 	return strings.Join(parts, ";  ")
 }

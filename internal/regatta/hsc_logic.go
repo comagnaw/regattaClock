@@ -969,6 +969,11 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 		hot = append(hot, h.First, h.Second)
 	}
 	races(common.HSCNoteHotDock, len(n.HotDocks), hot)
+	var rec []int
+	for _, g := range n.Recovery {
+		rec = append(rec, g.Feeder, g.Race)
+	}
+	races(common.HSCNoteRecovery, len(n.Recovery), rec)
 	races(common.HSCNoteSideBySide, len(n.SideBySide), n.SideBySide)
 	races(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), n.SingleBoatRaces)
 	var unplaced []string
