@@ -3202,4 +3202,3 @@ func TestHSCEntriesLayout(t *testing.T) {
 		t.Error("no Entries help")
 	}
 }
-
