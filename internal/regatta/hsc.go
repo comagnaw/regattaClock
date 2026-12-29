@@ -247,13 +247,13 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	// it; the help stays at the top right.
 	centred := container.NewHBox(layout.NewSpacer(), fixed(rcColumnWidth, col), layout.NewSpacer())
 	help := container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showRCHelp)))
-	return container.NewVScroll(container.NewStack(centred, help))
+	return container.NewVScroll(sideMargins(container.NewStack(centred, help)))
 }
 
-// sideMargins keeps a tab's fields and text off the window's left and right
-// edges, by the views' usual margin.
+// sideMargins keeps a tab's fields and text off the tab bar above and the
+// window's left and right edges, by the views' usual margin.
 func sideMargins(o fyne.CanvasObject) fyne.CanvasObject {
-	return container.New(layout.NewCustomPaddedLayout(0, 0, viewMargin, viewMargin), o)
+	return container.New(layout.NewCustomPaddedLayout(viewMargin, 0, viewMargin, viewMargin), o)
 }
 
 // sectionHead is a section heading over a column of fields, indented to
