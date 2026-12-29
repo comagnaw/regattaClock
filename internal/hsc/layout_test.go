@@ -209,3 +209,23 @@ func TestLayoutBreakKeepsHeatsTogether(t *testing.T) {
 		t.Errorf("first two races %q put Heat 1 before the break", got)
 	}
 }
+
+// Heats first: every heat before any final - a straight final races with
+// the other finals, small to large.
+func TestLayoutHeatsFirst(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 3, 100), event(2, "W-1x", 8, 200), event(3, "W-8+", 3, 300), event(4, "M-2x", 8, 400)}}
+	d, err := Build(r, Options{Heats: true, Layout: LayoutHeatsFirst, FirstStart: "08:00", Center: 10 * time.Minute, Recovery: 20 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"W-1x Heat 1", "W-1x Heat 2", "M-2x Heat 1", "M-2x Heat 2", "M-1x Final", "W-1x Final", "M-2x Final", "W-8+ Final"}
+	if got := titles(d); !reflect.DeepEqual(got, want) {
+		t.Errorf("order =\n%q\nwant\n%q", got, want)
+	}
+	// With flights there are no finals after them: Small boats first.
+	small, _ := Build(r, Options{Layout: LayoutSmallFirst})
+	heats, _ := Build(r, Options{Layout: LayoutHeatsFirst})
+	if !reflect.DeepEqual(titles(small), titles(heats)) {
+		t.Errorf("flights: heats first %q, small first %q", titles(heats), titles(small))
+	}
+}

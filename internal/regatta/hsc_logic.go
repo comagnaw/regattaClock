@@ -1192,6 +1192,8 @@ func layoutLabel(l hsc.Layout) string {
 		return common.HSCLayoutSmall
 	case hsc.LayoutLongestFirst:
 		return common.HSCLayoutLongest
+	case hsc.LayoutHeatsFirst:
+		return common.HSCLayoutHeats
 	}
 	return common.HSCLayoutRC
 }
@@ -1203,6 +1205,8 @@ func layoutValue(label string) hsc.Layout {
 		return hsc.LayoutSmallFirst
 	case common.HSCLayoutLongest:
 		return hsc.LayoutLongestFirst
+	case common.HSCLayoutHeats:
+		return hsc.LayoutHeatsFirst
 	}
 	return hsc.LayoutRC
 }

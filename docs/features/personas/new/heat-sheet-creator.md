@@ -940,7 +940,7 @@ hand as before.
 order, then all semi-finals, then all finals (the order Al Urquia ran).
 Nothing weighs boat size, recovery between rounds, or hot docks.
 
-**Three layouts** (author, 2026-12-29), chosen on Format & Times beside
+**Four layouts** (author, 2026-12-29), chosen on Format & Times beside
 Flights / Heats:
 
 | Layout | First in the day | Suits |
@@ -948,6 +948,7 @@ Flights / Heats:
 | RegattaCentral order | RC's event order - today's behaviour | a regatta planned in RC |
 | Small boats first | 1x, then 2x / 2-, then 4x / 4+ / 4-, then 8+ - round by round | flights: calmer water in the morning for the small boats |
 | Longest events first | as Small boats first, with the events that race semi-finals first in each round | heats: the big fields have time for semis before finals |
+| Heats first | as Small boats first, with every final last - a straight final races with the other finals, not among the heats (author, 2026-12-29) | heats: every heat in the morning, every final after |
 
 **One scheduler, the layout its priority.** The scheduler fills the day
 one race slot at a time. Each slot's start time comes from the first race,

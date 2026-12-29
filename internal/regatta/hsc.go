@@ -1165,7 +1165,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats}, nil)
 	v.split.Horizontal = true
 	v.petite = widget.NewCheck(common.HSCPetiteFinals, nil)
-	v.layout = widget.NewRadioGroup([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest}, nil)
+	v.layout = widget.NewRadioGroup([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest, common.HSCLayoutHeats}, nil)
 	v.layout.Required = true
 	v.placedNote = text.NoteWrapping(common.HSCFormatPlacedNote)
 	v.placedNote.Hide()

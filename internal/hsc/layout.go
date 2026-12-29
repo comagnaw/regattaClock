@@ -38,6 +38,11 @@ const (
 	// semi-finals first in each round, so a big field has time for its
 	// semi-finals before its final. Suits heats.
 	LayoutLongestFirst Layout = "longest"
+	// LayoutHeatsFirst is LayoutSmallFirst with every final last: an event
+	// small enough for one race races its straight final with the other
+	// finals, not among the heats - all the heats, then the semi-finals,
+	// then all the finals. With flights it is LayoutSmallFirst.
+	LayoutHeatsFirst Layout = "heats"
 )
 
 // DefaultRecovery is the recovery time, in minutes, until the HSC sets one.
@@ -150,7 +155,11 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 		if o.Layout == LayoutLongestFirst && it.rounds >= 3 {
 			semis = 0
 		}
-		return []int{it.round, semis, sizeRank(it.race.Class), pairFirst[pairKey(it.race.Class)], it.event, i}
+		round := it.round
+		if o.Layout == LayoutHeatsFirst && o.Heats && it.rounds == 1 {
+			round = stageLast // a straight final races with the finals
+		}
+		return []int{round, semis, sizeRank(it.race.Class), pairFirst[pairKey(it.race.Class)], it.event, i}
 	}
 	sort.SliceStable(prio, func(a, b int) bool {
 		ka, kb := key(prio[a]), key(prio[b])
