@@ -230,22 +230,30 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.refreshFolderLabel()
 	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
 
-	// One narrow column, in the order the HSC works - sign in, download -
-	// with the drafts folder below; what each does is behind ?.
-	col := container.NewVBox(
+	// Two columns, as on Format & Times: RegattaCentral - sign in, then
+	// download - and the drafts folder beside it; what each does is
+	// behind ?.
+	rc := container.NewVBox(
 		sectionHead(common.HSCRCSection),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
 		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel,
 			container.NewHBox(fixed(regattaIDWidth, v.regattaID), v.downloadButton))),
 		v.downloadStatus,
-		widget.NewSeparator(),
+	)
+	folder := container.NewVBox(
 		sectionHead(common.HSCDraftsFolderLabel),
 		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
 	)
-	return container.NewVScroll(container.NewBorder(nil, nil, nil,
-		container.NewVBox(v.newHelpButton(v.showRCHelp)),
-		container.NewHBox(fixed(rcColumnWidth, col))))
+	columns := container.NewGridWithColumns(2, rc, folder)
+	return container.NewVScroll(sideMargins(container.NewBorder(nil, nil, nil,
+		container.NewVBox(v.newHelpButton(v.showRCHelp)), columns)))
+}
+
+// sideMargins keeps a tab's fields and text off the tab bar above and the
+// window's left and right edges, by the views' usual margin.
+func sideMargins(o fyne.CanvasObject) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(viewMargin, 0, viewMargin, viewMargin), o)
 }
 
 // sectionHead is a section heading over a column of fields, indented to
@@ -254,11 +262,8 @@ func sectionHead(s string) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(0, 0, theme.InnerPadding(), 0), text.Header3Leading(s))
 }
 
-// The RegattaCentral tab's column, and the regatta ID field in it.
-const (
-	rcColumnWidth  = 640
-	regattaIDWidth = 120
-)
+// regattaIDWidth is the RegattaCentral tab's regatta ID field.
+const regattaIDWidth = 120
 
 // refreshSignIn shows whether a sign-in is saved, and for whom.
 func (v *hscView) refreshSignIn() {
@@ -736,7 +741,10 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	v.seedFindLine = newFindLine()
 	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
 	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
-	return v.seedTab
+	// Find and the event list run to the tab's top and left edges; the
+	// entries have a margin above them and between them and the list (see
+	// newEventSplit), and the tab one on the right.
+	return container.New(layout.NewCustomPaddedLayout(0, 0, 0, viewMargin), v.seedTab)
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -859,7 +867,7 @@ func (v *hscView) showMatches(query string) {
 	if len(v.seedMatches) > findMax {
 		title = fmt.Sprintf(common.HSCMatchesCappedFmt, findMax, len(v.seedMatches), query)
 	}
-	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.seedSplit.show(container.NewVBox(sectionHead(title), rows)) // headed as the other tabs' sections are
 	v.chainSeeds(seeds)
 }
 
@@ -896,7 +904,7 @@ func (v *hscView) showSeedEvent() {
 	if scratched > 0 {
 		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 	}
-	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.seedSplit.show(container.NewVBox(sectionHead(title), rows)) // headed as the other tabs' sections are
 	v.chainSeeds(seeds)
 }
 
@@ -1207,8 +1215,10 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
 	)
 	columns := container.NewGridWithColumns(3, format, times, accommodations)
-	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(
-		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns)))
+	// The schedule column runs to the window's edge, as the bands do; the
+	// fields beside it keep a margin.
+	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(sideMargins(
+		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns))))
 	return v.schedule.parent
 }
 
@@ -2284,7 +2294,10 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), dim f
 	s.right = container.NewStack(s.detail)
 	s.strut = canvas.NewRectangle(color.Transparent)
 	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
-	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
+	// The views' margin sits above the pane beside the list, and between
+	// them.
+	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil,
+		container.New(layout.NewCustomPaddedLayout(viewMargin, 0, viewMargin, 0), s.right))
 	return s
 }
 
