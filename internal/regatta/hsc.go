@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -280,6 +281,11 @@ const regattaIDWidth = 120
 
 // refreshSignIn shows whether a sign-in is saved, and for whom.
 func (v *hscView) refreshSignIn() {
+	if dir := strings.TrimSpace(os.Getenv(HSCReplayEnv)); dir != "" {
+		v.signInStatus.SetText(fmt.Sprintf(common.HSCReplayingFormat, dir))
+		v.signOutButton.Disable()
+		return
+	}
 	user, err := secretstore.Get(regattacentral.SecretService, regattacentral.KeyUsername)
 	switch {
 	case err == nil:

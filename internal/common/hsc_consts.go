@@ -115,6 +115,7 @@ const (
 	HSCYourRCUser             = "the one you signed in with"
 	HSCNeedRegattaID          = "Enter the regatta's RegattaCentral ID first."
 	HSCNeedSignIn             = "Sign in to RegattaCentral first."
+	HSCReplayingFormat        = "Testing: RegattaCentral is replayed from %s, not called."
 	HSCNothingDownloaded      = "Nothing downloaded yet."
 
 	// Seeds tab.
