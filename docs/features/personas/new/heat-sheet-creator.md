@@ -973,6 +973,17 @@ the highest-priority race the rules allow there:
 When no race fits a slot, the scheduler places the nearest miss; the Hot
 Dock chip on the Draft tab flags what it couldn't keep apart.
 
+**A Recovery warning** (author, 2026-12-29). A hand move can undo what the
+scheduler kept, so the Draft band gets a **Recovery** chip, as Hot Dock
+has: each round that starts less than the recovery time after the round
+feeding it - heats to semi-finals, semi-finals to the final (heats to the
+final when there are no semis); a Petite Final counts from the round
+before it, as its Final does. The chip filters the race list to those
+races, and the race note names the other: "Recovery: #12 W-1x Heat 2
+starts 40 min before this race, 60 needed". It is about the race, not a
+boat - every crew advancing is affected - so no lane is outlined. With
+flights there are no later rounds, so no chip.
+
 **Breaks stay after race numbers** (author, 2026-12-29): a break after
 race #N stays after the Nth race of the day, whatever race that is, so
 lunch doesn't move.
@@ -989,7 +1000,8 @@ Manual moves (Move Up / Down, Move To..., drag) are unchanged.
 1. *The scheduler* in `internal/hsc`: the three priorities, the rules
    above, `Settings.Layout` and `Settings.Recovery`, and tests on small
    made-up regattas (rounds in order, recovery, hot docks kept apart,
-   Petite before Final, the W/M preference, breaks after race numbers).
+   Petite before Final, the W/M preference, breaks after race numbers),
+   and the Recovery warning on the Draft band.
    Then checked against Al Urquia's download and its real sheet.
 2. *Format & Times:* the layout choice and the Recovery field, the ? help,
    and the rebuild prompt for a hand-edited draft.
