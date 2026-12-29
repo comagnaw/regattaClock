@@ -169,3 +169,19 @@ func TestAthletes(t *testing.T) {
 		t.Error("a count without crew lists")
 	}
 }
+
+// The overview reads the venue, host and days, to confirm a regatta before
+// its entries are downloaded.
+func TestParseRegattaOverview(t *testing.T) {
+	bulk := []byte(`{"data": {"name": " Polar Bear ", "timezone": "US/Eastern", "primaryHost": "VASRA",
+		"regattaDates": [1773403200000, 1773489600000],
+		"venue": {"name": "Occoquan Reservoir", "city": "Fairfax Station", "region": "VA"},
+		"events": [], "organizations": []}}`)
+	r, err := ParseRegatta(bulk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Name != "Polar Bear" || r.Host != "VASRA" || r.Days != 2 || r.Venue != "Occoquan Reservoir, Fairfax Station, VA" {
+		t.Errorf("overview = %+v", r)
+	}
+}

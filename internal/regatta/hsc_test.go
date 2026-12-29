@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -3617,5 +3618,69 @@ func TestHSCDeleteChosenWriteIn(t *testing.T) {
 	v.changeWriteIns(func(f *hsc.File) error { _, err := f.AddWriteIn(ev, "Second", "M. Shore", "", nil); return err })
 	if got := v.settings.WriteIns[0].ID; got == id {
 		t.Errorf("the new write-in reused id %d", got)
+	}
+}
+
+// Download first reads the regatta's overview and asks: its entries are
+// downloaded only on Download; Cancel downloads nothing more.
+func TestHSCDownloadConfirmsTheRegatta(t *testing.T) {
+	saved := hscBackground
+	hscBackground = func(work func()) { work() }
+	t.Cleanup(func() { hscBackground = saved })
+	f := &fakeRC{}
+	r := openHSC(t, f)
+	signIn(t)
+	v := r.heatSheet
+	v.regattaID.SetText("999")
+
+	v.download()
+	if !reflect.DeepEqual(f.asked, []string{"bulk 999"}) {
+		t.Errorf("asked before confirming = %v", f.asked)
+	}
+	labels := hscLabelTexts(dialogWidgets[*widget.Label](t, v))
+	if !strings.Contains(strings.Join(labels, "|"), "Test Spring Regatta") {
+		t.Errorf("overview = %q", labels)
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.downloadStatus.Text != common.HSCDownloadCancelled || v.file != nil || len(f.asked) != 1 || v.downloadButton.Disabled() {
+		t.Errorf("after Cancel: %q, asked %v", v.downloadStatus.Text, f.asked)
+	}
+
+	v.download()
+	test.Tap(dialogButton(t, v, common.HSCOverviewConfirm))
+	if v.file.Regatta.Name != "Test Spring Regatta" || len(f.asked) != 4 {
+		t.Errorf("downloaded %q, asked %v", v.file.Regatta.Name, f.asked)
+	}
+}
+
+// A refused download says what to check: the regatta ID, and that the
+// regatta is shared with the signed-in user.
+func TestDownloadErrorText(t *testing.T) {
+	refused := &regattacentral.APIError{StatusCode: http.StatusForbidden}
+	if got := downloadErrorText(fmt.Errorf("bulk: %w", refused), "10051", "hsc@example"); got != fmt.Sprintf(common.HSCDownloadRefusedFormat, "10051", 403, "hsc@example") {
+		t.Errorf("403 = %q", got)
+	}
+	if got := downloadErrorText(&regattacentral.APIError{StatusCode: http.StatusUnauthorized}, "1", ""); !strings.Contains(got, common.HSCYourRCUser) {
+		t.Errorf("401 without a user = %q", got)
+	}
+	if got := downloadErrorText(&regattacentral.APIError{StatusCode: http.StatusNotFound}, "7", ""); got != fmt.Sprintf(common.HSCDownloadNotFoundFormat, "7") {
+		t.Errorf("404 = %q", got)
+	}
+	if got := downloadErrorText(regattacentral.ErrAuth, "7", ""); got != common.HSCDownloadSignInFailed {
+		t.Errorf("auth = %q", got)
+	}
+	if got := downloadErrorText(errors.New("RC is down"), "7", ""); got != fmt.Sprintf(common.HSCDownloadFailedFormat, "RC is down") {
+		t.Errorf("other = %q", got)
+	}
+}
+
+// The overview under a regatta's name: date (and days), venue, host,
+// events.
+func TestOverviewText(t *testing.T) {
+	r := hsc.Regatta{Name: "Polar Bear", Date: time.Date(2027, 3, 13, 0, 0, 0, 0, time.UTC), Days: 2,
+		Venue: "Occoquan Reservoir, Fairfax Station, VA", Host: "VASRA", Events: make([]hsc.Event, 28)}
+	want := "Saturday, March 13, 2027 (2 days)\nOccoquan Reservoir, Fairfax Station, VA\nVASRA\n28 events"
+	if got := overviewText(r); got != want {
+		t.Errorf("overview =\n%s\nwant\n%s", got, want)
 	}
 }

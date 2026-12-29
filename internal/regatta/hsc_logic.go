@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -53,14 +54,32 @@ const hscDownloadTimeout = 3 * time.Minute
 // fetched (done of total). Only parsed fields leave this function; RC's raw
 // responses, which hold birth dates and contact details, are dropped.
 func downloadRegatta(ctx context.Context, c hscRC, regattaID string, progress func(done, total int)) (hsc.Regatta, error) {
-	bulk, err := c.Bulk(ctx, regattaID)
+	bulk, events, err := fetchOverview(ctx, c, regattaID)
 	if err != nil {
 		return hsc.Regatta{}, err
+	}
+	return downloadEntries(ctx, c, regattaID, bulk, events, progress)
+}
+
+// fetchOverview reads a regatta's overview from RC - its name, dates,
+// venue, host and events, without their entries - in one request, so the
+// HSC can confirm it is the regatta they want before the entries, one
+// request an event, are downloaded.
+func fetchOverview(ctx context.Context, c hscRC, regattaID string) (json.RawMessage, hsc.Regatta, error) {
+	bulk, err := c.Bulk(ctx, regattaID)
+	if err != nil {
+		return nil, hsc.Regatta{}, err
 	}
 	events, err := hsc.ParseRegatta(bulk)
 	if err != nil {
-		return hsc.Regatta{}, err
+		return nil, hsc.Regatta{}, err
 	}
+	return bulk, events, nil
+}
+
+// downloadEntries downloads each event's entries for the overview
+// fetchOverview read, and returns the whole regatta.
+func downloadEntries(ctx context.Context, c hscRC, regattaID string, bulk json.RawMessage, events hsc.Regatta, progress func(done, total int)) (hsc.Regatta, error) {
 	entries := make([]json.RawMessage, 0, len(events.Events))
 	for i, ev := range events.Events {
 		if progress != nil {
@@ -73,6 +92,45 @@ func downloadRegatta(ctx context.Context, c hscRC, regattaID string, progress fu
 		entries = append(entries, raw)
 	}
 	return hsc.ParseRegatta(bulk, entries...)
+}
+
+// overviewText is a regatta's overview under its name, to confirm it
+// before downloading: its date (and days), where, who hosts it, and its
+// events, a line each.
+func overviewText(r hsc.Regatta) string {
+	var lines []string
+	if !r.Date.IsZero() {
+		when := r.Date.Format(common.HSCOverviewDateFormat)
+		if r.Days > 1 {
+			when = fmt.Sprintf(common.HSCOverviewDaysFormat, when, r.Days)
+		}
+		lines = append(lines, when)
+	}
+	for _, s := range []string{r.Venue, r.Host} {
+		if s != "" {
+			lines = append(lines, s)
+		}
+	}
+	return strings.Join(append(lines, fmt.Sprintf(common.HSCOverviewEventsFormat, len(r.Events))), "\n")
+}
+
+// downloadErrorText is a failed download's message, with what to check:
+// RC refusing the regatta usually means the ID is wrong, or the regatta
+// isn't shared with the signed-in RC user.
+func downloadErrorText(err error, regattaID, user string) string {
+	var api *regattacentral.APIError
+	switch {
+	case errors.Is(err, regattacentral.ErrAuth):
+		return common.HSCDownloadSignInFailed
+	case errors.As(err, &api) && (api.StatusCode == http.StatusUnauthorized || api.StatusCode == http.StatusForbidden):
+		if user == "" {
+			user = common.HSCYourRCUser
+		}
+		return fmt.Sprintf(common.HSCDownloadRefusedFormat, regattaID, api.StatusCode, user)
+	case errors.As(err, &api) && api.StatusCode == http.StatusNotFound:
+		return fmt.Sprintf(common.HSCDownloadNotFoundFormat, regattaID)
+	}
+	return fmt.Sprintf(common.HSCDownloadFailedFormat, err)
 }
 
 // hscSettings and hscGap are the draft file's settings (hsc.Settings):

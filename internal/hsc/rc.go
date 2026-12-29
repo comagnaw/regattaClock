@@ -28,6 +28,12 @@ type Regatta struct {
 	// Date is the regatta's first day, at midnight in the regatta's own
 	// timezone (UTC when RC's timezone can't be loaded).
 	Date time.Time `json:"date"`
+	// Venue is where it races ("Occoquan Reservoir, Fairfax Station, VA"),
+	// Host who runs it, and Days how many days it races: to confirm the
+	// regatta before its entries are downloaded.
+	Venue string `json:"venue,omitempty"`
+	Host  string `json:"host,omitempty"`
+	Days  int    `json:"days,omitempty"`
 	// Events in RC's own order (its sequence field).
 	Events []Event `json:"events"`
 }
@@ -66,8 +72,14 @@ type Entry struct {
 // RC's JSON, read field by field: only what a heat sheet needs is decoded.
 type rcBulk struct {
 	Data struct {
-		Name          string    `json:"name"`
-		Timezone      string    `json:"timezone"`
+		Name        string `json:"name"`
+		Timezone    string `json:"timezone"`
+		PrimaryHost string `json:"primaryHost"`
+		Venue       struct {
+			Name   string `json:"name"`
+			City   string `json:"city"`
+			Region string `json:"region"`
+		} `json:"venue"`
 		RegattaDates  []int64   `json:"regattaDates"`
 		Events        []rcEvent `json:"events"`
 		Organizations []struct {
@@ -112,7 +124,14 @@ func ParseRegatta(bulk json.RawMessage, entries ...json.RawMessage) (Regatta, er
 	if err := json.Unmarshal(bulk, &b); err != nil {
 		return Regatta{}, fmt.Errorf("hsc: read RC regatta: %w", err)
 	}
-	r := Regatta{Name: strings.TrimSpace(b.Data.Name)}
+	r := Regatta{Name: strings.TrimSpace(b.Data.Name), Host: strings.TrimSpace(b.Data.PrimaryHost), Days: len(b.Data.RegattaDates)}
+	var where []string
+	for _, s := range []string{b.Data.Venue.Name, b.Data.Venue.City, b.Data.Venue.Region} {
+		if s = strings.TrimSpace(s); s != "" {
+			where = append(where, s)
+		}
+	}
+	r.Venue = strings.Join(where, ", ")
 	if len(b.Data.RegattaDates) > 0 {
 		loc, err := time.LoadLocation(b.Data.Timezone)
 		if err != nil || b.Data.Timezone == "" {
