@@ -754,6 +754,13 @@ draft out again, so it just happens. In a hand-edited draft:
    changes to the captured downloads - added, scratched, gone, crew,
    letter, moved, event added and gone, sizes crossing 6, 12 and 18, and a
    draft with hand edits, write-ins and marks that keeps them.
+   *Built (2026-12-29):* `internal/hsc/resync.go` - `File.Changes` and
+   `File.Resync` (the draft's download takes only the accepted changes, so
+   one left out shows again) - and `reshape.go`: a format change is found
+   from the event's **size** since it was laid out (`Placement.Sizes`), not
+   from its races' labels, so races the HSC split or relabelled by hand are
+   never flagged; `RedealEvent` gives such an event its new races, deals in
+   its boats waiting in Unplaced, and keeps breaks between the same races.
 2. *The screens:* Check RC for changes..., the review dialog with its
    tick boxes, the Format changed chip, the help.
 3. *Real data:* the HSC's test - the rebuilt Al Urquia draft, then a new

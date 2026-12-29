@@ -669,7 +669,7 @@ func (v *hscView) doRedeal(n, eventID int) {
 		if eventID == 0 {
 			return fmt.Errorf("hsc: race %d mixes events; move its crews by hand", n)
 		}
-		return f.RedealEvent(eventID)
+		return f.RedealEvent(eventID, v.schoolList)
 	}, n, 0)
 }
 
