@@ -1154,14 +1154,14 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.hotDock.SetPlaceHolder(common.HSCHotDockHint)
 	v.hullList = container.NewVBox()
 
-	v.schedule = newInfoBand()
+	v.schedule = newInfoColumn()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
 
 	// Three columns - Format, Times, Accommodations - each field only as
 	// wide as its value, so the tab fits the window without scrolling; what
-	// each does is behind ?. The schedule band stays pinned above them.
+	// each does is behind ?. The schedule runs down the left beside them.
 	minutes := func(e *widget.Entry) fyne.CanvasObject {
 		return container.NewHBox(fixed(shortFieldWidth, e), widget.NewLabel(common.HSCMinutesUnit))
 	}
@@ -1193,7 +1193,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
 	)
 	columns := container.NewGridWithColumns(3, format, times, accommodations)
-	v.schedule.parent = container.NewBorder(v.schedule.band, nil, nil, nil, container.NewVScroll(
+	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(
 		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns)))
 	return v.schedule.parent
 }
@@ -1273,11 +1273,26 @@ type infoBand struct {
 	parent *fyne.Container   // the tab layout holding band, re-laid out when it changes height
 	msg    string            // what's shown, for tests
 	cols   []bandCol
+	// vertical lays the facts out down a column at the tab's left - one
+	// fact a row - rather than across the top.
+	vertical bool
 }
 
 func newInfoBand() *infoBand {
 	b := &infoBand{box: container.NewStack()}
 	b.band = uitheme.AccentBand(b.box, theme.Padding())
+	return b
+}
+
+// infoColumnWidth is a vertical band's width: a fact's heading and value
+// on one line ("Break 1   08:07-08:27"), its detail under.
+const infoColumnWidth = 220
+
+// newInfoColumn is an info band down the left of a tab, as wide as
+// infoColumnWidth.
+func newInfoColumn() *infoBand {
+	b := &infoBand{box: container.NewStack(), vertical: true}
+	b.band = uitheme.AccentBand(fixed(infoColumnWidth, b.box), theme.Padding())
 	return b
 }
 
@@ -1297,6 +1312,20 @@ func (b *infoBand) show(msg string, cols []bandCol) {
 	}()
 	if msg != "" {
 		b.box.Add(text.Wrapping(msg))
+		return
+	}
+	if b.vertical {
+		rows := container.NewVBox()
+		for i, c := range cols {
+			if i > 0 {
+				rows.Add(widget.NewSeparator())
+			}
+			rows.Add(container.NewBorder(nil, nil, text.BoldLabel(c.Head), widget.NewLabel(c.Value)))
+			if c.Detail != "" {
+				rows.Add(text.Note(c.Detail))
+			}
+		}
+		b.box.Add(container.NewVScroll(rows))
 		return
 	}
 	row := container.NewHBox()
