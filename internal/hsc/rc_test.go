@@ -154,3 +154,18 @@ func TestStrokeName(t *testing.T) {
 		}
 	}
 }
+
+// Athletes counts each rower and coxswain once, across entries, leaving out
+// entries scratched in RegattaCentral; with no crew lists there is no count.
+func TestAthletes(t *testing.T) {
+	r := Regatta{Events: []Event{
+		{Entries: []Entry{{ID: 1, Crew: []int{7}}, {ID: 2, Crew: []int{8}}, {ID: 3, Crew: []int{9}, Scratched: true}}},
+		{Entries: []Entry{{ID: 4, Crew: []int{7, 10, 11}}}}, // 7 races twice: counted once
+	}}
+	if n, ok := r.Athletes(); n != 4 || !ok {
+		t.Errorf("athletes = %d, %v; want 4 (7, 8, 10, 11)", n, ok)
+	}
+	if _, ok := (Regatta{Events: []Event{{Entries: []Entry{{ID: 1}}}}}).Athletes(); ok {
+		t.Error("a count without crew lists")
+	}
+}

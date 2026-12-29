@@ -177,8 +177,10 @@ func (v *hscView) refreshEditBar() {
 		e.raceTag.SetText(fmt.Sprintf("%s #%d", common.HSCTagRace, race.Number))
 		e.raceNote.SetText(raceRule(*race, v.draftRefs))
 		e.raceNote.Importance = widget.MediumImportance
+		// A hot dock takes the note's place: which race, and how close.
+		// The advance rule is on the card.
 		if hot := hotDockText(v.draft, race.Number); hot != "" {
-			e.raceNote.SetText(strings.TrimSpace(hot + "   " + e.raceNote.Text))
+			e.raceNote.SetText(hot)
 			e.raceNote.Importance = widget.WarningImportance
 		}
 		e.raceNote.Refresh()
@@ -211,7 +213,7 @@ func (v *hscView) refreshEditBar() {
 		e.crewNote.SetText("")
 	default:
 		e.crewTag.SetText(common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditLaneFormat, lane))
-		e.crewNote.SetText("")
+		e.crewNote.SetText(crewHotDockText(v.draft, race.Number, crew))
 	}
 	for _, b := range e.lane {
 		enable(b, hasBoat)
@@ -889,6 +891,46 @@ func (t *tapCell) Tapped(*fyne.PointEvent) {
 
 // hotDockText says which races are too close to race n for a rower, cox
 // or hull they share: "Hot dock: #15 (12 min)", one after another.
+// crewHotDockText is the crew row's note for a crew that needs a hot dock:
+// the other race it is in and how far apart they start - "Hot dock: also
+// in #5, 7 min apart". Empty when it needs none.
+func crewHotDockText(d *hsc.Draft, n, entryID int) string {
+	if d == nil || entryID == 0 {
+		return ""
+	}
+	var parts []string
+	for _, h := range d.Notes.HotDocks {
+		if !slices.Contains(h.Entries, entryID) {
+			continue
+		}
+		other := h.Second
+		if n == h.Second {
+			other = h.First
+		} else if n != h.First {
+			continue
+		}
+		format := common.HSCCrewHotDockFormat
+		if h.Hull {
+			format = common.HSCCrewHotDockHullFormat
+		}
+		parts = append(parts, fmt.Sprintf(format, other, raceName(d, other), h.Minutes))
+	}
+	return strings.Join(parts, ";  ")
+}
+
+// raceName is race n's class and round, "M-2x Heat 1", for naming the other
+// race of a hot dock.
+func raceName(d *hsc.Draft, n int) string {
+	if n < 1 || n > len(d.Races) {
+		return ""
+	}
+	r := d.Races[n-1]
+	return strings.TrimSpace(r.Class + " " + r.Flight)
+}
+
+// hotDockText is the race note for a race in a hot dock: each other race,
+// by number, class and round, and how far apart they start - "Hot dock
+// with #22 M-2x Heat 1, 20 min apart".
 func hotDockText(d *hsc.Draft, n int) string {
 	if d == nil {
 		return ""
@@ -908,7 +950,7 @@ func hotDockText(d *hsc.Draft, n int) string {
 		if h.Hull {
 			format = common.HSCHotDockHullFormat
 		}
-		parts = append(parts, fmt.Sprintf(format, other, h.Minutes))
+		parts = append(parts, fmt.Sprintf(format, other, raceName(d, other), h.Minutes))
 	}
-	return strings.Join(parts, ",  ")
+	return strings.Join(parts, ";  ")
 }

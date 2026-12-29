@@ -174,30 +174,53 @@ func TestParseGap(t *testing.T) {
 	}
 }
 
-func TestDraftTable(t *testing.T) {
+// The Draft band: a line of facts and notices, and a warning per kind -
+// race warnings carry their races, the rest their items.
+func TestDraftSummary(t *testing.T) {
 	two := []hsc.Race{{Lanes: [7]hsc.Lane{1: {School: "A"}, 2: {School: "B"}}}, {Lanes: [7]hsc.Lane{3: {School: "C"}}}}
-	got := draftTable(&hsc.Draft{Races: two})
-	want := []bandCol{{Head: "Races", Value: "2"}, {Head: "Boats", Value: "3"}, {Head: "Notes", Value: "none"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("no notes = %q", got)
+	eventOf := func(int) string { return "M-1x" }
+	facts, warns := draftSummary(nil, &hsc.Draft{Races: two}, eventOf)
+	if facts != "2 races · 3 boats" || len(warns) != 0 {
+		t.Errorf("no notes = %q %v", facts, warns)
 	}
-	got = draftTable(&hsc.Draft{Races: two, Notes: hsc.Notes{
-		UnknownSchools: []string{"A", "B", "C", "D", "E"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
-		UnknownSeeds: []int{5}, SingleBoatRaces: []int{1, 4}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
-	}})
-	want = []bandCol{
-		{Head: "Races", Value: "2"},
-		{Head: "Boats", Value: "3"},
-		{"Not in School List", "5", "A, B, C +2 more"},
-		{"Scratched", "2", "left off"},
-		{"No Entries", "1", "W-8+"},
-		{"Old Rankings", "1", "ignored"},
-		{"One-Boat Races", "2", "#1, #4"},
-		{"Over 24 Entries", "1", "M-1x"},
-		{"Timing Ignored", "1", "#99"},
+	f := &hsc.File{Exports: []hsc.Export{{Version: 2, At: time.Date(2026, 12, 28, 15, 4, 0, 0, time.Local)}}}
+	facts, warns = draftSummary(f, &hsc.Draft{Races: two, Unplaced: []hsc.Lane{{EntryID: 5, School: "Lakeside", Rower: "A. Stone"}}, Notes: hsc.Notes{
+		UnknownSchools: []string{"A", "B"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
+		UnknownSeeds: []int{5}, SingleBoatRaces: []int{4, 1}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
+		SideBySide: []int{2}, HotDocks: []hsc.HotDock{{First: 1, Second: 3}, {First: 3, Second: 5}},
+	}}, eventOf)
+	if facts != "v2 exported Dec 28 15:04 · 2 races · 3 boats · 1 old rankings ignored" {
+		t.Errorf("facts = %q", facts)
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("notes =\n%q\nwant\n%q", got, want)
+	want := []draftWarning{
+		{key: "Hot Dock", count: 2, races: []int{1, 3, 5}},
+		{key: "Side by Side", count: 1, races: []int{2}},
+		{key: "One-Boat Races", count: 2, races: []int{1, 4}},
+		{key: "Unplaced", count: 1, items: []string{"Lakeside - A. Stone (M-1x)"}},
+		{key: "Not in School List", count: 2, items: []string{"A", "B"}},
+		{key: "Over 24 Entries", count: 1, items: []string{"M-1x"}},
+		{key: "Timing Ignored", count: 1, items: []string{fmt.Sprintf(common.HSCTimingIgnoredFormat, 99)}},
+	}
+	if !reflect.DeepEqual(warns, want) {
+		t.Errorf("warnings =\n%+v\nwant\n%+v", warns, want)
+	}
+	// Crews marked Exhibition or Scratched by hand: a chip each, last,
+	// filtering to their races.
+	marked := []hsc.Race{
+		{Number: 1, Lanes: [7]hsc.Lane{1: {EntryID: 1, School: "A", Exhibition: true}, 2: {EntryID: 2, School: "B", Scratched: true}}},
+		{Number: 2, Lanes: [7]hsc.Lane{3: {EntryID: 3, School: "C", Scratched: true}}},
+	}
+	_, warns = draftSummary(nil, &hsc.Draft{Races: marked}, eventOf)
+	if want := []draftWarning{
+		{key: "Exhibition", count: 1, races: []int{1}},
+		{key: "Scratched", count: 2, races: []int{1, 2}},
+	}; !reflect.DeepEqual(warns, want) {
+		t.Errorf("marked = %+v", warns)
+	}
+	// With crew lists, the athletes entered follow the boats.
+	f = &hsc.File{Regatta: hsc.Regatta{Events: []hsc.Event{{Entries: []hsc.Entry{{ID: 1, Crew: []int{7, 8}}, {ID: 2, Crew: []int{7}}}}}}}
+	if facts, _ = draftSummary(f, &hsc.Draft{Races: two}, eventOf); facts != "not exported yet · 2 races · 3 boats · 2 athletes" {
+		t.Errorf("with athletes = %q", facts)
 	}
 }
 
@@ -341,10 +364,9 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	if v.draft == nil {
 		t.Fatalf("preview failed: %q", v.draftBand.msg)
 	}
-	// Exported comes first, then Races and Boats.
-	if c := v.draftBand.cols; v.draftBand.msg != "" || len(c) < 3 ||
-		c[0].Value != common.HSCExportNone || c[1].Value != "2" || c[2].Value != "3" {
-		t.Errorf("band = %q %q, want no export, 2 races, 3 boats", v.draftBand.msg, c)
+	// The export first, then races and boats.
+	if v.draftBand.msg != "" || !strings.HasPrefix(v.draftBand.facts, common.HSCFactNotExported+" · 2 races · 3 boats") {
+		t.Errorf("band = %q %q, want not exported, 2 races, 3 boats", v.draftBand.msg, v.draftBand.facts)
 	}
 	if got := []string{v.draft.Races[0].Time, v.draft.Races[1].Time}; !reflect.DeepEqual(got, []string{"08:00", "08:37"}) {
 		t.Errorf("times = %v, want the break after race 1", got)
@@ -615,8 +637,8 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 	v.firstStart.SetText("08:00")
 	v.preview()
 	for name, b := range map[string]*infoBand{"draft": v.draftBand, "schedule": v.schedule} {
-		if len(b.cols) == 0 {
-			t.Fatalf("%s band shows %q, want the table", name, b.msg)
+		if len(b.cols) == 0 && b.facts == "" {
+			t.Fatalf("%s band shows %q, want its facts", name, b.msg)
 		}
 		if b.vertical { // down the side of its tab: as wide as it needs
 			v.tabs.SelectIndex(2)
@@ -795,21 +817,6 @@ func TestDraftForDownload(t *testing.T) {
 	}
 }
 
-func TestDraftStateCols(t *testing.T) {
-	if draftStateCols(nil) != nil {
-		t.Error("columns without a draft")
-	}
-	f := hsc.NewFile("999", hsc.Regatta{}, time.Now())
-	if c := draftStateCols(f); len(c) != 1 || c[0].Value != common.HSCExportNone {
-		t.Errorf("new draft = %q", c)
-	}
-	f.Placed = &hsc.Placement{Built: time.Now()}
-	f.Exports = []hsc.Export{{Version: 1}, {Version: 2, At: time.Now()}}
-	if c := draftStateCols(f); c[0].Value != "v2" {
-		t.Errorf("exported = %q", c)
-	}
-}
-
 // The draft bar says whether the open version has unsaved changes, and
 // whether the placement follows the settings, was edited by hand, or is
 // kept.
@@ -910,8 +917,8 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 			t.Errorf("export missing: %v", err)
 		}
 	}
-	if c := v.draftBand.cols; len(c) < 1 || c[0].Value != "v2" {
-		t.Errorf("band after two exports = %q", c)
+	if !strings.HasPrefix(v.draftBand.facts, "v2 exported") {
+		t.Errorf("band after two exports = %q", v.draftBand.facts)
 	}
 
 	// Reopening the app opens the draft as it was, with no download.
@@ -1245,8 +1252,8 @@ func TestHSCEditCrews(t *testing.T) {
 	if v.draft == nil || len(v.draft.Unplaced) != 1 {
 		t.Fatalf("unplaced = %v", v.draft)
 	}
-	if c := v.draftBand.cols; !strings.Contains(fmt.Sprint(c), common.HSCNoteUnplaced) {
-		t.Errorf("band has no Unplaced column: %q", c)
+	if warningFor(v.draftBand.warns, common.HSCNoteUnplaced) == nil {
+		t.Errorf("band has no Unplaced warning: %+v", v.draftBand.warns)
 	}
 	v.selectLane(2, 1)
 	if v.edit.place.Disabled() {
@@ -2905,14 +2912,8 @@ func TestHSCSideBySide(t *testing.T) {
 	_, v := draftEditWindow(t) // race 1: 11 Lakeside lane 3; race 2: 21 Lakeside lane 3
 	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 2, Lane: 4})
 	v.selectLane(1, 0) // the moved crew's chosen outline would cover lane 4's
-	found := false
-	for _, c := range draftTable(v.draft) {
-		if c == (bandCol{common.HSCNoteSideBySide, "1", "#2"}) {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("band = %v", draftTable(v.draft))
+	if w := warningFor(v.draftBand.warns, common.HSCNoteSideBySide); w == nil || !reflect.DeepEqual(w.races, []int{2}) {
+		t.Errorf("band = %+v", v.draftBand.warns)
 	}
 	o := v.draftRunning.CreateItem()
 	v.draftRunning.UpdateItem(2, o) // race 1, the break, race 2
@@ -2943,15 +2944,11 @@ func TestHSCHotDock(t *testing.T) {
 	v.split.SetSelected(common.HSCFlights)
 	v.firstStart.SetText("08:00")
 	v.tabs.SelectIndex(3)
-	if !reflect.DeepEqual(v.draft.Notes.HotDocks, []hsc.HotDock{{First: 1, Second: 2, Minutes: 7}}) {
+	if !reflect.DeepEqual(v.draft.Notes.HotDocks, []hsc.HotDock{{First: 1, Second: 2, Minutes: 7, Entries: []int{11, 21}}}) {
 		t.Fatalf("hot docks = %+v", v.draft.Notes.HotDocks)
 	}
-	found := false
-	for _, c := range draftTable(v.draft) {
-		found = found || c == (bandCol{common.HSCNoteHotDock, "1", "#1/#2"})
-	}
-	if !found {
-		t.Errorf("band = %v", draftTable(v.draft))
+	if w := warningFor(v.draftBand.warns, common.HSCNoteHotDock); w == nil || w.count != 1 || !reflect.DeepEqual(w.races, []int{1, 2}) {
+		t.Errorf("band = %+v", v.draftBand.warns)
 	}
 	o := v.draftRunning.CreateItem()
 	v.draftRunning.UpdateItem(0, o)
@@ -2959,9 +2956,38 @@ func TestHSCHotDock(t *testing.T) {
 		t.Error("race 1's number isn't amber")
 	}
 	v.selectLane(1, 0)
-	if !strings.HasPrefix(v.edit.raceNote.Text, "Hot dock: #2 (7 min)") || v.edit.raceNote.Importance != widget.WarningImportance {
+	// The other race by number, class and round; no advance rule beside it.
+	if want := fmt.Sprintf(common.HSCHotDockWithFormat, 2, raceName(v.draft, 2), 7); v.edit.raceNote.Text != want || v.edit.raceNote.Importance != widget.WarningImportance {
 		t.Errorf("edit bar = %q", v.edit.raceNote.Text)
 	}
+	// The crew that needs the hot dock - 11, not 12 in the same race - is
+	// outlined red, and choosing it names the other race.
+	laneOf := func(race, id int) int {
+		for l := 1; l <= hsc.Lanes; l++ {
+			if v.draft.Races[race-1].Lanes[l].EntryID == id {
+				return l
+			}
+		}
+		t.Fatalf("entry %d not in race %d", id, race)
+		return 0
+	}
+	hot, other := laneOf(1, 11), laneOf(1, 12)
+	v.selectLane(2, 0) // nothing chosen in race 1, so no chosen outline there
+	o = v.draftRunning.CreateItem()
+	v.draftRunning.UpdateItem(0, o)
+	red := uitheme.Color(theme.ColorNameError)
+	if lines := v.draftCards[o].lines; lines[hot-1].StrokeColor != red || lines[other-1].StrokeColor == red {
+		t.Errorf("hot-dock crew in lane %d not red, or lane %d red too", hot, other)
+	}
+	v.selectLane(1, hot)
+	if got := v.edit.crewNote.Text; got != fmt.Sprintf(common.HSCCrewHotDockFormat, 2, raceName(v.draft, 2), 7) {
+		t.Errorf("crew note = %q", got)
+	}
+	v.selectLane(1, other)
+	if v.edit.crewNote.Text != "" {
+		t.Errorf("crew without a hot dock has note %q", v.edit.crewNote.Text)
+	}
+
 	v.hotDock.SetText("5")
 	v.preview()
 	if len(v.draft.Notes.HotDocks) != 0 || savedSettings(t, v).HotDock != 5 {
@@ -3270,5 +3296,70 @@ func TestHSCFormatTabOrder(t *testing.T) {
 	c.FocusNext()
 	if c.Focused() != v.downloadButton {
 		t.Errorf("Tab from Regatta ID went to %T, want Download", c.Focused())
+	}
+}
+
+// A warning chip filters the race list to its races; again shows them all.
+func TestHSCWarningChipFilters(t *testing.T) {
+	_, v := draftEditWindow(t) // race 1 W-Jr-1x, race 2 M-2x (one boat)
+	w := warningFor(v.draftBand.warns, common.HSCNoteSingleBoat)
+	if w == nil || !reflect.DeepEqual(w.races, []int{2}) {
+		t.Fatalf("one-boat warning = %+v", w)
+	}
+	v.toggleWarningFilter(*w)
+	var shown []int
+	for _, row := range v.draftRows {
+		if row.race != nil {
+			shown = append(shown, row.race.Number)
+		}
+	}
+	if !reflect.DeepEqual(shown, []int{2}) {
+		t.Errorf("filtered races = %v, want [2]", shown)
+	}
+	v.toggleWarningFilter(*w)
+	if v.filter.only != nil || len(v.draftRows) < 2 {
+		t.Errorf("second click didn't show every race: %d rows", len(v.draftRows))
+	}
+	// On again: Go to a race it hides clears it, as it does the others.
+	v.toggleWarningFilter(*w)
+	v.gotoRace("1")
+	if v.filter.only != nil {
+		t.Error("Go to # a hidden race left the warning filter on")
+	}
+}
+
+// On the Entries tab, an event with no crew racing - none entered, or all
+// scratched - is greyed in the event list.
+func TestHSCEntriesGreyEmptyEvents(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.loaded("996", hsc.Regatta{Name: "Grey", Events: []hsc.Event{
+		{ID: 1, Class: "M-1x", Entries: []hsc.Entry{{ID: 11, EventID: 1, School: "Lakeside Crew", Stroke: "A. Stone"}}},
+		{ID: 2, Class: "W-8+"},
+		{ID: 3, Class: "M-2x", Entries: []hsc.Entry{{ID: 31, EventID: 3, School: "Hillview", Stroke: "B. Rivers", Scratched: true}}},
+	}})
+	v.tabs.SelectIndex(1)
+	list := v.seedSplit.list
+	for i, want := range []widget.Importance{widget.MediumImportance, widget.LowImportance, widget.LowImportance} {
+		o := list.CreateItem()
+		list.UpdateItem(i, o)
+		name := o.(*fyne.Container).Objects[0].(*widget.Label)
+		if name.Importance != want {
+			t.Errorf("event %q importance = %v, want %v", name.Text, name.Importance, want)
+		}
+	}
+}
+
+// raceName is a race's class and round, for naming the other race of a hot
+// dock.
+func TestRaceName(t *testing.T) {
+	d := &hsc.Draft{Races: []hsc.Race{{Number: 1, Class: "M-2x", Flight: "Heat 1"}, {Number: 2, Class: "W-1x"}}}
+	for n, want := range map[int]string{1: "M-2x Heat 1", 2: "W-1x", 3: ""} {
+		if got := raceName(d, n); got != want {
+			t.Errorf("race %d = %q, want %q", n, got, want)
+		}
+	}
+	if got := fmt.Sprintf(common.HSCHotDockWithFormat, 22, raceName(d, 1), 20); got != "Hot dock with #22 M-2x Heat 1, 20 min apart" {
+		t.Errorf("note = %q", got)
 	}
 }

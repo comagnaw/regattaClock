@@ -135,6 +135,7 @@ type hscView struct {
 	draftFindLine   *canvas.Rectangle // outlines the crew search while it filters
 	draftLane       int               // the crew's lane chosen in draftRaceNum; 0 for none
 	hotRaces        map[int]bool      // races in a hot dock, for the cards
+	hotEntries      map[int]bool      // crews that need a hot dock, outlined on the cards
 	edit            *editBar
 	refitForm       func()         // re-sizes the open edit dialog to its content
 	filter          draftFilter    // the running list's class and crew filters
@@ -701,6 +702,19 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 				}
 			}
 			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
+		},
+		// An event with no crew racing - none entered, or all scratched -
+		// is greyed: nothing in it is placed.
+		func(i int) bool {
+			if v.seedMatches != nil {
+				return false
+			}
+			for _, e := range v.regatta.Events[v.seedShown[i]].Entries {
+				if !e.Scratched {
+					return false
+				}
+			}
+			return true
 		},
 		func(i int) {
 			if i < len(v.seedShown) {
@@ -1273,6 +1287,8 @@ type infoBand struct {
 	parent *fyne.Container   // the tab layout holding band, re-laid out when it changes height
 	msg    string            // what's shown, for tests
 	cols   []bandCol
+	facts  string         // a strip's facts line, for tests
+	warns  []draftWarning // a strip's warnings, for tests
 	// vertical lays the facts out down a column at the tab's left - one
 	// fact a row - rather than across the top.
 	vertical bool
@@ -1296,9 +1312,21 @@ func newInfoColumn() *infoBand {
 	return b
 }
 
+// showStrip replaces the band's content with one line: facts on the left,
+// chips on the right.
+func (b *infoBand) showStrip(facts string, warns []draftWarning, chips fyne.CanvasObject) {
+	b.msg, b.cols, b.facts, b.warns = "", nil, facts, warns
+	b.box.RemoveAll()
+	b.box.Add(container.NewBorder(nil, nil, nil, chips, middle(text.Truncating(facts))))
+	b.band.Refresh()
+	if b.parent != nil {
+		b.parent.Refresh()
+	}
+}
+
 // show replaces the band's content with msg, or with cols when msg is "".
 func (b *infoBand) show(msg string, cols []bandCol) {
-	b.msg, b.cols = msg, cols
+	b.msg, b.cols, b.facts, b.warns = msg, cols, "", nil
 	b.box.RemoveAll()
 	// The band forces its light-on-blue palette only on what it holds when
 	// it is refreshed, so refresh it once the new labels are in; and its
@@ -1736,7 +1764,7 @@ func (v *hscView) raceFilterMenu() *fyne.Menu {
 
 // setRaceFilter applies a class filter, keeping the crew search.
 func (v *hscView) setRaceFilter(f draftFilter) {
-	f.find = v.filter.find
+	f.find, f.only = v.filter.find, v.filter.only
 	v.filter = f
 	v.draftRaceFilter.SetText(f.label())
 	v.fillDraft()
@@ -1746,10 +1774,13 @@ func (v *hscView) setRaceFilter(f draftFilter) {
 // fillDraft fills the running list, keeping the race and crew chosen if
 // they are still shown, or else choosing the first race shown.
 func (v *hscView) fillDraft() {
-	v.draftRows, v.draftRefs, v.hotRaces = nil, nil, map[int]bool{}
+	v.draftRows, v.draftRefs, v.hotRaces, v.hotEntries = nil, nil, map[int]bool{}, map[int]bool{}
 	if v.draft != nil {
 		for _, h := range v.draft.Notes.HotDocks {
 			v.hotRaces[h.First], v.hotRaces[h.Second] = true, true
+			for _, e := range h.Entries {
+				v.hotEntries[e] = true
+			}
 		}
 		v.draftRows = v.filter.filterRows(raceOrderRows(v.draft))
 		v.draftRefs = progressionRefs(v.draft.Races)
@@ -1809,6 +1840,10 @@ func (v *hscView) gotoRace(t string) {
 	v.draftRaceNum, v.draftLane = n, 0
 	if v.rowOf(n) < 0 {
 		v.draftFind.SetText("") // refills, keeping race n if it is now shown
+		if v.filter.only != nil {
+			v.filter.only = nil
+			v.showDraftStrip()
+		}
 		v.setRaceFilter(draftFilter{})
 	}
 	v.draftEvent = v.draft.Races[n-1].Class
@@ -1834,6 +1869,7 @@ type raceCard struct {
 	barAfter   int                    // for a break strip, the race before it
 	found      func(hsc.Lane) bool    // a crew the crew search matches, drawn in colour
 	hot        map[int]bool           // races in a hot dock: their number in amber
+	hotCrews   map[int]bool           // crews that need a hot dock: their lane outlined in red
 	frame      *eventFrame            // this card\'s part of the chosen event's box
 	run        eventRun               // how the card sits in a run of the event's races
 	taps       [3][hsc.Lanes]*tapCell // the lane cells, row by row
@@ -1869,7 +1905,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 				c.drop = v.drag.target
 				c.run = eventRunAt(v.draftRows, i, v.draftEvent)
 				c.found = v.filter.laneFound
-				c.hot = v.hotRaces
+				c.hot, c.hotCrews = v.hotRaces, v.hotEntries
 				c.show(v.draftRows[i], v.draftEvent, v.draftRefs, hsc.Spot{Race: v.draftRaceNum, Lane: v.draftLane})
 			}
 		},
@@ -2094,7 +2130,8 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	// The chosen crew's lane is outlined: yellow on the dark theme, where
 	// the accent blue is lost on the list's blue selection.
 	// Two boats of one school side by side are outlined in amber, the
-	// band's Side by Side note.
+	// band's Side by Side warning; a crew that needs a hot dock in red, so
+	// the boat to move stands out from the race's others.
 	apart := map[int]bool{}
 	for _, l := range r.SideBySide() {
 		apart[l], apart[l+1] = true, true
@@ -2102,8 +2139,13 @@ func (c *raceCard) show(row draftRow, event string, refs map[int]string, sel hsc
 	for i, line := range c.lines {
 		line.StrokeColor = uitheme.Color(theme.ColorNameInputBorder)
 		line.StrokeWidth = 1
-		if apart[i%hsc.Lanes+1] {
+		lane := i%hsc.Lanes + 1
+		if apart[lane] {
 			line.StrokeColor = uitheme.Color(theme.ColorNameWarning)
+			line.StrokeWidth = 2
+		}
+		if id := r.Lanes[lane].EntryID; id != 0 && c.hotCrews[id] {
+			line.StrokeColor = uitheme.Color(theme.ColorNameError)
 			line.StrokeWidth = 2
 		}
 		if sel.Race == r.Number && i%hsc.Lanes == sel.Lane-1 {
@@ -2210,8 +2252,9 @@ type eventSplit struct {
 }
 
 // newEventSplit builds the split. item gives an event's name and a line
-// under it; selected is called when an event is chosen.
-func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
+// under it, dim whether to grey it; selected is called when an event is
+// chosen.
+func newEventSplit(length func() int, item func(i int) (name, sub string), dim func(i int) bool, selected func(i int)) *eventSplit {
 	s := &eventSplit{length: length, item: item}
 	s.list = newKeySelectList(
 		length,
@@ -2222,8 +2265,15 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 			}
 			name, sub := item(i)
 			rows := o.(*fyne.Container).Objects
-			rows[0].(*widget.Label).SetText(name)
-			rows[1].(*widget.Label).SetText(sub)
+			imp := widget.MediumImportance
+			if dim(i) {
+				imp = widget.LowImportance
+			}
+			for j, t := range []string{name, sub} {
+				l := rows[j].(*widget.Label)
+				l.Importance = imp
+				l.SetText(t) // refreshes, with the importance
+			}
 		},
 	)
 	s.list.OnSelected = func(i widget.ListItemID) {
@@ -2356,7 +2406,7 @@ func (v *hscView) preview() {
 		return
 	}
 	v.draft = d
-	v.draftBand.show("", append(draftStateCols(v.file), draftTable(d)...))
+	v.showDraftStrip()
 	v.fillDraft()
 }
 

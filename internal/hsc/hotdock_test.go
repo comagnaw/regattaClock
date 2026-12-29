@@ -33,11 +33,13 @@ func TestHotDocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []HotDock{{First: 1, Second: 2, Minutes: 10}}; !reflect.DeepEqual(d.Notes.HotDocks, want) {
+	if want := []HotDock{{First: 1, Second: 2, Minutes: 10, Entries: []int{11, 21}}}; !reflect.DeepEqual(d.Notes.HotDocks, want) {
 		t.Errorf("15 min gap = %+v, want %+v", d.Notes.HotDocks, want)
 	}
 	d, _ = Build(r, Options{Center: 10 * time.Minute, HotDock: 30 * time.Minute, Hulls: []HullPair{{A: 13, B: 32}}})
-	want := []HotDock{{First: 1, Second: 2, Minutes: 10}, {First: 1, Second: 3, Minutes: 20}}
+	// #1/#3 names every crew that needs it: 12 and 31 (person 8), 13 and
+	// 32 (the hull) - the boats to move.
+	want := []HotDock{{First: 1, Second: 2, Minutes: 10, Entries: []int{11, 21}}, {First: 1, Second: 3, Minutes: 20, Entries: []int{12, 13, 31, 32}}}
 	if !reflect.DeepEqual(d.Notes.HotDocks, want) {
 		t.Errorf("30 min gap = %+v, want %+v (8's rows and the hull share #1/#3: a person, so not Hull)", d.Notes.HotDocks, want)
 	}
