@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -256,7 +257,7 @@ func nums(ns []int) string {
 // placement follows the settings, was edited by hand, or is kept (an
 // export, or a draft saved before the window tracked this); and when it was
 // last rebuilt because the settings changed.
-func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) string {
+func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt rebuildMark) string {
 	var parts []string
 	switch {
 	case !named:
@@ -271,8 +272,12 @@ func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) str
 		parts = append(parts, common.HSCBarNotBuilt)
 	case p.Auto:
 		parts = append(parts, common.HSCBarFollows)
-		if !rebuilt.IsZero() {
-			parts = append(parts, fmt.Sprintf(common.HSCBarRebuiltFormat, rebuilt.Local().Format("15:04:05")))
+		if !rebuilt.at.IsZero() {
+			format := common.HSCBarRebuiltFormat
+			if rebuilt.same {
+				format = common.HSCBarRebuiltSameFormat
+			}
+			parts = append(parts, fmt.Sprintf(format, rebuilt.at.Local().Format("15:04:05")))
 		}
 	case p.Edited:
 		parts = append(parts, common.HSCBarEdited)
@@ -280,6 +285,22 @@ func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) str
 		parts = append(parts, common.HSCBarKept)
 	}
 	return strings.Join(parts, common.HSCBarSep)
+}
+
+// rebuildMark is the draft bar's note of the last rebuild: when, and
+// whether the races came out the same as before it.
+type rebuildMark struct {
+	at   time.Time
+	same bool
+}
+
+// markRebuild notes a rebuild at now that replaced before with after; a
+// first build (nothing before) isn't a rebuild.
+func markRebuild(before, after *hsc.Placement, now time.Time) rebuildMark {
+	if before == nil || after == nil {
+		return rebuildMark{}
+	}
+	return rebuildMark{at: now, same: reflect.DeepEqual(before.Races, after.Races)}
 }
 
 // progressionRefs is each race's advance rule with the races it sends boats

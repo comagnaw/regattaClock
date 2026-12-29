@@ -34,6 +34,7 @@ const (
 	HSCBarNotBuilt           = "not built yet"
 	HSCBarFollows            = "follows your rankings and format"
 	HSCBarRebuiltFormat      = "rebuilt %s"
+	HSCBarRebuiltSameFormat  = "rebuilt %s, no change"
 	HSCBarEdited             = "edited by hand"
 	HSCBarKept               = "placement kept"
 	HSCNeedDraftsFolder      = "Choose a drafts folder before downloading: the draft is saved there."

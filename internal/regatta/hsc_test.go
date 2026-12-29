@@ -830,14 +830,15 @@ func TestDraftBarState(t *testing.T) {
 	for _, c := range []struct {
 		p              *hsc.Placement
 		named, unsaved bool
-		rebuilt        time.Time
+		rebuilt        rebuildMark
 		want           string
 	}{
-		{nil, false, true, time.Time{}, "not saved as a version · not built yet"},
-		{&hsc.Placement{Auto: true}, true, false, time.Time{}, "saved · follows your rankings and format"},
-		{&hsc.Placement{Auto: true}, true, true, at, "unsaved changes · follows your rankings and format · rebuilt 10:41:07"},
-		{&hsc.Placement{Edited: true}, true, true, time.Time{}, "unsaved changes · edited by hand"},
-		{&hsc.Placement{}, true, false, time.Time{}, "saved · placement kept"},
+		{nil, false, true, rebuildMark{}, "not saved as a version · not built yet"},
+		{&hsc.Placement{Auto: true}, true, false, rebuildMark{}, "saved · follows your rankings and format"},
+		{&hsc.Placement{Auto: true}, true, true, rebuildMark{at: at}, "unsaved changes · follows your rankings and format · rebuilt 10:41:07"},
+		{&hsc.Placement{Auto: true}, true, true, rebuildMark{at: at, same: true}, "unsaved changes · follows your rankings and format · rebuilt 10:41:07, no change"},
+		{&hsc.Placement{Edited: true}, true, true, rebuildMark{}, "unsaved changes · edited by hand"},
+		{&hsc.Placement{}, true, false, rebuildMark{}, "saved · placement kept"},
 	} {
 		if got := draftBarState(c.p, c.named, c.unsaved, c.rebuilt); got != c.want {
 			t.Errorf("%+v = %q, want %q", c.p, got, c.want)
@@ -3040,7 +3041,7 @@ func TestHSCAutoBuildFollowsRankings(t *testing.T) {
 	}
 	v.settings.Seeds = map[int]int{12: 1}
 	v.save()
-	if lane3() != 12 || v.rebuiltAt.IsZero() || !strings.Contains(v.barState.Text, "rebuilt") {
+	if lane3() != 12 || v.rebuilt.at.IsZero() || v.rebuilt.same || !strings.Contains(v.barState.Text, "rebuilt") {
 		t.Errorf("after re-ranking: lane 3 = %d, bar %q", lane3(), v.barState.Text)
 	}
 	if !savedLayoutHas(t, v, 12) {
@@ -3448,5 +3449,22 @@ func TestHSCLayoutControls(t *testing.T) {
 	w := r.heatSheet
 	if w.layout.Selected != common.HSCLayoutLongest || w.recovery.Text != "50" {
 		t.Errorf("reopened: %q, %q", w.layout.Selected, w.recovery.Text)
+	}
+}
+
+// markRebuild notes every rebuild, saying when the races came out the same;
+// a first build isn't one.
+func TestMarkRebuild(t *testing.T) {
+	now := time.Date(2026, 12, 29, 9, 0, 0, 0, time.Local)
+	a := &hsc.Placement{Races: []hsc.Race{{Number: 1, Class: "W-1x"}}}
+	b := &hsc.Placement{Races: []hsc.Race{{Number: 1, Class: "M-1x"}}}
+	if m := markRebuild(nil, a, now); !m.at.IsZero() {
+		t.Error("a first build marked as a rebuild")
+	}
+	if m := markRebuild(a, b, now); !m.at.Equal(now) || m.same {
+		t.Errorf("changed = %+v", m)
+	}
+	if m := markRebuild(a, &hsc.Placement{Races: a.Races}, now); !m.same {
+		t.Errorf("same = %+v", m)
 	}
 }

@@ -8,7 +8,6 @@ import (
 	"math"
 	"math/rand/v2"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -71,8 +70,8 @@ type hscView struct {
 	// The draft bar, above the tabs: what is open, when it was saved, and
 	// whether it still follows the settings.
 	barName, barFile, barState *widget.Label
-	version                    *hsc.File // the open version as saved: unsaved changes are the difference
-	rebuiltAt                  time.Time
+	version                    *hsc.File   // the open version as saved: unsaved changes are the difference
+	rebuilt                    rebuildMark // the last rebuild, for the bar
 	regatta                    *hsc.Regatta
 	regattaKey                 string // the RC regatta id regatta and settings belong to
 	settings                   hscSettings
@@ -448,7 +447,7 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 		v.regattaID.SetText(f.RegattaID)
 	}
 	v.draft = nil
-	v.rebuiltAt = time.Time{}
+	v.rebuilt = rebuildMark{}
 	v.loadFormatFields()
 	v.fillSeeds()
 	if f.Placed == nil {
@@ -485,9 +484,7 @@ func (v *hscView) autoBuild() {
 		return
 	}
 	v.file.Placed.Auto = true
-	if before != nil && !reflect.DeepEqual(before.Races, v.file.Placed.Races) {
-		v.rebuiltAt = time.Now()
-	}
+	v.rebuilt = markRebuild(before, v.file.Placed, time.Now())
 }
 
 // kept reports whether the draft's placement is kept as it is: edited by
@@ -532,7 +529,7 @@ func (v *hscView) refreshDraftStatus() {
 	}
 	v.barFile.SetText(name)
 	unsaved := v.unsavedChanges()
-	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuiltAt))
+	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuilt))
 	if v.saveButton != nil {
 		if unsaved {
 			v.saveButton.Enable()
@@ -2490,6 +2487,7 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	v.file.Settings = v.settings
+	before := v.file.Placed
 	if err := v.file.Build(v.schoolList, time.Now()); err != nil {
 		if errors.Is(err, hsc.ErrNoSplit) {
 			err = errors.New(common.HSCNeedSplit)
@@ -2498,7 +2496,7 @@ func (v *hscView) buildDraft() {
 		return
 	}
 	v.file.Placed.Auto = true // follows the settings again, until edited or exported
-	v.rebuiltAt = time.Time{}
+	v.rebuilt = markRebuild(before, v.file.Placed, time.Now())
 	applog.Info("HSC draft built", "component", "hsc", "races", len(v.file.Placed.Races))
 	v.writeFile()
 	v.applyPlaced()
