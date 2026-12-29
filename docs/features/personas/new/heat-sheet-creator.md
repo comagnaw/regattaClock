@@ -929,6 +929,71 @@ Answered (author, 2026-12-28):
    boats still get no Petite Final (the progressions reference has one at
    VSRC only).
 
+### Race order layouts (plan, 2026-12-29)
+
+*Not built yet: a plan for review.* The author had asked the app not to
+decide the race order; with progressions and accommodations now in the
+draft, it can offer a sensible starting order that the HSC then moves by
+hand as before.
+
+**Today.** Build puts every event's first round in RegattaCentral's event
+order, then all semi-finals, then all finals (the order Al Urquia ran).
+Nothing weighs boat size, recovery between rounds, or hot docks.
+
+**Three layouts** (author, 2026-12-29), chosen on Format & Times beside
+Flights / Heats:
+
+| Layout | First in the day | Suits |
+| --- | --- | --- |
+| RegattaCentral order | RC's event order - today's behaviour | a regatta planned in RC |
+| Small boats first | 1x, then 2x / 2-, then 4x / 4+ / 4-, then 8+; rounds follow in order | flights: calmer water in the morning for the small boats |
+| Longest events first | events with the most rounds (heats, semis, final), then small to large | heats: the big fields have time for semis before finals |
+
+**One scheduler, the layout its priority.** The scheduler fills the day
+one race slot at a time. Each slot's start time comes from the first race,
+center, breaks and center changes, as the draft's times do now. It places
+the highest-priority race the rules allow there:
+
+- **Rounds in order:** a heat before its semi-final, a semi-final before
+  its final.
+- **Petite Final right before its Final** (author, 2026-12-29).
+- **Recovery:** a crew's next round starts at least the recovery time after
+  its last - a new setting, **60 minutes** by default, editable on Format &
+  Times beside Hot dock. The Petite Final and Final count from the round
+  before them.
+- **Hot docks:** races that share a rower, a coxswain or a hull start at
+  least the hot-dock time apart.
+- **Women's and men's events of a class race near each other** (W-1x and
+  M-1x, W-Jr-4+ and M-Jr-4+) - a preference, not a rule: their first
+  rounds go side by side when nothing else stops it. Under Longest events
+  first, a 16-boat W-1x with heats and semis starts early and a 5-boat
+  M-1x final may land later, near the women's later rounds (author,
+  2026-12-29: expected).
+
+When no race fits a slot, the scheduler places the nearest miss; the Hot
+Dock chip on the Draft tab flags what it couldn't keep apart.
+
+**Breaks stay after race numbers** (author, 2026-12-29): a break after
+race #N stays after the Nth race of the day, whatever race that is, so
+lunch doesn't move.
+
+**How it fits the draft.** Choosing a layout is a format change: a draft
+that follows the settings is laid out again at once; a hand-edited or
+exported one asks first, as Flights / Heats does. Lanes are the scheduler's
+to leave alone - it orders races, it doesn't place boats - so an
+"order only" re-layout that keeps hand-placed lanes is possible later.
+Manual moves (Move Up / Down, Move To..., drag) are unchanged.
+
+**Plan.**
+
+1. *The scheduler* in `internal/hsc`: the three priorities, the rules
+   above, `Settings.Layout` and `Settings.Recovery`, and tests on small
+   made-up regattas (rounds in order, recovery, hot docks kept apart,
+   Petite before Final, the W/M preference, breaks after race numbers).
+   Then checked against Al Urquia's download and its real sheet.
+2. *Format & Times:* the layout choice and the Recovery field, the ? help,
+   and the rebuild prompt for a hand-edited draft.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
