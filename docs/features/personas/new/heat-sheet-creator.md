@@ -997,8 +997,11 @@ lifts only the events with semi-finals. An event's races in a round keep
 their label order (Heat 1 before Heat 2). On Al Urquia's download, with
 heats: hot docks 7 in RegattaCentral order, 0 with either layout; no
 recovery gaps. With flights: 7 hot docks down to 1. The Recovery chip and
-race note are on the Draft tab; choosing a layout and the recovery time on
-Format & Times is the next PR.
+race note are on the Draft tab. *Built (2026-12-29, the controls):* a
+**Race order** choice in Format & Times' Format column (RegattaCentral
+order, Small boats first, Longest events first) and a **Recovery** field
+beside Hot dock (60 if blank), with the ? help; a hand-edited draft asks
+before a new order lays it out again, as a format change does.
 
 **Breaks stay after race numbers** (author, 2026-12-29): a break after
 race #N stays after the Nth race of the day, whatever race that is, so

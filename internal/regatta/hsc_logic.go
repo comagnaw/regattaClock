@@ -1163,3 +1163,25 @@ func sortedGaps(gs []hscGap) []hscGap {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].After < out[j].After })
 	return out
 }
+
+// layoutLabel is the Format & Times choice for a race order layout.
+func layoutLabel(l hsc.Layout) string {
+	switch l {
+	case hsc.LayoutSmallFirst:
+		return common.HSCLayoutSmall
+	case hsc.LayoutLongestFirst:
+		return common.HSCLayoutLongest
+	}
+	return common.HSCLayoutRC
+}
+
+// layoutValue is the race order layout a Format & Times choice names.
+func layoutValue(label string) hsc.Layout {
+	switch label {
+	case common.HSCLayoutSmall:
+		return hsc.LayoutSmallFirst
+	case common.HSCLayoutLongest:
+		return hsc.LayoutLongestFirst
+	}
+	return hsc.LayoutRC
+}

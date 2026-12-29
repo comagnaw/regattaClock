@@ -3400,3 +3400,53 @@ func TestHSCRecoveryWarning(t *testing.T) {
 		t.Errorf("a 5-minute recovery still warns: %+v", v.draftBand.warns)
 	}
 }
+
+// Race order on Format & Times: a draft that follows the settings is laid
+// out again at once; a hand-edited one asks, Cancel putting the choice
+// back. The recovery time is saved, blank using the default.
+func TestHSCLayoutControls(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	v.loaded("994", hsc.Regatta{Name: "Order", Events: []hsc.Event{
+		{ID: 1, Class: "W-8+", Entries: []hsc.Entry{{ID: 11, EventID: 1, School: "A", Stroke: "A. A"}}},
+		{ID: 2, Class: "M-1x", Entries: []hsc.Entry{{ID: 21, EventID: 2, School: "B", Stroke: "B. B"}}},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	if v.layout.Selected != common.HSCLayoutRC || v.file.Placed.Races[0].Class != "W-8+" {
+		t.Fatalf("default = %q, first race %q", v.layout.Selected, v.file.Placed.Races[0].Class)
+	}
+	v.layout.SetSelected(common.HSCLayoutSmall)
+	if s := savedSettings(t, v); s.Layout != hsc.LayoutSmallFirst || v.file.Placed.Races[0].Class != "M-1x" {
+		t.Errorf("small first: saved %q, first race %q", s.Layout, v.file.Placed.Races[0].Class)
+	}
+
+	// Hand-edited: asks; Cancel puts it back, the order unchanged.
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0)
+	v.layout.SetSelected(common.HSCLayoutRC)
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.layout.Selected != common.HSCLayoutSmall || v.settings.Layout != hsc.LayoutSmallFirst || v.file.Placed.Races[0].Class != "M-1x" {
+		t.Errorf("after Cancel: %q, %q, first race %q", v.layout.Selected, v.settings.Layout, v.file.Placed.Races[0].Class)
+	}
+	v.layout.SetSelected(common.HSCLayoutRC)
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if v.settings.Layout != hsc.LayoutRC || v.file.Placed.Races[0].Class != "W-8+" {
+		t.Errorf("after Rebuild: %q, first race %q", v.settings.Layout, v.file.Placed.Races[0].Class)
+	}
+
+	v.recovery.SetText("45")
+	if s := savedSettings(t, v); s.Recovery != 45 || s.RecoveryMinutes() != 45 {
+		t.Errorf("recovery = %d", s.Recovery)
+	}
+	v.recovery.SetText("")
+	if s := savedSettings(t, v); s.Recovery != 0 || s.RecoveryMinutes() != hsc.DefaultRecovery {
+		t.Errorf("blank recovery = %d", s.Recovery)
+	}
+	// Opening the draft again shows what was saved.
+	v.layout.SetSelected(common.HSCLayoutLongest)
+	v.recovery.SetText("50")
+	r.startHeatSheetCreator()
+	w := r.heatSheet
+	if w.layout.Selected != common.HSCLayoutLongest || w.recovery.Text != "50" {
+		t.Errorf("reopened: %q, %q", w.layout.Selected, w.recovery.Text)
+	}
+}
