@@ -190,3 +190,22 @@ func TestLayoutLabelOrder(t *testing.T) {
 		t.Errorf("Flight 1 at %d, Flight 2 at %d: %q", one, two, titles(d))
 	}
 }
+
+// An event's heats race back to back, never with a break between them: a
+// break where they'd have fallen moves them after it, and another race
+// fills the slot before it.
+func TestLayoutBreakKeepsHeatsTogether(t *testing.T) {
+	r := Regatta{Events: []Event{event(1, "M-1x", 3, 100), event(2, "W-1x", 8, 200), event(3, "M-2x", 3, 300), event(4, "W-4x", 3, 400)}}
+	d, err := Build(r, Options{Heats: true, Layout: LayoutSmallFirst, FirstStart: "08:00", Center: 10 * time.Minute,
+		Recovery: 20 * time.Minute, Breaks: []Break{{After: 2, Length: 30 * time.Minute}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1, h2 := indexOf(d, "W-1x Heat 1"), indexOf(d, "W-1x Heat 2")
+	if h2 != h1+1 || h1 < 2 && h2 >= 2 {
+		t.Errorf("heats at %d and %d, the break after race 2: %q", h1+1, h2+1, titles(d))
+	}
+	if got := titles(d)[:2]; got[1] == "W-1x Heat 1" {
+		t.Errorf("first two races %q put Heat 1 before the break", got)
+	}
+}

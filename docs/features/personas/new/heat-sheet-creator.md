@@ -957,6 +957,10 @@ the highest-priority race the rules allow there:
 - **Rounds in order:** a heat before its semi-final, a semi-final before
   its final.
 - **Petite Final right before its Final** (author, 2026-12-29).
+- **An event's races in a round race back to back, with no break between
+  them** (author, 2026-12-29: two heats were split by a break). A round's
+  races are placed as a block, starting only where they finish before the
+  next break.
 - **Recovery:** a crew's next round starts at least the recovery time after
   its last - a new setting, **60 minutes** by default, editable on Format &
   Times beside Hot dock. The Petite Final and Final count from the round

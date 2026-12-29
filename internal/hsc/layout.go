@@ -15,8 +15,9 @@ import (
 // couldn't keep).
 //
 // The rules: an event's rounds race in order (heats, semi-finals, then its
-// Petite Final immediately before its Final); a round starts at least the
-// recovery time after the round feeding it; two races sharing a rower,
+// Petite Final immediately before its Final); an event's races in a round
+// race back to back, with no break between them; a round starts at least
+// the recovery time after the round feeding it; two races sharing a rower,
 // coxswain or hull start at least the hot-dock time apart. Breaks and
 // center changes stay after race numbers: the scheduler times a slot, not a
 // race.
@@ -223,10 +224,9 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 		at[i] = -1
 	}
 	placed := map[evRound]int{}
-	petitePlaced := map[int]bool{}
 	ready := func(i int) bool { // its event's earlier rounds and races are placed
 		it := items[i]
-		for j := 0; j < i; j++ { // Heat 1 before Heat 2: items are in label order
+		for j := 0; j < i; j++ { // Heat 1 before Heat 2, Petite Final before Final: items are in label order
 			if other := items[j]; other.event == it.event && other.round == it.round && at[j] < 0 {
 				return false
 			}
@@ -236,17 +236,36 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 				return false
 			}
 		}
-		if it.round == stageLast && !it.petite {
-			for j, other := range items { // its Petite Final goes first
-				if other.event == it.event && other.petite && !petitePlaced[j] {
-					return false
-				}
+		return true
+	}
+	// An event's races in a round race back to back, and no break comes
+	// between them: block is i and the rest of its round still to place.
+	breakAfter := map[int]bool{} // by slot: a break after that slot's race
+	for _, b := range o.Breaks {
+		if b.After >= 1 && b.Length > 0 {
+			breakAfter[b.After-1] = true
+		}
+	}
+	block := func(i int) []int {
+		var out []int
+		for j := i; j < n; j++ {
+			if other := items[j]; other.event == items[i].event && other.round == items[i].round && at[j] < 0 {
+				out = append(out, j)
 			}
 		}
-		return true
+		return out
 	}
 	fits := func(i, k int) bool {
 		it := items[i]
+		m := len(block(i))
+		if k+m > n {
+			return false
+		}
+		for x := k; x < k+m-1; x++ {
+			if breakAfter[x] {
+				return false
+			}
+		}
 		if f := feeder(it); f >= 0 && o.Recovery > 0 {
 			for j, other := range items {
 				if other.event == it.event && other.round == f && at[j] >= 0 && off[k]-off[at[j]] < o.Recovery {
@@ -267,16 +286,13 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 		at[i] = k
 		out[k] = items[i].race
 		placed[evRound{items[i].event, items[i].round}]++
-		if items[i].petite {
-			petitePlaced[i] = true
-		}
 	}
 
-	forced := -1 // the Final that follows its Petite Final
+	var forced []int // the rest of a round's block, to follow straight on
 	for k := 0; k < n; k++ {
-		if forced >= 0 {
-			put(forced, k)
-			forced = -1
+		if len(forced) > 0 {
+			put(forced[0], k)
+			forced = forced[1:]
 			continue
 		}
 		pick, fallback := -1, -1
@@ -295,14 +311,8 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 		if pick < 0 {
 			pick = fallback
 		}
+		forced = block(pick)[1:]
 		put(pick, k)
-		if items[pick].petite {
-			for j, other := range items {
-				if other.event == items[pick].event && other.round == stageLast && !other.petite {
-					forced = j
-				}
-			}
-		}
 	}
 	return out
 }
