@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -3466,5 +3467,33 @@ func TestMarkRebuild(t *testing.T) {
 	}
 	if m := markRebuild(a, &hsc.Placement{Races: a.Races}, now); !m.same {
 		t.Errorf("same = %+v", m)
+	}
+}
+
+// The Format & Times help gives Race order its own section, closed by a
+// note on the rules every order keeps - not another item.
+func TestHSCFormatHelpRaceOrder(t *testing.T) {
+	var order *common.HSCHelpSection
+	for i := range common.HSCFormatHelp {
+		if common.HSCFormatHelp[i].Title == common.HSCLayoutLabel {
+			order = &common.HSCFormatHelp[i]
+		}
+	}
+	if order == nil || len(order.Items) != 4 || order.Note == "" {
+		t.Fatalf("Race order section = %+v", order)
+	}
+	for _, it := range order.Items {
+		if !slices.Contains([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest, common.HSCLayoutHeats}, it.Name) {
+			t.Errorf("item %q isn't a race order", it.Name)
+		}
+	}
+	_, v := draftEditWindow(t)
+	v.showFormatHelp()
+	found := false
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		found = found || l.Text == order.Note
+	}
+	if !found {
+		t.Error("the help doesn't show the Race order note")
 	}
 }
