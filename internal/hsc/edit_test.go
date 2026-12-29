@@ -41,7 +41,7 @@ func TestEditsNeedABuiltDraft(t *testing.T) {
 		"move":      f.MoveBoat(Spot{1, 3}, Spot{1, 1}),
 		"unplace":   f.Unplace(Spot{1, 3}),
 		"place":     f.Place(0, Spot{1, 1}),
-		"redeal":    f.RedealEvent(1),
+		"redeal":    f.RedealEvent(1, nil),
 		"label":     f.SetRaceLabel(1, "a", "b", "c"),
 		"remove":    f.RemoveRace(1),
 		"move race": f.MoveRace(1, 2),
@@ -196,7 +196,7 @@ func TestRedealEvent(t *testing.T) {
 	f.Settings.Seeds[108] = 1
 	f.Settings.Seeds[107] = 2
 	f.Settings.Exhibition = map[int]bool{104: true}
-	if err := f.RedealEvent(1); err != nil {
+	if err := f.RedealEvent(1, nil); err != nil {
 		t.Fatal(err)
 	}
 	want := map[Spot]int{
@@ -220,10 +220,10 @@ func TestRedealEvent(t *testing.T) {
 	if err := f.MergeRaces(3, 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.RedealEvent(3); err == nil {
+	if err := f.RedealEvent(3, nil); err == nil {
 		t.Error("re-dealt an event in a merged race")
 	}
-	if err := f.RedealEvent(42); err == nil {
+	if err := f.RedealEvent(42, nil); err == nil {
 		t.Error("re-dealt an event the regatta doesn't have")
 	}
 }

@@ -74,6 +74,11 @@ type Placement struct {
 	// again; they keep their RC entry ids.
 	Unplaced []Lane `json:"unplaced,omitempty"`
 	Notes    Notes  `json:"notes"`
+	// Sizes are each event's racing boats when it was last laid out - the
+	// build, or a re-deal that gave it new races - by event id. A re-sync
+	// that changes an event's size enough to need other races is found
+	// against them (FormatChanges), however the HSC has edited its races.
+	Sizes map[int]int `json:"sizes,omitempty"`
 }
 
 // Export is one heat sheet written from the draft: its version number, when,
@@ -141,7 +146,7 @@ func (f *File) Build(list *schools.List, at time.Time) error {
 	notes.SideBySide = nil   // worked out again whenever the draft is made
 	notes.HotDocks = nil
 	notes.Recovery = nil
-	f.Placed = &Placement{Built: at, Races: races, Notes: notes}
+	f.Placed = &Placement{Built: at, Races: races, Notes: notes, Sizes: eventSizes(f.Entries())}
 	return nil
 }
 

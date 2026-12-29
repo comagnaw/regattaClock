@@ -3,8 +3,11 @@ package hsc
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/comagnaw/regattaClock/internal/schools"
 )
 
 // Editing a built draft (step 3). Every edit works on File.Placed, keeps
@@ -231,9 +234,14 @@ func (f *File) MergeRaces(into, from int) error {
 // their labels - and the rest of the draft is untouched. It is refused when
 // one of the event's boats shares a race with another event's (a merged
 // race): those are moved by hand.
-func (f *File) RedealEvent(eventID int) error {
+func (f *File) RedealEvent(eventID int, list *schools.List) error {
 	if f.Placed == nil {
 		return ErrNotBuilt
+	}
+	// An event whose size now calls for other races - a re-sync brought
+	// boats in or took them out - gets them first (reshape.go).
+	if fc, ok := f.formatChange(eventID, list); ok {
+		return f.reshapeEvent(fc, list)
 	}
 	reg := f.Entries() // with the write-ins
 	var ev *Event
@@ -276,8 +284,22 @@ func (f *File) RedealEvent(eventID int) error {
 			}
 		}
 	}
+	// The event's boats waiting in Unplaced (brought in by a re-sync) are
+	// dealt too, when its races have room for them.
+	var waiting []int
+	for k, l := range f.Placed.Unplaced {
+		if hasKey(rank, l.EntryID) {
+			waiting = append(waiting, k)
+		}
+	}
 	if len(races) == 0 {
 		return fmt.Errorf("hsc: no race holds %s", ev.Class)
+	}
+	if len(boats)+len(waiting) <= len(races)*Lanes {
+		for _, k := range waiting {
+			boats = append(boats, f.Placed.Unplaced[k])
+		}
+		f.Placed.Unplaced = slices.DeleteFunc(f.Placed.Unplaced, func(l Lane) bool { return hasKey(rank, l.EntryID) })
 	}
 
 	// The same seeding as Build: ranked first, the rest by the draw, in a
