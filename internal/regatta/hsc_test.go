@@ -826,7 +826,7 @@ func TestDraftForDownload(t *testing.T) {
 // whether the placement follows the settings, was edited by hand, or is
 // kept.
 func TestDraftBarState(t *testing.T) {
-	at := time.Date(2026, 12, 28, 10, 41, 0, 0, time.Local)
+	at := time.Date(2026, 12, 28, 10, 41, 7, 0, time.Local) // seconds show: a rebuild can follow another within the minute
 	for _, c := range []struct {
 		p              *hsc.Placement
 		named, unsaved bool
@@ -835,7 +835,7 @@ func TestDraftBarState(t *testing.T) {
 	}{
 		{nil, false, true, time.Time{}, "not saved as a version · not built yet"},
 		{&hsc.Placement{Auto: true}, true, false, time.Time{}, "saved · follows your rankings and format"},
-		{&hsc.Placement{Auto: true}, true, true, at, "unsaved changes · follows your rankings and format · rebuilt 10:41"},
+		{&hsc.Placement{Auto: true}, true, true, at, "unsaved changes · follows your rankings and format · rebuilt 10:41:07"},
 		{&hsc.Placement{Edited: true}, true, true, time.Time{}, "unsaved changes · edited by hand"},
 		{&hsc.Placement{}, true, false, time.Time{}, "saved · placement kept"},
 	} {

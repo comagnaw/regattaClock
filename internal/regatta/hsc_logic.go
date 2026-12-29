@@ -272,7 +272,7 @@ func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) str
 	case p.Auto:
 		parts = append(parts, common.HSCBarFollows)
 		if !rebuilt.IsZero() {
-			parts = append(parts, fmt.Sprintf(common.HSCBarRebuiltFormat, rebuilt.Local().Format("15:04")))
+			parts = append(parts, fmt.Sprintf(common.HSCBarRebuiltFormat, rebuilt.Local().Format("15:04:05")))
 		}
 	case p.Edited:
 		parts = append(parts, common.HSCBarEdited)
