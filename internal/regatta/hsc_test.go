@@ -656,13 +656,18 @@ func TestHSCBandsLayOutAfterChange(t *testing.T) {
 // laneHeads is the lane headings row that starts the By event pane.
 const laneHeads = "Lane 1 | Lane 2 | Lane 3 | Lane 4 | Lane 5 | Lane 6 | "
 
-// detailText is every label's text in an event split's right pane, joined.
+// detailText is every label's and heading's text in an event split's right
+// pane, joined.
 func detailText(s *eventSplit) string {
 	var out []string
 	var walk func(o fyne.CanvasObject)
 	walk = func(o fyne.CanvasObject) {
 		switch w := o.(type) {
 		case *widget.Label:
+			if w.Text != "" {
+				out = append(out, w.Text)
+			}
+		case *canvas.Text:
 			if w.Text != "" {
 				out = append(out, w.Text)
 			}

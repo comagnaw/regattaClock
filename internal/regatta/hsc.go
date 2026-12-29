@@ -864,7 +864,7 @@ func (v *hscView) showMatches(query string) {
 	if len(v.seedMatches) > findMax {
 		title = fmt.Sprintf(common.HSCMatchesCappedFmt, findMax, len(v.seedMatches), query)
 	}
-	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.seedSplit.show(container.NewVBox(sectionHead(title), rows)) // headed as the other tabs' sections are
 	v.chainSeeds(seeds)
 }
 
@@ -901,7 +901,7 @@ func (v *hscView) showSeedEvent() {
 	if scratched > 0 {
 		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 	}
-	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
+	v.seedSplit.show(container.NewVBox(sectionHead(title), rows)) // headed as the other tabs' sections are
 	v.chainSeeds(seeds)
 }
 
