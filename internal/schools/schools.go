@@ -33,6 +33,21 @@ type List struct {
 	renamed map[string][]Former // canonical name -> former names, oldest change first
 }
 
+// Schools are the list's schools, by their canonical names, sorted: the
+// names a sheet prints.
+func (l *List) Schools() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, name := range l.index {
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Former is a school's earlier name, used before Until (YYYY-MM-DD).
 type Former struct {
 	Name  string `json:"name"`

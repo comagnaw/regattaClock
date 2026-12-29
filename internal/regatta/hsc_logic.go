@@ -950,7 +950,7 @@ type draftWarning struct {
 // export, races, boats, athletes, rankings ignored - and the warnings, in
 // the order their chips show; crews marked Exhibition or Scratched last. eventOf names an unplaced
 // crew's event.
-func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (facts string, warns []draftWarning) {
+func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string, list *schools.List) (facts string, warns []draftWarning) {
 	var parts []string
 	if f != nil {
 		if n := len(f.Exports); n > 0 {
@@ -968,6 +968,15 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 	if f != nil {
 		if n, ok := f.Regatta.Athletes(); ok {
 			parts = append(parts, athletesText(n))
+		}
+		// Write-ins have no crew lists: their boats, so the athlete count
+		// isn't silently short.
+		switch n := len(f.Settings.WriteIns); n {
+		case 0:
+		case 1:
+			parts = append(parts, common.HSCFactOneWriteIn)
+		default:
+			parts = append(parts, fmt.Sprintf(common.HSCFactWriteInsFormat, n))
 		}
 	}
 	n := d.Notes
@@ -1030,6 +1039,28 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 	}
 	races(common.HSCNoteExhibition, nExh, exh)
 	races(common.HSCNoteScratched, nScr, scr)
+	// Write-ins: their races, a reminder they aren't in RegattaCentral; and
+	// any RegattaCentral seems to have now (the team entered after all).
+	if f != nil && len(f.Settings.WriteIns) > 0 {
+		var wr []int
+		for _, r := range d.Races {
+			for _, l := range r.Lanes[1:] {
+				if hsc.IsWriteIn(l.EntryID) && !l.Placeholder {
+					wr = append(wr, r.Number)
+				}
+			}
+		}
+		races(common.HSCNoteWriteIns, len(f.Settings.WriteIns), wr)
+		var inRC []string
+		for _, id := range f.WriteInMatches(list) {
+			for _, w := range f.Settings.WriteIns {
+				if w.ID == id {
+					inRC = append(inRC, fmt.Sprintf(common.HSCWriteInInRCFormat, w.School, eventOf(id)))
+				}
+			}
+		}
+		items(common.HSCNoteWriteInInRC, inRC)
+	}
 	return strings.Join(parts, common.HSCBarSep), warns
 }
 

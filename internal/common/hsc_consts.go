@@ -305,8 +305,25 @@ const (
 	HSCNoteBeyond           = "Over 24 Entries"
 	HSCNoteUnusedTiming     = "Timing Ignored"
 	// The Draft band: a line of facts, then a chip per warning.
-	HSCFactExportedFormat    = "v%d exported %s"
-	HSCFactNotExported       = "not exported yet"
+	HSCFactExportedFormat = "v%d exported %s"
+	HSCFactNotExported    = "not exported yet"
+	HSCFactWriteInsFormat = "%d write-in boats"
+	HSCFactOneWriteIn     = "1 write-in boat"
+	// Write-ins on the Entries tab.
+	HSCAddWriteIn            = "Add Write-in..."
+	HSCAddWriteInTitle       = "Add a Write-in"
+	HSCEditWriteInTitle      = "Edit the Write-in"
+	HSCEditWriteIn           = "Edit..."
+	HSCDeleteWriteIn         = "Delete..."
+	HSCDeleteWriteInTitle    = "Delete the Write-in?"
+	HSCDeleteWriteInFormat   = "Delete the write-in for %s? Its lane is left empty."
+	HSCWriteInTag            = "Write-in"
+	HSCWriteInSchoolHint     = "pick from the school list, or type"
+	HSCWriteInStrokeHint     = "I. Surname"
+	HSCWriteInNote           = "A break-glass entry, for a team that can't enter through RegattaCentral but is committed to racing. It prints like any crew. It has no crew list, so no hot docks are found for it - add a shared hull on Format & Times if a rower also races elsewhere."
+	HSCNoteWriteIns          = "Write-ins"
+	HSCNoteWriteInInRC       = "Write-in in RC?"
+	HSCWriteInInRCFormat     = "%s (%s): RegattaCentral now has this school in the event too. If it is the same crew, delete the write-in."
 	HSCOneAthlete            = "1 athlete"
 	HSCAthletesFormat        = "%d athletes"
 	HSCFactOldRankingsFormat = "%d old rankings ignored"
@@ -414,6 +431,7 @@ var HSCEntriesHelp = []HSCHelpSection{
 		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs."},
 		{HSCScratchedToggle, "The crew keeps its lane on the sheet, printed SCR, and doesn't race."},
 		{HSCScratched, "Scratched in RegattaCentral: listed here, but not placed in a race."},
+		{HSCAddWriteIn, "Break-glass only: enters a team that can't enter through RegattaCentral but has told you it is committed to racing - its school (picked from the school list, or typed), its stroke and, if the school has two or more boats in the event, a boat letter. It prints like any crew and ranks, seeds and moves like one; its row is tagged Write-in, with Edit... and Delete.... It has no crew list, so hot docks aren't found for it (add a shared hull on Format & Times if a rower also races elsewhere) and it isn't in the athlete count. On a hand-edited draft it goes to Unplaced on the Draft tab. If RegattaCentral later has the same school in the event, the Draft tab's Write-in in RC? chip says so."},
 	}},
 	{Title: "Rankings and the draft", Items: []HSCHelpItem{
 		{"Follows the settings", "Until the draft is edited on the Draft tab or exported, a ranking change lays the event out again at once."},

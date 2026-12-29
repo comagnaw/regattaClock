@@ -180,7 +180,7 @@ func TestParseGap(t *testing.T) {
 func TestDraftSummary(t *testing.T) {
 	two := []hsc.Race{{Lanes: [7]hsc.Lane{1: {School: "A"}, 2: {School: "B"}}}, {Lanes: [7]hsc.Lane{3: {School: "C"}}}}
 	eventOf := func(int) string { return "M-1x" }
-	facts, warns := draftSummary(nil, &hsc.Draft{Races: two}, eventOf)
+	facts, warns := draftSummary(nil, &hsc.Draft{Races: two}, eventOf, nil)
 	if facts != "2 races · 3 boats" || len(warns) != 0 {
 		t.Errorf("no notes = %q %v", facts, warns)
 	}
@@ -189,7 +189,7 @@ func TestDraftSummary(t *testing.T) {
 		UnknownSchools: []string{"A", "B"}, Scratched: make([]hsc.NotedEntry, 2), EmptyEvents: []string{"W-8+"},
 		UnknownSeeds: []int{5}, SingleBoatRaces: []int{4, 1}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
 		SideBySide: []int{2}, HotDocks: []hsc.HotDock{{First: 1, Second: 3}, {First: 3, Second: 5}},
-	}}, eventOf)
+	}}, eventOf, nil)
 	if facts != "v2 exported Dec 28 15:04 · 2 races · 3 boats · 1 old rankings ignored" {
 		t.Errorf("facts = %q", facts)
 	}
@@ -211,7 +211,7 @@ func TestDraftSummary(t *testing.T) {
 		{Number: 1, Lanes: [7]hsc.Lane{1: {EntryID: 1, School: "A", Exhibition: true}, 2: {EntryID: 2, School: "B", Scratched: true}}},
 		{Number: 2, Lanes: [7]hsc.Lane{3: {EntryID: 3, School: "C", Scratched: true}}},
 	}
-	_, warns = draftSummary(nil, &hsc.Draft{Races: marked}, eventOf)
+	_, warns = draftSummary(nil, &hsc.Draft{Races: marked}, eventOf, nil)
 	if want := []draftWarning{
 		{key: "Exhibition", count: 1, races: []int{1}},
 		{key: "Scratched", count: 2, races: []int{1, 2}},
@@ -220,7 +220,7 @@ func TestDraftSummary(t *testing.T) {
 	}
 	// With crew lists, the athletes entered follow the boats.
 	f = &hsc.File{Regatta: hsc.Regatta{Events: []hsc.Event{{Entries: []hsc.Entry{{ID: 1, Crew: []int{7, 8}}, {ID: 2, Crew: []int{7}}}}}}}
-	if facts, _ = draftSummary(f, &hsc.Draft{Races: two}, eventOf); facts != "not exported yet · 2 races · 3 boats · 2 athletes" {
+	if facts, _ = draftSummary(f, &hsc.Draft{Races: two}, eventOf, nil); facts != "not exported yet · 2 races · 3 boats · 2 athletes" {
 		t.Errorf("with athletes = %q", facts)
 	}
 }
@@ -3495,5 +3495,99 @@ func TestHSCFormatHelpRaceOrder(t *testing.T) {
 	}
 	if !found {
 		t.Error("the help doesn't show the Race order note")
+	}
+}
+
+// Add Write-in on the Entries tab: the write-in is listed under its event,
+// tagged, placed in the draft that follows the settings, counted on the
+// band and chipped; Edit and Delete follow it.
+func TestHSCWriteInScreens(t *testing.T) {
+	_, v := draftEditWindow(t) // event W-Jr-1x first
+	v.tabs.SelectIndex(1)
+	v.seedSplit.list.Select(0)
+	evID := v.regatta.Events[v.seedEvent].ID
+	var add *widget.Button
+	var walk func(o fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		switch w := o.(type) {
+		case *widget.Button:
+			if w.Text == common.HSCAddWriteIn {
+				add = w
+			}
+		case *fyne.Container:
+			for _, x := range w.Objects {
+				walk(x)
+			}
+		}
+	}
+	walk(v.seedSplit.detail.Content)
+	if add == nil {
+		t.Fatal("no Add Write-in... under the event's crews")
+	}
+	test.Tap(add)
+	schoolField := dialogWidgets[*widget.SelectEntry](t, v)
+	entries := dialogWidgets[*widget.Entry](t, v)
+	if len(schoolField) != 1 || len(entries) != 1 {
+		t.Fatalf("dialog fields: %d school, %d entries", len(schoolField), len(entries))
+	}
+	schoolField[0].SetText("Ridgeway")
+	entries[0].SetText("K. Lake")
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	if len(v.settings.WriteIns) != 1 || v.settings.WriteIns[0].EventID != evID || v.settings.WriteIns[0].School != "Ridgeway" {
+		t.Fatalf("write-ins = %+v", v.settings.WriteIns)
+	}
+	id := v.settings.WriteIns[0].ID
+	if s := savedSettings(t, v); len(s.WriteIns) != 1 {
+		t.Error("the write-in wasn't saved")
+	}
+	if !strings.Contains(detailText(v.seedSplit), "Ridgeway | K. Lake") || !strings.Contains(detailText(v.seedSplit), common.HSCWriteInTag) {
+		t.Errorf("Entries pane = %q", detailText(v.seedSplit))
+	}
+	// The draft follows the settings: rebuilt with the write-in placed.
+	v.tabs.SelectIndex(3)
+	placed := false
+	for _, r := range v.draft.Races {
+		for _, l := range r.Lanes[1:] {
+			placed = placed || l.EntryID == id
+		}
+	}
+	if !placed {
+		t.Error("the write-in isn't placed")
+	}
+	if !strings.Contains(v.draftBand.facts, common.HSCFactOneWriteIn) || warningFor(v.draftBand.warns, common.HSCNoteWriteIns) == nil {
+		t.Errorf("band = %q %+v", v.draftBand.facts, v.draftBand.warns)
+	}
+
+	// Edit, then Delete.
+	v.writeInDialog(evID, id)
+	entries = dialogWidgets[*widget.Entry](t, v)
+	entries[0].SetText("M. Shore")
+	test.Tap(dialogButton(t, v, common.HSCApply))
+	if v.settings.WriteIns[0].Stroke != "M. Shore" {
+		t.Errorf("edited = %+v", v.settings.WriteIns[0])
+	}
+	v.confirmDeleteWriteIn(id)
+	test.Tap(dialogButton(t, v, "Yes"))
+	if len(v.settings.WriteIns) != 0 || strings.Contains(detailText(v.seedSplit), common.HSCWriteInTag) {
+		t.Errorf("after delete: %+v", v.settings.WriteIns)
+	}
+}
+
+// A write-in on a hand-edited draft goes to Unplaced; one RegattaCentral
+// seems to have too is chipped.
+func TestHSCWriteInKeptAndInRC(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0) // hand-edited
+	evID := v.regatta.Events[0].ID
+	school := v.regatta.Events[0].Entries[0].School // RC already has this school in the event
+	v.changeWriteIns(func(f *hsc.File) error {
+		_, err := f.AddWriteIn(evID, school, "Z. Zed", "", nil)
+		return err
+	})
+	if len(v.draft.Unplaced) != 1 || !hsc.IsWriteIn(v.draft.Unplaced[0].EntryID) {
+		t.Errorf("unplaced = %+v", v.draft.Unplaced)
+	}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteWriteInInRC); w == nil || len(w.items) != 1 {
+		t.Errorf("in-RC warning = %+v", v.draftBand.warns)
 	}
 }

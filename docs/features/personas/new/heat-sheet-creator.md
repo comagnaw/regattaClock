@@ -1089,6 +1089,14 @@ committed to racing, is entered by hand as a **write-in**.
    `RemoveWriteIn` (with its ranking and marks) and `WriteInMatches`.
 2. *The screens:* the Entries dialog and row, the Draft chip, the facts
    line note, the help.
+   *Built (2026-12-29):* **Add Write-in...** under an event's crews on the
+   Entries tab (school picked from the school list - `schools.List.Schools`
+   - or typed; stroke; boat letter), the row tagged *Write-in* with
+   **Edit...** and **Delete...**; the window shows the download with the
+   write-ins joined, so Find, rankings and the shared-hull picker see them.
+   On the Draft band, "N write-in boats" on the facts line, a **Write-ins**
+   chip filtering to their races, and a **Write-in in RC?** chip listing any
+   RegattaCentral now has too. The Entries ? help explains it.
 
 ## Fyne feasibility spike — draggable table UI
 

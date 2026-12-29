@@ -73,7 +73,8 @@ type hscView struct {
 	version                    *hsc.File   // the open version as saved: unsaved changes are the difference
 	rebuilt                    rebuildMark // the last rebuild, for the bar
 	regatta                    *hsc.Regatta
-	regattaKey                 string // the RC regatta id regatta and settings belong to
+	merged                     hsc.Regatta // the download with the write-ins, which regatta points at
+	regattaKey                 string      // the RC regatta id regatta and settings belong to
 	settings                   hscSettings
 	schoolList                 *schools.List
 	schoolLabel                *widget.Label
@@ -435,7 +436,8 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 	if drawn {
 		f.Settings.Draw = newDraw()
 	}
-	v.regatta = &f.Regatta
+	v.merged = f.Entries() // RC's download, with the write-ins joined
+	v.regatta = &v.merged
 	v.regattaKey = f.RegattaID
 	v.settings = f.Settings
 	v.prefs.SetString(common.PrefHSCRegattaID, f.RegattaID)
@@ -897,13 +899,18 @@ func (v *hscView) showSeedEvent() {
 			ctl = v.entryControlsFor(e.ID, func() { v.highlightSeedRow(bg) })
 			seeds = append(seeds, seedOf(ctl))
 		}
-		rows.Add(container.NewStack(bg, row(text.Truncating(school), text.Truncating(e.Stroke), ctl)))
+		line := row(text.Truncating(school), text.Truncating(e.Stroke), ctl)
+		if hsc.IsWriteIn(e.ID) {
+			line = container.NewHBox(line, v.writeInTools(ev.ID, e.ID))
+		}
+		rows.Add(container.NewStack(bg, line))
 	}
 	title := fmt.Sprintf(common.HSCEventTitleFormat, ev.Class, entriesText(len(ev.Entries)))
 	if scratched > 0 {
 		title = fmt.Sprintf(common.HSCEventScratchedFmt, ev.Class, entriesText(len(ev.Entries)), scratched)
 	}
-	v.seedSplit.show(container.NewVBox(sectionHead(title), rows)) // headed as the other tabs' sections are
+	add := widget.NewButtonWithIcon(common.HSCAddWriteIn, theme.ContentAddIcon(), func() { v.writeInDialog(ev.ID, 0) })
+	v.seedSplit.show(container.NewVBox(sectionHead(title), rows, container.NewHBox(add))) // headed as the other tabs' sections are
 	v.chainSeeds(seeds)
 }
 

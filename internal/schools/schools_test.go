@@ -92,3 +92,11 @@ func TestLoad(t *testing.T) {
 		t.Errorf("Load(missing) error = %v", err)
 	}
 }
+
+// Schools are the canonical names, once each, sorted - not the aliases.
+func TestSchools(t *testing.T) {
+	got := mustParse(t, sample).Schools()
+	if want := []string{"Beagle & Bird", "Linus Academy", "Snoopy High"}; strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("schools = %q, want %q", got, want)
+	}
+}
