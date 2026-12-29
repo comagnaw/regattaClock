@@ -686,12 +686,13 @@ entry, by RegattaCentral's entry id**, and lists the differences.
 | Change in RegattaCentral | In the draft once accepted |
 | --- | --- |
 | A new entry | Placed if the draft follows its settings; else in **Unplaced**, for the HSC to place |
-| An entry scratched or gone | Its lane **flagged** "Withdrawn in RC" (see question 1) |
+| An entry scratched or gone | Left off, as any RegattaCentral scratch is: its lane emptied, and it is listed under the draft's scratched entries |
 | A new stroke, or a changed crew list | The lane's stroke updated; hot docks use the new crew list |
 | A new boat letter, or a renamed school | Printed as RegattaCentral now has it |
-| An entry moved to another event | Its lane **flagged** "Now in W-2x" for the HSC to move (question 2) |
+| An entry moved to another event | Taken out of its lane and put in **Unplaced** for its new event |
 | A new event | Listed; its entries go to Unplaced |
-| An event gone | Listed; its lanes flagged as withdrawn |
+| An event gone | Listed; its entries left off, as scratches |
+| An event whose size now calls for other races (6 to 8 boats: a Final becomes two heats and a Final) | Listed as a **format change**; **Re-deal Event...** gives it its new races (below) |
 | The regatta's name or dates | Listed, and taken |
 
 What the HSC set stays: rankings, Exhibition and Scratched marks, boat
@@ -704,38 +705,65 @@ RC?** warning.
 - **Check RC for changes...** on the RegattaCentral tab, beside Download,
   for the regatta open. It downloads (no overview to confirm: it is the
   same regatta), then shows **Changes in RegattaCentral**: a line per
-  change, grouped as above, with counts, and **Accept** or **Cancel**.
-  "No changes since the last download" when there are none.
-- **Accept** applies them all and makes the new download the draft's
-  reference. It is an ordinary unsaved change: open the version again and
-  choose Don't Save to go back, as after New.
-- *Draft band:* a **Withdrawn** chip and a **Moved** chip, filtering to the
-  flagged races, until the HSC deals with each lane - unplacing it,
-  moving it, or marking it Scratched.
+  change, grouped as above, with counts, each with a **tick box**, ticked,
+  and **Accept** or **Cancel**. "No changes since the last download" when
+  there are none.
+- **Accept** applies the ticked changes. An unticked one stays as the draft
+  has it, and is offered again by the next check. It is an ordinary
+  unsaved change: open the version again and choose Don't Save to go back,
+  as after New.
+- *A withdrawn entry* is shown as a change in the review - "Ridgeway
+  (W-1x): scratched in RegattaCentral" - and, once accepted, is left off
+  like any RegattaCentral scratch (author, 2026-12-29).
+- *A moved entry* goes to Unplaced for its new event on Accept (author,
+  2026-12-29).
+- *Draft band:* a **Format changed** chip, filtering to the races of each
+  event whose size now calls for other races, until it is re-dealt.
 - **Download from RegattaCentral** on a draft for the same regatta becomes
   the same check, so there is one way in.
+
+**When an event's size changes.** Late entries or scratches can change
+the races an event needs: 6 to 8 boats turns a straight Final into two
+heats and a Final; 12 to 13, two heats into three; 18 to 19 adds
+semi-finals; with flights, 6 to 7 makes two flights; and fewer boats can
+collapse them again. In a draft that follows its settings, Accept lays the
+draft out again, so it just happens. In a hand-edited draft:
+
+- Re-sync lists it: "W-1x: 6 to 8 entries, now needs 2 heats and a Final
+  (has 1 Final)". The new boats wait in Unplaced, and the **Format
+  changed** chip stays until it is fixed.
+- **Re-deal Event...** fixes it (author, 2026-12-29: the same button, not
+  a new one). When the event's size calls for different races, it replaces
+  that event's races with a fresh layout for its new size - heats from the
+  rankings and the draw, the Final with its placeholders and advance rules -
+  and leaves every other race and hand edit as it is. When the size still
+  fits its races, it re-deals within them, as today.
+- The new heats take the place of the event's old first race; a new Final
+  takes its old Final's place, or, when it had none, goes after the
+  event's last heat, keeping the recovery time where it can. Breaks stay
+  between the same races, as for any added race. The HSC moves them as they
+  like afterwards.
+- The event's rankings, marks, write-ins and boat letters carry over; only
+  its lanes are dealt again.
 
 **Plan.**
 
 1. *The model:* compare two downloads (`hsc.Changes`), apply them to a
-   draft (`File.Resync`), the flags on lanes; unit tests with simulated
+   draft (`File.Resync`), each change accepted or not on its own; Re-deal
+   Event re-shaping an event whose size changed; unit tests with simulated
    changes to the captured downloads - added, scratched, gone, crew,
-   letter, moved, event added and gone, and a draft with hand edits,
-   write-ins and marks that keeps them.
-2. *The screens:* Check RC for changes..., the review dialog, the
-   Withdrawn and Moved chips, the help.
+   letter, moved, event added and gone, sizes crossing 6, 12 and 18, and a
+   draft with hand edits, write-ins and marks that keeps them.
+2. *The screens:* Check RC for changes..., the review dialog with its
+   tick boxes, the Format changed chip, the help.
 3. *Real data:* the HSC's test - the rebuilt Al Urquia draft, then a new
    download - and downloads of an upcoming regatta once a week to see how
    entries really change.
 
-**Questions for the author.**
-
-1. *Withdrawn:* leave the lane in place, flagged, for the HSC to decide
-   (unplace it, or mark it Scratched so it prints SCR) - or empty it on
-   Accept?
-2. *Moved to another event:* flag it for the HSC to move by hand, or move
-   it into the new event's Unplaced on Accept?
-3. *Accept:* all or nothing, or a tick box per change?
+**Decided (author, 2026-12-29):** a withdrawn entry follows the same
+logic as any RegattaCentral scratch, shown as a change in the review; a
+moved entry goes to its new event's Unplaced on Accept; a tick box per
+change; Re-deal Event handles a change of format.
 
 ### Investigation: waiver status (author, 2026-12-23)
 
