@@ -36,6 +36,16 @@ func (v *hscView) showEntriesHelp() {
 	v.showHelp(common.HSCEntriesHelpTitle, common.HSCEntriesHelp)
 }
 
+// showRCHelp shows what the RegattaCentral tab's controls do.
+func (v *hscView) showRCHelp() {
+	v.showHelp(common.HSCRCHelpTitle, common.HSCRCHelp)
+}
+
+// showFormatHelp shows what the Format & Times tab's fields do.
+func (v *hscView) showFormatHelp() {
+	v.showHelp(common.HSCFormatHelpTitle, common.HSCFormatHelp)
+}
+
 // showHelp shows help sections in a dialog.
 func (v *hscView) showHelp(title string, sections []common.HSCHelpSection) {
 	d := dialog.NewCustom(title, common.CloseButtonText,

@@ -133,6 +133,12 @@ func Header3(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, 20)
 }
 
+// Header3Leading - a Header3 aligned to the leading edge, for a section
+// heading over a column of fields rather than centred over a page
+func Header3Leading(t string) *canvas.Text {
+	return newText(t, false, true, fyne.TextAlignLeading, 20)
+}
+
 // Cell - returns cell format of fyne Text
 func Cell(t string) *canvas.Text {
 	return newText(t, false, true, fyne.TextAlignCenter, 48)
