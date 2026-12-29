@@ -767,7 +767,7 @@ func (v *hscView) fillSeeds() {
 	v.seedShown, v.seedMatches = nil, nil
 	v.multiBoat, v.rcBoat = nil, map[int]string{}
 	if v.regatta != nil {
-		v.multiBoat = hsc.MultiBoat(*v.regatta)
+		v.multiBoat = hsc.MultiBoat(*v.regatta, v.schoolList)
 		for _, ev := range v.regatta.Events {
 			for _, e := range ev.Entries {
 				v.rcBoat[e.ID] = e.Boat
@@ -1561,7 +1561,7 @@ func (v *hscView) crewChoices() (titles []string, ids []int) {
 	if v.regatta == nil {
 		return nil, nil
 	}
-	letters := hsc.PrintedBoats(*v.regatta, v.settings.Boats)
+	letters := hsc.PrintedBoats(*v.regatta, v.settings.Boats, v.schoolList)
 	for _, ev := range v.regatta.Events {
 		for _, e := range sortedEntries(ev.Entries, v.sheetSchool) {
 			if e.Scratched {

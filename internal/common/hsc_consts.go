@@ -320,6 +320,7 @@ const (
 	HSCWriteInTag            = "Write-in"
 	HSCWriteInSchoolHint     = "pick from the school list, or type"
 	HSCWriteInStrokeHint     = "I. Surname"
+	HSCWriteInBoatHint       = "Shows and prints only when the school has two or more boats in the event."
 	HSCWriteInNote           = "A break-glass entry, for a team that can't enter through RegattaCentral but is committed to racing. It prints like any crew. It has no crew list, so no hot docks are found for it - add a shared hull on Format & Times if a rower also races elsewhere."
 	HSCNoteWriteIns          = "Write-ins"
 	HSCNoteWriteInInRC       = "Write-in in RC?"

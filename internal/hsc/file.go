@@ -160,7 +160,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		return Draft{}, err
 	}
 	reg := f.Entries() // RC's download, with the write-ins
-	opts.letters = PrintedBoats(reg, opts.Boats)
+	opts.letters = PrintedBoats(reg, opts.Boats, opts.Schools)
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
 	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
 	for i := range d.Unplaced {

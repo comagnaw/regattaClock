@@ -54,10 +54,12 @@ func (v *hscView) writeInDialog(eventID, id int) {
 	if id != 0 {
 		title = common.HSCEditWriteInTitle
 	}
+	boatItem := widget.NewFormItem(common.HSCBoatHeader, boat)
+	boatItem.HintText = common.HSCWriteInBoatHint // a school's only boat prints none
 	v.form(title, []*widget.FormItem{
 		widget.NewFormItem(common.HSCSchoolHeader, school),
 		widget.NewFormItem(common.HSCStrokeHeader, stroke),
-		widget.NewFormItem(common.HSCBoatHeader, boat),
+		boatItem,
 		widget.NewFormItem("", text.NoteWrapping(common.HSCWriteInNote)),
 	}, func() {
 		letter := boat.Selected
