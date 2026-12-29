@@ -794,27 +794,26 @@ func TestDraftStateCols(t *testing.T) {
 	}
 }
 
-// The draft bar says when the draft was saved and whether its placement
-// follows the settings, was edited by hand, or is kept.
+// The draft bar says whether the open version has unsaved changes, and
+// whether the placement follows the settings, was edited by hand, or is
+// kept.
 func TestDraftBarState(t *testing.T) {
-	saved := time.Date(2026, 12, 28, 10, 42, 0, 0, time.Local)
+	at := time.Date(2026, 12, 28, 10, 41, 0, 0, time.Local)
 	for _, c := range []struct {
-		p       *hsc.Placement
-		rebuilt time.Time
-		want    string
+		p              *hsc.Placement
+		named, unsaved bool
+		rebuilt        time.Time
+		want           string
 	}{
-		{nil, time.Time{}, "Saved 10:42 · not built yet"},
-		{&hsc.Placement{Auto: true}, time.Time{}, "Saved 10:42 · follows your rankings and format"},
-		{&hsc.Placement{Auto: true}, saved.Add(-time.Minute), "Saved 10:42 · follows your rankings and format · rebuilt 10:41"},
-		{&hsc.Placement{Edited: true}, time.Time{}, "Saved 10:42 · edited by hand"},
-		{&hsc.Placement{}, time.Time{}, "Saved 10:42 · placement kept"},
+		{nil, false, true, time.Time{}, "not saved as a version · not built yet"},
+		{&hsc.Placement{Auto: true}, true, false, time.Time{}, "saved · follows your rankings and format"},
+		{&hsc.Placement{Auto: true}, true, true, at, "unsaved changes · follows your rankings and format · rebuilt 10:41"},
+		{&hsc.Placement{Edited: true}, true, true, time.Time{}, "unsaved changes · edited by hand"},
+		{&hsc.Placement{}, true, false, time.Time{}, "saved · placement kept"},
 	} {
-		if got := draftBarState(c.p, "", saved, c.rebuilt); got != c.want {
+		if got := draftBarState(c.p, c.named, c.unsaved, c.rebuilt); got != c.want {
 			t.Errorf("%+v = %q, want %q", c.p, got, c.want)
 		}
-	}
-	if got := draftBarState(&hsc.Placement{Edited: true}, "Version 2", saved, time.Time{}); got != "Saved 10:42 · restored from Version 2 · edited by hand" {
-		t.Errorf("restored = %q", got)
 	}
 }
 
@@ -823,8 +822,8 @@ func TestDraftBarState(t *testing.T) {
 func TestHSCDraftFileWorkflow(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if !v.exportButton.Disabled() || !v.copyButton.Disabled() || !v.rebuildButton.Disabled() {
-		t.Error("export, copy or start over offered with no draft")
+	if !v.exportButton.Disabled() || !v.saveButton.Disabled() || !v.saveAsButton.Disabled() || !v.rebuildButton.Disabled() {
+		t.Error("export, save or start over offered with no draft")
 	}
 	loadTestRegatta(t, v)
 	folder := r.App.Preferences().String(common.PrefHSCDraftsFolder)
@@ -905,7 +904,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || w.split.Disabled() {
 		t.Fatalf("reopened draft = %+v", w.file)
 	}
-	if w.barFile.Text != "Test Spring Regatta.hsc.json" || !strings.Contains(w.barState.Text, common.HSCBarEdited) {
+	if w.barFile.Text != common.HSCUntitled || !strings.Contains(w.barState.Text, common.HSCBarEdited) {
 		t.Errorf("draft bar = %q %q", w.barFile.Text, w.barState.Text)
 	}
 }
@@ -2300,82 +2299,6 @@ func TestMoveSlotsAndPlural(t *testing.T) {
 	}
 }
 
-// Save Copy writes the draft beside itself and keeps it open; the same name
-// asks before replacing.
-func TestHSCSaveCopy(t *testing.T) {
-	_, v := draftEditWindow(t)
-	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
-	t.Cleanup(func() { now = time.Now })
-	dir := filepath.Dir(v.filePath)
-	open := v.filePath
-
-	if !v.saveCopy("Before merging", true) {
-		t.Fatal("not saved")
-	}
-	path := filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, "Before merging"))
-	c, err := hsc.LoadFile(path)
-	if err != nil || c.Copy != "Before merging" || len(c.Placed.Races) != len(v.file.Placed.Races) {
-		t.Fatalf("copy = %v, %v", c, err)
-	}
-	if v.filePath != open || v.file.Copy != "" {
-		t.Error("saving a copy changed the open draft")
-	}
-	test.Tap(dialogButton(t, v, "OK")) // "Saved as ..."
-
-	// Same name: asks; Yes replaces.
-	v.doAddRace(2, "M-2x", "Extra")
-	if v.saveCopy("Before merging", true) {
-		t.Error("replaced without asking")
-	}
-	test.Tap(dialogButton(t, v, "Yes"))
-	if c, _ := hsc.LoadFile(path); len(c.Placed.Races) != 3 {
-		t.Errorf("replaced copy has %d races, want 3", len(c.Placed.Races))
-	}
-}
-
-// A Start Over with unsaved work offers to keep the draft first, as
-// "Before last start over" - one name, replaced each time - unless
-// unticked: it holds the draft from before, hand edits and all.
-func TestHSCRebuildSavesCopy(t *testing.T) {
-	_, v := draftEditWindow(t)
-	path := filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, common.HSCCopyRebuildName))
-	v.doAddRace(2, "M-2x", "Extra") // three races
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	if len(v.file.Placed.Races) != 2 {
-		t.Fatalf("rebuilt draft has %d races", len(v.file.Placed.Races))
-	}
-	if c, err := hsc.LoadFile(path); err != nil || len(c.Placed.Races) != 3 {
-		t.Fatalf("pre-rebuild version: %v, %v", c, err)
-	}
-
-	// Again: the same name is replaced, not added to.
-	v.doAddRace(2, "M-2x", "Extra")
-	v.doAddRace(3, "M-2x", "Extra 2") // four races
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	if c, err := hsc.LoadFile(path); err != nil || len(c.Placed.Races) != 4 {
-		t.Errorf("second pre-rebuild version: %v", err)
-	}
-	if n := versionCount(t, v); n != 1 {
-		t.Errorf("versions = %d, want the one, replaced", n)
-	}
-
-	// Unticked: nothing saved.
-	_ = os.Remove(path)
-	v.doAddRace(2, "M-2x", "Extra")
-	v.confirmRebuild()
-	for _, c := range dialogWidgets[*widget.Check](t, v) {
-		if c.Text == common.HSCCopyFirst {
-			c.SetChecked(false)
-		}
-	}
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	if _, err := os.Stat(path); err == nil {
-		t.Error("a version was saved with the box unticked")
-	}
-}
-
 // versionCount is how many versions the open draft has in its folder.
 func versionCount(t *testing.T, v *hscView) int {
 	t.Helper()
@@ -2390,100 +2313,6 @@ func versionCount(t *testing.T, v *hscView) int {
 		}
 	}
 	return n
-}
-
-// Versions... lists the versions; Restore makes one the draft - everything
-// but the export history - and the version itself is unchanged. Hopping
-// between saved versions leaves no extra files; unsaved work is offered a
-// "Before last restore"; Delete removes a version.
-func TestHSCVersions(t *testing.T) {
-	_, v := draftEditWindow(t)
-	now = func() time.Time { return time.Date(2026, 12, 26, 14, 30, 0, 0, time.Local) }
-	t.Cleanup(func() { now = time.Now })
-	dir := filepath.Dir(v.filePath)
-	original := v.filePath
-	verPath := func(name string) string { return filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, name)) }
-	id := v.file.Placed.Races[0].Lanes[3].EntryID
-	v.saveCopy("One", false)
-	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
-	v.saveCopy("Two", false)
-	v.export() // v1, from the draft
-
-	v.showVersions()
-	var lines []string
-	for _, l := range dialogWidgets[*widget.Label](t, v) {
-		lines = append(lines, l.Text)
-	}
-	joined := strings.Join(lines, " | ")
-	if !strings.Contains(joined, "Two - saved Dec 26 14:30, 2 races") || !strings.Contains(joined, "One - saved") {
-		t.Errorf("versions = %q", joined)
-	}
-	if strings.Contains(joined, "The draft - saved") {
-		t.Error("the draft itself is listed as a version")
-	}
-
-	// Nothing unsaved: Restore asks without the box, and saves nothing.
-	v.confirmRestore(verPath("One"), "One")
-	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
-		t.Error("the keep box is offered with nothing unsaved")
-	}
-	test.Tap(dialogButton(t, v, common.HSCRestoreButton))
-	v.restoreVersion(verPath("Two"), false)
-	v.restoreVersion(verPath("One"), false)
-	if n := versionCount(t, v); n != 2 {
-		t.Errorf("hopping between versions left %d versions, want 2", n)
-	}
-	v.restoreVersion(verPath("Two"), false)
-	if v.filePath != original || v.file.Copy != "" || v.file.Restored != "Two" {
-		t.Fatalf("after restore: %s copy %q restored %q", v.filePath, v.file.Copy, v.file.Restored)
-	}
-	if v.draft == nil || v.draft.Races[0].Lanes[6].EntryID != id {
-		t.Error("the Draft tab doesn't show the restored version")
-	}
-	if len(v.file.Exports) != 1 || !strings.Contains(v.barState.Text, "restored from Two") {
-		t.Errorf("exports %d, bar %q", len(v.file.Exports), v.barState.Text)
-	}
-
-	// Building on it saves to the draft, never the version.
-	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 2, Lane: 5})
-	if ver, err := hsc.LoadFile(verPath("Two")); err != nil || ver.Placed.Races[1].Lanes[5].EntryID != 0 {
-		t.Error("an edit after restoring changed the version")
-	}
-	// Unsaved work: the box is offered, ticked, and keeps it.
-	v.confirmRestore(verPath("One"), "One")
-	if checks := dialogWidgets[*widget.Check](t, v); len(checks) != 1 || !checks[0].Checked {
-		t.Fatal("the keep box isn't offered, ticked, with unsaved work")
-	}
-	test.Tap(dialogButton(t, v, common.HSCRestoreButton))
-	if kept, err := hsc.LoadFile(verPath(common.HSCRestoreSnapshotName)); err != nil || kept.Placed.Races[1].Lanes[5].EntryID == 0 {
-		t.Errorf("Before last restore doesn't hold the unsaved work: %v", err)
-	}
-
-	// Delete removes the version's file; the draft stays.
-	v.confirmDeleteVersion(verPath("One"), "One")
-	test.Tap(dialogButton(t, v, "Yes"))
-	if _, err := os.Stat(verPath("One")); err == nil {
-		t.Error("the version wasn't deleted")
-	}
-	if _, err := os.Stat(original); err != nil {
-		t.Error("deleting a version removed the draft")
-	}
-}
-
-// Opening a version file opens its regatta's draft instead, and says so.
-func TestHSCOpenVersionOpensDraft(t *testing.T) {
-	_, v := draftEditWindow(t)
-	draft := v.filePath
-	v.saveCopy("Two", false)
-	path := filepath.Join(filepath.Dir(draft), hsc.CopyFileName(v.file.Regatta.Name, "Two"))
-	f, err := hsc.LoadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v.openFile(f, path)
-	if v.filePath != draft || v.file.Copy != "" {
-		t.Errorf("opened %s (copy %q), want the draft", v.filePath, v.file.Copy)
-	}
 }
 
 func init() {
@@ -3186,50 +3015,134 @@ func savedLayoutHas(t *testing.T, v *hscView, id int) bool {
 	return savedLayout(t, v)[0][2] == id
 }
 
-// Three versions with different lanes, Start Over, then opening a version
-// file (which opens the draft): nothing has changed since, so neither
-// Restore nor Start Over offers to keep the draft. A ranking change does.
-func TestHSCNoKeepBoxWithoutChanges(t *testing.T) {
-	_, v := draftEditWindow(t)
-	dir := filepath.Dir(v.filePath)
-	for i, to := range []int{6, 5, 1} {
-		v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: to})
-		v.saveCopy(fmt.Sprintf("V%d", i+1), false)
-		v.doMoveBoat(hsc.Spot{Race: 1, Lane: to}, hsc.Spot{Race: 1, Lane: 3})
-	}
-	v.confirmRebuild()
-	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
-	path := filepath.Join(dir, hsc.CopyFileName(v.file.Regatta.Name, "V2"))
-	f, err := hsc.LoadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v.openFile(f, path)
-	closeDialogs(v)
-
-	v.confirmRestore(path, "V2")
-	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
-		t.Error("Restore offers to keep a draft with no changes")
-	}
-	closeDialogs(v)
-	v.confirmRebuild()
-	if len(dialogWidgets[*widget.Check](t, v)) != 0 {
-		t.Error("Start Over offers to keep a draft with no changes")
-	}
-	closeDialogs(v)
-
-	v.settings.Seeds = map[int]int{11: 1}
-	v.save()
-	v.confirmRestore(path, "V2")
-	if len(dialogWidgets[*widget.Check](t, v)) != 1 {
-		t.Error("Restore doesn't offer to keep a ranking change")
-	}
-}
-
 // closeDialogs takes every dialog off the window.
 func closeDialogs(v *hscView) {
 	o := v.r.window.Canvas().Overlays()
 	for o.Top() != nil {
 		o.Remove(o.Top())
+	}
+}
+
+// versionPath is the file of the open draft's version name.
+func versionPath(v *hscView, name string) string {
+	return filepath.Join(filepath.Dir(v.filePath), hsc.CopyFileName(v.file.Regatta.Name, name))
+}
+
+// Save writes changes back to the open version; Save As saves under a new
+// name and opens it; the bar says which version is open and whether it has
+// unsaved changes.
+func TestHSCSaveAndSaveAs(t *testing.T) {
+	_, v := draftEditWindow(t)
+	if v.barFile.Text != common.HSCUntitled || !strings.Contains(v.barState.Text, common.HSCBarNotSaved) || v.saveButton.Disabled() {
+		t.Fatalf("new draft bar = %q %q", v.barFile.Text, v.barState.Text)
+	}
+	v.saveAs("One", nil)
+	if v.file.Open != "One" || v.barFile.Text != "One" || !strings.HasPrefix(v.barState.Text, common.HSCBarSaved) || !v.saveButton.Disabled() {
+		t.Fatalf("after Save As: open %q, bar %q %q", v.file.Open, v.barFile.Text, v.barState.Text)
+	}
+	draft := v.filePath
+
+	// A change: unsaved until Save, which writes it to One.
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
+	if !strings.HasPrefix(v.barState.Text, common.HSCBarUnsaved) || v.saveButton.Disabled() {
+		t.Errorf("after a change: bar %q", v.barState.Text)
+	}
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[0].Lanes[6].EntryID != 0 {
+		t.Error("a change reached the version before Save")
+	}
+	v.saveDraft()
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[0].Lanes[6].EntryID == 0 {
+		t.Error("Save didn't write the change to the open version")
+	}
+	if !strings.HasPrefix(v.barState.Text, common.HSCBarSaved) || v.filePath != draft {
+		t.Errorf("after Save: bar %q, file %s", v.barState.Text, v.filePath)
+	}
+
+	// Save As Two, then a change saved to Two leaves One alone.
+	v.saveAs("Two", nil)
+	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 2, Lane: 5})
+	v.saveDraft()
+	one, _ := hsc.LoadFile(versionPath(v, "One"))
+	two, _ := hsc.LoadFile(versionPath(v, "Two"))
+	if one.Placed.Races[1].Lanes[5].EntryID != 0 || two.Placed.Races[1].Lanes[5].EntryID == 0 {
+		t.Error("Save wrote to the wrong version")
+	}
+	// Save As over another version asks first.
+	v.saveAs("One", nil)
+	test.Tap(dialogButton(t, v, "Yes"))
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[1].Lanes[5].EntryID == 0 || v.file.Open != "One" {
+		t.Error("Save As didn't replace One after asking")
+	}
+}
+
+// Opening a version with unsaved changes asks: Don't Save drops them - the
+// way to undo a Start Over - and Save writes them first. With no changes it
+// just opens. The export history stays the draft's.
+func TestHSCOpenVersionAsksToSave(t *testing.T) {
+	_, v := draftEditWindow(t)
+	id := v.file.Placed.Races[0].Lanes[3].EntryID
+	v.doMoveBoat(hsc.Spot{Race: 1, Lane: 3}, hsc.Spot{Race: 1, Lane: 6})
+	v.saveAs("One", nil)
+	v.export()
+
+	// Start Over, then undo it: open One again, Don't Save.
+	v.confirmRebuild()
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if v.draft.Races[0].Lanes[6].EntryID == id {
+		t.Fatal("Start Over kept the moved crew")
+	}
+	v.askSave(func() { v.openVersion(versionPath(v, "One")) })
+	test.Tap(dialogButton(t, v, common.HSCDontSaveButton))
+	if v.draft.Races[0].Lanes[6].EntryID != id || !strings.HasPrefix(v.barState.Text, common.HSCBarSaved) {
+		t.Errorf("Don't Save didn't bring One back: bar %q", v.barState.Text)
+	}
+	if len(v.file.Exports) != 1 {
+		t.Errorf("exports = %d, want the draft's 1", len(v.file.Exports))
+	}
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[0].Lanes[6].EntryID != id {
+		t.Error("Start Over reached the version")
+	}
+
+	// No changes: opens without asking.
+	v.saveAs("Two", nil)
+	v.askSave(func() { v.openVersion(versionPath(v, "One")) })
+	if v.file.Open != "One" {
+		t.Errorf("open = %q, want One without asking", v.file.Open)
+	}
+
+	// A change, then Save: written to One, then Two opens.
+	v.doMoveBoat(hsc.Spot{Race: 2, Lane: 3}, hsc.Spot{Race: 2, Lane: 5})
+	v.askSave(func() { v.openVersion(versionPath(v, "Two")) })
+	test.Tap(dialogButton(t, v, common.HSCSaveButton))
+	if one, _ := hsc.LoadFile(versionPath(v, "One")); one.Placed.Races[1].Lanes[5].EntryID == 0 || v.file.Open != "Two" {
+		t.Errorf("Save then open: One saved %v, open %q", one.Placed.Races[1].Lanes[5].EntryID != 0, v.file.Open)
+	}
+}
+
+// A version file from Browse opens in its regatta's draft. Deleting the open
+// version leaves the draft untitled.
+func TestHSCOpenVersionFileAndDelete(t *testing.T) {
+	_, v := draftEditWindow(t)
+	draft := v.filePath
+	v.saveAs("Two", nil)
+	v.saveAs("Three", nil)
+	f, err := hsc.LoadFile(versionPath(v, "Two"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.openFile(f, versionPath(v, "Two"))
+	if v.filePath != draft || v.file.Copy != "" || v.file.Open != "Two" {
+		t.Errorf("opened %s (copy %q, open %q), want Two in the draft", v.filePath, v.file.Copy, v.file.Open)
+	}
+	v.confirmDeleteVersion(versionPath(v, "Two"), "Two")
+	test.Tap(dialogButton(t, v, "Yes"))
+	if _, err := os.Stat(versionPath(v, "Two")); err == nil {
+		t.Error("the version wasn't deleted")
+	}
+	if v.file.Open != "" || v.barFile.Text != common.HSCUntitled {
+		t.Errorf("after deleting the open version: open %q, bar %q", v.file.Open, v.barFile.Text)
+	}
+	if n := versionCount(t, v); n != 1 {
+		t.Errorf("versions = %d, want Three", n)
 	}
 }

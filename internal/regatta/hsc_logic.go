@@ -166,8 +166,8 @@ func draftOfVersion(ver *hsc.File, path string) (*hsc.File, string, error) {
 			return f, d.Path, err
 		}
 	}
-	f := (&hsc.File{}).Restore(ver)
-	f.Restored, f.Exports = ver.Copy, ver.Exports
+	f := (&hsc.File{}).FromVersion(ver)
+	f.Exports = ver.Exports
 	return f, filepath.Join(dir, hsc.FileName(ver.Regatta.Name)), nil
 }
 
@@ -251,17 +251,20 @@ func nums(ns []int) string {
 	return strings.Join(s, ", ")
 }
 
-// draftBarState is the draft bar's state: when it was saved, then whether
-// the placement follows the settings, was edited by hand, or is kept (an
+// draftBarState is the draft bar's state: whether the open version has
+// unsaved changes (or the draft isn't saved as one yet), then whether the
+// placement follows the settings, was edited by hand, or is kept (an
 // export, or a draft saved before the window tracked this); and when it was
 // last rebuilt because the settings changed.
-func draftBarState(p *hsc.Placement, restored string, saved, rebuilt time.Time) string {
+func draftBarState(p *hsc.Placement, named, unsaved bool, rebuilt time.Time) string {
 	var parts []string
-	if !saved.IsZero() {
-		parts = append(parts, fmt.Sprintf(common.HSCBarSavedFormat, saved.Local().Format("15:04")))
-	}
-	if restored != "" {
-		parts = append(parts, fmt.Sprintf(common.HSCBarRestoredFormat, restored))
+	switch {
+	case !named:
+		parts = append(parts, common.HSCBarNotSaved)
+	case unsaved:
+		parts = append(parts, common.HSCBarUnsaved)
+	default:
+		parts = append(parts, common.HSCBarSaved)
 	}
 	switch {
 	case p == nil:

@@ -49,9 +49,9 @@ type File struct {
 	// its name, so they never replace the draft's.
 	Copy   string    `json:"copy,omitempty"`
 	Copied time.Time `json:"copied,omitzero"`
-	// Restored names the version the draft was last restored from (see
-	// Restore), until the draft is next started over.
-	Restored string `json:"restored,omitempty"`
+	// Open names the version open in the draft - what Save writes
+	// back to (see FromVersion); "" for a draft not saved as one yet.
+	Open string `json:"open,omitempty"`
 
 	// renamed is what the last reorder renumbered (see Renumbered).
 	renamed []Rename

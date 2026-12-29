@@ -105,17 +105,17 @@ func TestRegattaDrafts(t *testing.T) {
 	}
 }
 
-// Restore brings back everything a version holds but the export history,
-// which stays the draft's so numbering carries on.
-func TestRestore(t *testing.T) {
+// FromVersion brings back everything a version holds but the export
+// history, which stays the draft's so numbering carries on.
+func TestFromVersion(t *testing.T) {
 	draft := &File{RegattaID: "1", Exports: []Export{{Version: 1}, {Version: 2}}}
 	draft.Settings.FirstStart = "09:00"
 	v := &File{RegattaID: "1", Copy: "Version 2", Copied: time.Now(), Exports: []Export{{Version: 1}},
 		Placed: &Placement{Races: []Race{{Number: 1}}}}
 	v.Settings.FirstStart = "08:00"
-	r := draft.Restore(v)
-	if r.Copy != "" || !r.Copied.IsZero() || r.Restored != "Version 2" {
-		t.Errorf("restored names = %q %v %q", r.Copy, r.Copied, r.Restored)
+	r := draft.FromVersion(v)
+	if r.Copy != "" || !r.Copied.IsZero() || r.Open != "Version 2" {
+		t.Errorf("opened names = %q %v %q", r.Copy, r.Copied, r.Open)
 	}
 	if r.Settings.FirstStart != "08:00" || r.Placed == nil || len(r.Exports) != 2 {
 		t.Errorf("restored = %+v", r)
@@ -125,8 +125,8 @@ func TestRestore(t *testing.T) {
 	}
 }
 
-// SameWork: a version holds the draft's work when the download and settings
-// match, and - for a placement edited by hand - the races too.
+// SameWork: a version holds the draft's work when the download, settings
+// and races all match.
 func TestSameWork(t *testing.T) {
 	at := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
 	races := []Race{{Number: 1, Class: "M-1x"}}
@@ -143,8 +143,8 @@ func TestSameWork(t *testing.T) {
 		t.Error("different races are the same work for a hand-edited draft")
 	}
 	draft.Placed.Auto, draft.Placed.Edited = true, false
-	if !draft.SameWork(moved) {
-		t.Error("a placement that follows the settings was compared")
+	if draft.SameWork(moved) {
+		t.Error("a placement that follows the settings wasn't compared")
 	}
 	ranked := &File{Downloaded: at, Placed: moved.Placed}
 	ranked.Settings.Seeds = map[int]int{11: 2}

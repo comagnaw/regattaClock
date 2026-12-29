@@ -12,10 +12,11 @@ import (
 )
 
 // Versions of a draft: whole draft files saved beside it under a name the
-// HSC gives ("Before merging 1x"), so a rebuild or an experiment can be
-// undone by restoring the version into the draft. The HSC never works in a
-// version: it is saved once and only read after. (Called copies in the
-// file - Copy, SaveCopy - from before they were versions.)
+// HSC gives ("Before merging 1x"). The HSC opens one into the regatta's
+// draft, works on it there - every change saved to the draft at once, so
+// nothing is lost - and Save writes it back to the version; Save As makes a
+// new one. (Called copies in the file - Copy, SaveCopy - from before they
+// were versions.)
 
 // ErrCopyExists is returned by SaveCopy when a copy of that name is there
 // already and replace isn't set.
@@ -64,32 +65,29 @@ type DraftInfo struct {
 	Races int       // races placed; 0 before a build
 }
 
-// Restore is the draft as version v holds it - download, settings and
-// placement, everything - to be saved over the draft f. Only the export
-// history stays f's, so the heat sheet's version numbers carry on. The
-// result names v as the version it was restored from.
-func (f *File) Restore(v *File) *File {
+// FromVersion is the draft with version v open in it: everything v holds
+// - download, settings and placement - to be saved over the draft f. Only
+// the export history stays f's, so the heat sheet's version numbers carry
+// on. The result names v as its open version.
+func (f *File) FromVersion(v *File) *File {
 	r := *v
 	r.Copy, r.Copied = "", time.Time{}
-	r.Restored = v.Copy
+	r.Open = v.Copy
 	r.Exports = f.Exports
 	return &r
 }
 
-// SameWork reports whether o holds the same work as the draft f, so that
-// replacing f with o loses nothing: the same download, the same settings,
-// and - unless f's placement still follows its settings, which a build
-// gives again - the same races and unplaced boats. Versions and the draft
-// are compared this way before Restore and Start Over offer to keep the
-// draft.
+// SameWork reports whether o holds the same work as the draft f - the same
+// download, settings, races and unplaced boats - so the draft has no
+// changes its open version o doesn't have.
 func (f *File) SameWork(o *File) bool {
 	if o == nil || !f.Downloaded.Equal(o.Downloaded) || !sameJSON(normal(f.Settings), normal(o.Settings)) {
 		return false
 	}
-	if f.Placed == nil || f.Placed.Auto {
-		return true
+	if (f.Placed == nil) != (o.Placed == nil) {
+		return false
 	}
-	return o.Placed != nil && sameJSON(f.Placed.Races, o.Placed.Races) && sameJSON(f.Placed.Unplaced, o.Placed.Unplaced)
+	return f.Placed == nil || sameJSON(f.Placed.Races, o.Placed.Races) && sameJSON(f.Placed.Unplaced, o.Placed.Unplaced)
 }
 
 // normal is s with its defaults filled in, so a setting left at its default
