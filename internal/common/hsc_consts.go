@@ -25,8 +25,8 @@ const (
 
 	// RegattaCentral tab: the draft file.
 	HSCDraftsFolderLabel     = "Drafts folder"
-	HSCDraftsFolderNone      = "No drafts folder chosen. Drafts and the heat sheets exported from them are saved there."
-	HSCDraftsFolderFormat    = "Drafts are saved in %s"
+	HSCDraftsFolderNone      = "None chosen yet."
+	HSCDraftsFolderFormat    = "%s"
 	HSCDraftsFolderChoose    = "Choose..."
 	HSCOpenDraftButton       = "Open..."
 	HSCNoDraft               = "No draft open. Download a regatta on the RegattaCentral tab to start one, or open a saved draft."
@@ -55,14 +55,13 @@ const (
 	HSCClientSecretLabel     = "Client secret"
 	HSCUsernameLabel         = "Username"
 	HSCPasswordLabel         = "Password"
-	HSCSignInNote            = "Saved in this computer's keychain (macOS) or Credential Manager (Windows). Each computer signs in once."
 	HSCSignInChecking        = "Checking the sign-in with RegattaCentral..."
 	HSCSignInOK              = "RegattaCentral accepted the sign-in."
 	HSCSignInFailedFormat    = "RegattaCentral didn't accept the sign-in: %v"
 	HSCSignOutConfirmTitle   = "Sign Out"
 	HSCSignOutConfirmMessage = "Remove the RegattaCentral sign-in from this computer?"
-	HSCRegattaIDLabel        = "RegattaCentral regatta ID"
-	HSCRegattaIDPlaceholder  = "the number in the regatta's RegattaCentral address"
+	HSCRegattaIDLabel        = "Regatta ID"
+	HSCRegattaIDPlaceholder  = "e.g. 10051"
 	HSCDownloadButton        = "Download from RegattaCentral"
 	HSCDownloadingFormat     = "Downloading entries: event %d of %d..."
 	HSCDownloadStarting      = "Downloading the regatta..."
@@ -85,7 +84,6 @@ const (
 	HSCBoatHeader        = "Boat"
 	HSCRedraw            = "Redraw..."
 	HSCRedrawTitle       = "Redraw Unranked Boats"
-	HSCRedrawNote        = "In heats, ranked boats are seeded by the VASRA tables and unranked boats take the places after them by a random draw; flights are all drawn. The draw is kept with the draft so every rebuild places the boats the same. Redraw draws them again."
 	HSCRedrawConfirm     = "Draw the unranked boats again? The draft is built again to place them: your rankings and settings are kept, and changes you made on the Draft tab are lost."
 	HSCSeededFormat      = "%s, %d ranked"
 	HSCPickEvent         = "Choose an event on the left."
@@ -103,31 +101,28 @@ const (
 
 	// Format & Times tab.
 	HSCSchoolListLabel     = "School list"
-	HSCSchoolListNone      = "No school list chosen: schools are written as RegattaCentral has them."
-	HSCSchoolListFormat    = "Using %s"
+	HSCSchoolListNone      = "None: schools as RegattaCentral has them."
+	HSCSchoolListFormat    = "%s"
 	HSCSchoolListChoose    = "Choose..."
 	HSCSchoolListBadFormat = "That school list can't be read: %v"
-	HSCSplitLabel          = "Split an event too big for one race into"
+	HSCSplitLabel          = "Split big events into"
 	HSCFlights             = "Flights"
 	HSCHeats               = "Heats"
-	HSCSplitNote           = "Flights are practice racing with no ranking and nothing after them. Heats feed Semi Finals and Finals by the progression reference."
-	HSCPetiteFinals        = "Include Petite Finals"
-	HSCFirstStartLabel     = "First race starts"
-	HSCFirstStartHint      = "24-hour time, e.g. 08:30"
-	HSCCenterLabel         = "Standard center (minutes)"
-	HSCCenterHint          = "time between race starts; 7 if blank"
+	HSCPetiteFinals        = "Petite Finals"
+	HSCFirstStartLabel     = "First race"
+	HSCFirstStartHint      = "08:30"
+	HSCCenterLabel         = "Center"
+	HSCCenterHint          = "7"
 	HSCAccommodationsLabel = "Accommodations"
-	HSCHotDockLabel        = "Hot dock (minutes)"
-	HSCHotDockHint         = "least time between two races sharing a rower, cox or hull; 30 if blank"
+	HSCHotDockLabel        = "Hot dock"
+	HSCHotDockHint         = "30"
 	HSCHullsLabel          = "Shared hulls"
-	HSCHullsNone           = "None: add a pair when a coach says two crews share a boat."
+	HSCHullsNone           = "None yet."
 	HSCAddHull             = "Add Shared Hull..."
 	HSCHullTitle           = "Shared Hull"
 	HSCHullFirst           = "Crew"
 	HSCHullSecond          = "Shares a hull with"
 	HSCHullSame            = "Pick two different crews."
-	HSCAccommodationsNote  = "Rowers and coxswains entered in two crews are found from RegattaCentral's crew lists. The Draft warns when their races, or two crews sharing a hull, start closer than the hot-dock time."
-	HSCTimesNote           = "Leave the first start blank to leave every race's time blank. A center change holds from its race to the last race, or until the next center change."
 	HSCBreaksLabel         = "Breaks"
 	HSCAddBreak            = "Add Break"
 	HSCCentersLabel        = "Center changes"
@@ -251,7 +246,7 @@ const (
 	HSCNoteUnplacedDetail       = "Place... to put back"
 
 	// Format & Times when the draft is built.
-	HSCFormatPlacedNote = "The draft has been edited by hand or exported. Changing flights or heats, or Petite Finals, builds it again from your rankings and settings, which are kept; changes you made on the Draft tab are lost, after asking. Times change the draft without a rebuild."
+	HSCFormatPlacedNote = "Edited by hand or exported: changing the format asks first, then lays the races out again."
 
 	// Draft tab.
 	HSCGotoRacePlaceholder  = "Go to #"
@@ -338,6 +333,49 @@ type HSCHelpItem struct {
 type HSCHelpSection struct {
 	Title, Intro string
 	Items        []HSCHelpItem
+}
+
+// Section headings and units on the RegattaCentral and Format & Times tabs.
+const (
+	HSCRCSection       = "RegattaCentral"
+	HSCFormatSection   = "Format"
+	HSCTimesSection    = "Times"
+	HSCMinutesUnit     = "min"
+	HSCRCHelpTitle     = "RegattaCentral Tab"
+	HSCFormatHelpTitle = "Format & Times Tab"
+)
+
+// The RegattaCentral tab's help.
+var HSCRCHelp = []HSCHelpSection{
+	{Title: HSCRCSection, Items: []HSCHelpItem{
+		{HSCSignInButton, "Your RegattaCentral API details. They are saved in this computer's keychain (macOS) or Credential Manager (Windows), so each computer signs in once. Sign Out removes them."},
+		{HSCRegattaIDLabel, "The number in the regatta's RegattaCentral address - say 10051."},
+		{HSCDownloadButton, "Reads the regatta's events, entries and crews from RegattaCentral. The first download starts the regatta's draft in the drafts folder. A later one updates a draft that still follows its rankings and format; a draft edited by hand or exported keeps its own."},
+	}},
+	{Title: HSCDraftsFolderLabel, Items: []HSCHelpItem{
+		{HSCDraftsFolderChoose, "Where each regatta's draft, its saved versions and the heat sheets exported from it are kept - a OneDrive folder lets another computer open them."},
+	}},
+}
+
+// The Format & Times tab's help.
+var HSCFormatHelp = []HSCHelpSection{
+	{Title: HSCFormatSection, Items: []HSCHelpItem{
+		{HSCFlights, "Practice racing: an event too big for one race is split into flights, with no ranking and no races after them. Boats are placed by a random draw."},
+		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw."},
+		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's."},
+		{HSCRedraw, "The random draw is kept with the draft, so every rebuild places the boats the same. Redraw draws them again."},
+		{HSCSchoolListLabel, "A schools.json that turns RegattaCentral's school names into the names printed on the sheet. Without one, schools are printed as RegattaCentral has them."},
+	}},
+	{Title: HSCTimesSection, Items: []HSCHelpItem{
+		{HSCFirstStartLabel, "When the first race starts, in 24-hour time (08:30). Leave it blank to leave every race's time blank."},
+		{HSCCenterLabel, "Minutes between race starts; 7 if blank."},
+		{HSCBreaksLabel, "A break after a race, in minutes: the next race starts that much later."},
+		{HSCCentersLabel, "A new center from a race on. It holds to the last race, or until the next center change."},
+	}},
+	{Title: HSCAccommodationsLabel, Items: []HSCHelpItem{
+		{HSCHotDockLabel, "The least time, in minutes, between two races that share a rower, a coxswain or a hull; 30 if blank. Rowers and coxswains in two crews are found from RegattaCentral's crew lists, and the Draft tab warns when their races start closer than this."},
+		{HSCHullsLabel, "Two crews that share a boat, when a coach says so: the Draft tab warns when their races are closer than the hot-dock time."},
+	}},
 }
 
 // The Entries tab's help: what each column is for, and how to move around.

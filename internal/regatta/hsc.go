@@ -229,19 +229,35 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.refreshFolderLabel()
 	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
 
-	return container.NewVScroll(container.NewVBox(
-		text.BoldLabel(common.HSCDraftsFolderLabel),
-		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
-		widget.NewSeparator(),
+	// One narrow column, in the order the HSC works - sign in, download -
+	// with the drafts folder below; what each does is behind ?.
+	col := container.NewVBox(
+		sectionHead(common.HSCRCSection),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
-		text.NoteWrapping(common.HSCSignInNote),
-		widget.NewSeparator(),
-		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel, v.regattaID)),
-		container.NewHBox(v.downloadButton),
+		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel,
+			container.NewHBox(fixed(regattaIDWidth, v.regattaID), v.downloadButton))),
 		v.downloadStatus,
-	))
+		widget.NewSeparator(),
+		sectionHead(common.HSCDraftsFolderLabel),
+		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
+	)
+	return container.NewVScroll(container.NewBorder(nil, nil, nil,
+		container.NewVBox(v.newHelpButton(v.showRCHelp)),
+		container.NewHBox(fixed(rcColumnWidth, col))))
 }
+
+// sectionHead is a section heading over a column of fields, indented to
+// line up with the labels under it.
+func sectionHead(s string) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(0, 0, theme.InnerPadding(), 0), text.Header3Leading(s))
+}
+
+// The RegattaCentral tab's column, and the regatta ID field in it.
+const (
+	rcColumnWidth  = 640
+	regattaIDWidth = 120
+)
 
 // refreshSignIn shows whether a sign-in is saved, and for whom.
 func (v *hscView) refreshSignIn() {
@@ -1123,6 +1139,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.schoolLabel = text.Wrapping("")
 	v.refreshSchoolLabel()
 	choose := widget.NewButton(common.HSCSchoolListChoose, v.chooseSchoolList)
+	redraw := widget.NewButton(common.HSCRedraw, v.redraw)
 
 	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats}, nil)
 	v.split.Horizontal = true
@@ -1142,36 +1159,52 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
 
-	// The schedule band stays pinned above the scrolling fields, so it is in
-	// view whichever field is being changed.
-	v.schedule.parent = container.NewBorder(v.schedule.band, nil, nil, nil, container.NewVScroll(container.NewVBox(
-		text.BoldLabel(common.HSCSchoolListLabel),
-		container.NewBorder(nil, nil, nil, choose, v.schoolLabel),
-		widget.NewSeparator(),
+	// Three columns - Format, Times, Accommodations - each field only as
+	// wide as its value, so the tab fits the window without scrolling; what
+	// each does is behind ?. The schedule band stays pinned above them.
+	minutes := func(e *widget.Entry) fyne.CanvasObject {
+		return container.NewHBox(fixed(shortFieldWidth, e), widget.NewLabel(common.HSCMinutesUnit))
+	}
+	format := container.NewVBox(
+		sectionHead(common.HSCFormatSection),
 		text.BoldLabel(common.HSCSplitLabel),
 		v.split,
 		v.petite,
 		v.placedNote,
-		text.NoteWrapping(common.HSCSplitNote),
-		container.NewBorder(nil, nil, nil, widget.NewButton(common.HSCRedraw, v.redraw), text.NoteWrapping(common.HSCRedrawNote)),
+		container.NewHBox(redraw),
 		widget.NewSeparator(),
+		text.BoldLabel(common.HSCSchoolListLabel),
+		container.NewBorder(nil, nil, nil, choose, v.schoolLabel),
+	)
+	times := container.NewVBox(
+		sectionHead(common.HSCTimesSection),
 		widget.NewForm(
-			widget.NewFormItem(common.HSCFirstStartLabel, v.firstStart),
-			widget.NewFormItem(common.HSCCenterLabel, v.center),
+			widget.NewFormItem(common.HSCFirstStartLabel, container.NewHBox(fixed(timeFieldWidth, v.firstStart))),
+			widget.NewFormItem(common.HSCCenterLabel, minutes(v.center)),
 		),
-		text.NoteWrapping(common.HSCTimesNote),
 		v.breaks.content(),
 		v.centers.content(),
-		widget.NewSeparator(),
-		text.BoldLabel(common.HSCAccommodationsLabel),
-		widget.NewForm(widget.NewFormItem(common.HSCHotDockLabel, v.hotDock)),
-		text.NoteWrapping(common.HSCAccommodationsNote),
+	)
+	accommodations := container.NewVBox(
+		sectionHead(common.HSCAccommodationsLabel),
+		widget.NewForm(widget.NewFormItem(common.HSCHotDockLabel, minutes(v.hotDock))),
 		text.BoldLabel(common.HSCHullsLabel),
 		v.hullList,
 		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
-	)))
+	)
+	columns := container.NewGridWithColumns(3, format, times, accommodations)
+	v.schedule.parent = container.NewBorder(v.schedule.band, nil, nil, nil, container.NewVScroll(
+		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns)))
 	return v.schedule.parent
 }
+
+// Field widths on the Format & Times tab: a time, a number of minutes, and
+// a race number.
+const (
+	timeFieldWidth  = 90
+	shortFieldWidth = 70
+	gapFieldWidth   = 120
+)
 
 // loadFormatFields shows the current regatta's settings in the tab's fields.
 // Handlers are detached while the fields are set, so loading saves nothing.
@@ -2454,8 +2487,9 @@ func (g *gapRows) addRow(gap hscGap) {
 	if gap.Minutes > 0 {
 		r.minutes.SetText(strconv.Itoa(gap.Minutes))
 	}
-	remove := widget.NewButton(common.HSCRemove, nil)
-	r.row = container.NewBorder(nil, nil, nil, remove, container.NewGridWithColumns(2, r.after, r.minutes))
+	remove := widget.NewButtonWithIcon("", theme.DeleteIcon(), nil)
+	remove.Importance = widget.LowImportance
+	r.row = container.NewHBox(fixed(gapFieldWidth, r.after), fixed(gapFieldWidth, r.minutes), remove)
 	remove.OnTapped = func() { g.remove(r.row) }
 	r.after.OnChanged = func(string) { g.changed() }
 	r.minutes.OnChanged = func(string) { g.changed() }

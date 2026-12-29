@@ -3233,3 +3233,26 @@ func TestHSCEntriesListKeys(t *testing.T) {
 		t.Error("Up after choosing by click didn't go to the event above")
 	}
 }
+
+// Tab moves through the Format & Times fields in reading order, and through
+// the RegattaCentral tab's.
+func TestHSCFormatTabOrder(t *testing.T) {
+	r, v := draftEditWindow(t)
+	c := r.window.Canvas()
+	v.tabs.SelectIndex(2)
+	c.Focus(v.firstStart)
+	c.FocusNext()
+	if c.Focused() != v.center {
+		t.Errorf("Tab from First race went to %T, want Center", c.Focused())
+	}
+	c.FocusNext()
+	if c.Focused() != v.breaks.list[0].after {
+		t.Errorf("Tab from Center went to %T, want the first break", c.Focused())
+	}
+	v.tabs.SelectIndex(0)
+	c.Focus(v.regattaID)
+	c.FocusNext()
+	if c.Focused() != v.downloadButton {
+		t.Errorf("Tab from Regatta ID went to %T, want Download", c.Focused())
+	}
+}

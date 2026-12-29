@@ -482,3 +482,10 @@ func TestOverlayClockMatchesRaceClockFace(t *testing.T) {
 		t.Errorf("overlay clock style = %+v, want the race clock's %+v", got, want)
 	}
 }
+
+func TestHeader3Leading(t *testing.T) {
+	result := Header3Leading("Times")
+	if result.Text != "Times" || !result.TextStyle.Bold || result.Alignment != fyne.TextAlignLeading || result.TextSize != 20 {
+		t.Errorf("Header3Leading = %+v", result)
+	}
+}
