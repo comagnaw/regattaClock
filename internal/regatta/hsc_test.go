@@ -2956,7 +2956,8 @@ func TestHSCHotDock(t *testing.T) {
 		t.Error("race 1's number isn't amber")
 	}
 	v.selectLane(1, 0)
-	if !strings.HasPrefix(v.edit.raceNote.Text, "Hot dock: #2 (7 min)") || v.edit.raceNote.Importance != widget.WarningImportance {
+	// The other race by number, class and round; no advance rule beside it.
+	if want := fmt.Sprintf(common.HSCHotDockWithFormat, 2, raceName(v.draft, 2), 7); v.edit.raceNote.Text != want || v.edit.raceNote.Importance != widget.WarningImportance {
 		t.Errorf("edit bar = %q", v.edit.raceNote.Text)
 	}
 	// The crew that needs the hot dock - 11, not 12 in the same race - is
@@ -2979,7 +2980,7 @@ func TestHSCHotDock(t *testing.T) {
 		t.Errorf("hot-dock crew in lane %d not red, or lane %d red too", hot, other)
 	}
 	v.selectLane(1, hot)
-	if got := v.edit.crewNote.Text; got != fmt.Sprintf(common.HSCCrewHotDockFormat, 2, 7) {
+	if got := v.edit.crewNote.Text; got != fmt.Sprintf(common.HSCCrewHotDockFormat, 2, raceName(v.draft, 2), 7) {
 		t.Errorf("crew note = %q", got)
 	}
 	v.selectLane(1, other)
@@ -3346,5 +3347,19 @@ func TestHSCEntriesGreyEmptyEvents(t *testing.T) {
 		if name.Importance != want {
 			t.Errorf("event %q importance = %v, want %v", name.Text, name.Importance, want)
 		}
+	}
+}
+
+// raceName is a race's class and round, for naming the other race of a hot
+// dock.
+func TestRaceName(t *testing.T) {
+	d := &hsc.Draft{Races: []hsc.Race{{Number: 1, Class: "M-2x", Flight: "Heat 1"}, {Number: 2, Class: "W-1x"}}}
+	for n, want := range map[int]string{1: "M-2x Heat 1", 2: "W-1x", 3: ""} {
+		if got := raceName(d, n); got != want {
+			t.Errorf("race %d = %q, want %q", n, got, want)
+		}
+	}
+	if got := fmt.Sprintf(common.HSCHotDockWithFormat, 22, raceName(d, 1), 20); got != "Hot dock with #22 M-2x Heat 1, 20 min apart" {
+		t.Errorf("note = %q", got)
 	}
 }
