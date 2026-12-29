@@ -264,9 +264,12 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 		}
 		return out
 	}
+	// fits reports whether i's block can start at slot k: no break inside
+	// it, and each of its races, at the slot it would take, far enough from
+	// the round feeding it and from any race sharing a rower or hull.
 	fits := func(i, k int) bool {
-		it := items[i]
-		m := len(block(i))
+		blk := block(i)
+		m := len(blk)
 		if k+m > n {
 			return false
 		}
@@ -275,17 +278,20 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 				return false
 			}
 		}
-		if f := feeder(it); f >= 0 && o.Recovery > 0 {
-			for j, other := range items {
-				if other.event == it.event && other.round == f && at[j] >= 0 && off[k]-off[at[j]] < o.Recovery {
-					return false
+		for x, b := range blk {
+			it, slot := items[b], k+x
+			if f := feeder(it); f >= 0 && o.Recovery > 0 {
+				for j, other := range items {
+					if other.event == it.event && other.round == f && at[j] >= 0 && off[slot]-off[at[j]] < o.Recovery {
+						return false
+					}
 				}
 			}
-		}
-		if o.HotDock > 0 {
-			for j := range items {
-				if at[j] >= 0 && share(i, j) && off[k]-off[at[j]] < o.HotDock {
-					return false
+			if o.HotDock > 0 {
+				for j := range items {
+					if at[j] >= 0 && share(b, j) && off[slot]-off[at[j]] < o.HotDock {
+						return false
+					}
 				}
 			}
 		}
