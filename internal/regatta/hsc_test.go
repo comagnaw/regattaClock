@@ -189,7 +189,7 @@ func TestDraftSummary(t *testing.T) {
 		UnknownSeeds: []int{5}, SingleBoatRaces: []int{4, 1}, BeyondProgression: []string{"M-1x"}, UnusedTiming: []int{99},
 		SideBySide: []int{2}, HotDocks: []hsc.HotDock{{First: 1, Second: 3}, {First: 3, Second: 5}},
 	}}, eventOf)
-	if facts != "v2 exported Dec 28 15:04 · 2 races · 3 boats · 2 scratched, left off · 1 old rankings ignored" {
+	if facts != "v2 exported Dec 28 15:04 · 2 races · 3 boats · 1 old rankings ignored" {
 		t.Errorf("facts = %q", facts)
 	}
 	want := []draftWarning{
@@ -203,6 +203,19 @@ func TestDraftSummary(t *testing.T) {
 	}
 	if !reflect.DeepEqual(warns, want) {
 		t.Errorf("warnings =\n%+v\nwant\n%+v", warns, want)
+	}
+	// Crews marked Exhibition or Scratched by hand: a chip each, last,
+	// filtering to their races.
+	marked := []hsc.Race{
+		{Number: 1, Lanes: [7]hsc.Lane{1: {EntryID: 1, School: "A", Exhibition: true}, 2: {EntryID: 2, School: "B", Scratched: true}}},
+		{Number: 2, Lanes: [7]hsc.Lane{3: {EntryID: 3, School: "C", Scratched: true}}},
+	}
+	_, warns = draftSummary(nil, &hsc.Draft{Races: marked}, eventOf)
+	if want := []draftWarning{
+		{key: "Exhibition", count: 1, races: []int{1}},
+		{key: "Scratched", count: 2, races: []int{1, 2}},
+	}; !reflect.DeepEqual(warns, want) {
+		t.Errorf("marked = %+v", warns)
 	}
 	// With crew lists, the athletes entered follow the boats.
 	f = &hsc.File{Regatta: hsc.Regatta{Events: []hsc.Event{{Entries: []hsc.Entry{{ID: 1, Crew: []int{7, 8}}, {ID: 2, Crew: []int{7}}}}}}}

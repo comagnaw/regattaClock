@@ -281,6 +281,7 @@ const (
 	// The Draft band's warnings, each a chip with how many.
 	HSCNoteUnknownSchools = "Not in School List"
 	HSCNoteScratched      = "Scratched"
+	HSCNoteExhibition     = "Exhibition"
 	HSCNoteUnknownSeeds   = "Old Rankings"
 	HSCNoteSingleBoat     = "One-Boat Races"
 	HSCNoteSideBySide     = "Side by Side"
@@ -295,7 +296,6 @@ const (
 	HSCFactNotExported       = "not exported yet"
 	HSCOneAthlete            = "1 athlete"
 	HSCAthletesFormat        = "%d athletes"
-	HSCFactScratchedFormat   = "%d scratched, left off"
 	HSCFactOldRankingsFormat = "%d old rankings ignored"
 	HSCTimingIgnoredFormat   = "A break or center change after race #%d, which the draft doesn't have: fix it on Format & Times."
 	HSCWarningChipFormat     = "%s %d"
@@ -414,7 +414,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCSaveButton + " / " + HSCSaveAsButton, "Above the tabs. The bar names the open version and says when it has unsaved changes. Save writes them back to that version; Save As... saves them under a new name and opens it. Open... opens another version, asking first about unsaved changes - Don't Save drops them. Your changes are also kept as you go, so closing the app loses nothing."},
 		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
-		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, crews left off. With nothing to look at, it says No warnings."},
+		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the Hot Dock chip shows their races, the race number turns amber, the crews that need it are outlined in red (the boats to move - choosing one names its other race), and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber; the Side by Side chip shows their races. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},

@@ -926,8 +926,8 @@ type draftWarning struct {
 }
 
 // draftSummary is the Draft band: a line of facts and notices - the latest
-// export, races, boats, crews left off, rankings ignored - and the
-// warnings, in the order their chips show. eventOf names an unplaced
+// export, races, boats, athletes, rankings ignored - and the warnings, in
+// the order their chips show; crews marked Exhibition or Scratched last. eventOf names an unplaced
 // crew's event.
 func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (facts string, warns []draftWarning) {
 	var parts []string
@@ -950,9 +950,6 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 		}
 	}
 	n := d.Notes
-	if len(n.Scratched) > 0 {
-		parts = append(parts, fmt.Sprintf(common.HSCFactScratchedFormat, len(n.Scratched)))
-	}
 	if len(n.UnknownSeeds) > 0 {
 		parts = append(parts, fmt.Sprintf(common.HSCFactOldRankingsFormat, len(n.UnknownSeeds)))
 	}
@@ -986,6 +983,27 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string) (
 		timing = append(timing, fmt.Sprintf(common.HSCTimingIgnoredFormat, r))
 	}
 	items(common.HSCNoteUnusedTiming, timing)
+	// Crews marked Exhibition or Scratched by hand: not problems, but worth
+	// a quick review against what coaches said.
+	var exh, scr []int
+	nExh, nScr := 0, 0
+	for _, r := range d.Races {
+		for _, l := range r.Lanes[1:] {
+			if l.EntryID == 0 || l.Placeholder {
+				continue
+			}
+			if l.Exhibition {
+				nExh++
+				exh = append(exh, r.Number)
+			}
+			if l.Scratched {
+				nScr++
+				scr = append(scr, r.Number)
+			}
+		}
+	}
+	races(common.HSCNoteExhibition, nExh, exh)
+	races(common.HSCNoteScratched, nScr, scr)
 	return strings.Join(parts, common.HSCBarSep), warns
 }
 
