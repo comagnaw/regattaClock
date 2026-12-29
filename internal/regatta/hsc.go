@@ -40,11 +40,16 @@ func (r *Regatta) startHeatSheetCreator() {
 	r.mode = modeHeatSheet
 	r.window.SetMainMenu(r.makeMenu())
 	r.heatSheet = newHSCView(r)
-	r.window.SetContent(r.heatSheet.content())
-	r.heatSheet.reopenLast()
+	// Grow the window first, then build the tabs and open the last draft,
+	// and only then show them: shown first, they were laid out at the
+	// previous screen's size and again once the window grew, so the text
+	// looked mangled for a moment.
 	if size := r.window.Canvas().Size(); size.Height < hscHeight || size.Width < hscWidth {
 		r.window.Resize(fyne.NewSize(max(size.Width, hscWidth), max(size.Height, hscHeight)))
 	}
+	content := r.heatSheet.content()
+	r.heatSheet.reopenLast()
+	r.window.SetContent(content)
 	applog.Info("heat sheet creator opened", "component", "hsc")
 }
 
