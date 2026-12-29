@@ -856,7 +856,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	}
 	// Seeds stay editable on a kept draft: the printed seed follows, no
 	// boat moves. Exhibition and Scratched are set per entry.
-	if v.seedEntry(11).Disabled() || v.seedNote.Text != common.HSCSeedsPlacedNote {
+	if v.seedEntry(11).Disabled() || v.seedNote.Text != common.HSCSeedsPlacedNote || v.seedNote.Hidden {
 		t.Error("seeds locked on a built draft, or the note doesn't say what a change does")
 	}
 	before := v.file.Placed.Races[0].Lanes
@@ -3174,3 +3174,32 @@ func TestHSCNewAsksAboutChanges(t *testing.T) {
 		t.Errorf("after New: open %q", v.file.Open)
 	}
 }
+
+// The Entries tab keeps its instructions behind ?, showing a note only once
+// a ranking change no longer moves boats; School and Stroke are as wide as
+// the longest name plus a margin, the controls straight after.
+func TestHSCEntriesLayout(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCHeats)
+	if !v.seedNote.Hidden {
+		t.Error("the kept-draft note shows on a draft that follows the settings")
+	}
+	school, stroke := v.entryColumnWidths()
+	longest := fyne.MeasureText("Lakeside Crew", theme.TextSize(), fyne.TextStyle{}).Width
+	if school < longest+entryColumnMargin || school > longest+entryColumnMargin+2*theme.InnerPadding()+1 || stroke > entryColumnMax {
+		t.Errorf("columns = %v, %v; longest school %v", school, stroke, longest)
+	}
+	v.tabs.SelectIndex(1)
+	v.seedSplit.list.Select(0)
+	ctl := v.entryControls(12)
+	if x := fyne.CurrentApp().Driver().AbsolutePositionForObject(ctl).X; x > school+stroke+200 {
+		t.Errorf("controls start at x %v, want close after the names (%v)", x, school+stroke)
+	}
+	v.showEntriesHelp()
+	if len(dialogWidgets[*widget.Label](t, v)) == 0 {
+		t.Error("no Entries help")
+	}
+}
+

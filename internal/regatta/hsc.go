@@ -82,7 +82,8 @@ type hscView struct {
 	// Seeds tab.
 	seedSplit *eventSplit
 	seedNote  *widget.Label
-	seedEvent int // the event on show, an index into regatta.Events
+	seedTab   *fyne.Container // the Entries tab, laid out again when seedNote shows or hides
+	seedEvent int             // the event on show, an index into regatta.Events
 	// seedFind searches the crews; while it does, seedShown is the events
 	// with a match (indexes into regatta.Events, else all of them), and
 	// seedMatches what it found.
@@ -621,10 +622,15 @@ func (v *hscView) applyPlaced() {
 		}
 	}
 	if v.seedNote != nil {
-		if placed {
-			v.seedNote.SetText(common.HSCSeedsPlacedNote)
-		} else {
-			v.seedNote.SetText(common.HSCSeedsNote)
+		// What a ranking change does is in the ? help; the tab says so
+		// only once it no longer moves boats.
+		if placed != v.seedNote.Visible() {
+			if placed {
+				v.seedNote.Show()
+			} else {
+				v.seedNote.Hide()
+			}
+			v.seedTab.Refresh() // the note's line comes and goes
 		}
 		v.showSeedEvent()
 	}
@@ -688,7 +694,8 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 		},
 	)
 	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
-	v.seedNote = text.NoteWrapping(common.HSCSeedsNote)
+	v.seedNote = text.NoteWrapping(common.HSCSeedsPlacedNote)
+	v.seedNote.Hide()
 	v.seedFind = newFocusEntry(nil)
 	v.seedFind.SetPlaceHolder(common.HSCFindPlaceholder)
 	v.seedFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.seedFind.SetText("") })
@@ -697,7 +704,9 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 		showFindLine(v.seedFindLine, findActive(t))
 	}
 	v.seedFindLine = newFindLine()
-	return container.NewBorder(container.NewVBox(v.seedNote, container.NewStack(v.seedFind, v.seedFindLine)), nil, nil, nil, v.seedSplit.split)
+	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
+	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
+	return v.seedTab
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -831,14 +840,13 @@ func (v *hscView) showSeedEvent() {
 	}
 	ev := v.regatta.Events[v.seedEvent]
 	scratched := 0
-	// School and stroke share the width; the controls are a fixed block on
-	// the right, under the "Seed" heading, so the event list keeps its room.
+	// School and stroke are as wide as the regatta's longest (so the
+	// columns hold still from event to event), with a margin; the controls
+	// follow straight after, under their headings.
 	ctlSize := v.entryControls(0).MinSize()
-	right := func(o fyne.CanvasObject) fyne.CanvasObject {
-		return container.NewGridWrap(ctlSize, o)
-	}
+	schoolW, strokeW := v.entryColumnWidths()
 	row := func(a, b, c fyne.CanvasObject) fyne.CanvasObject {
-		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
+		return container.NewHBox(fixed(schoolW, a), fixed(strokeW, b), container.NewGridWrap(ctlSize, c))
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), controlsHeader()))
 	var seeds []*focusEntry
@@ -860,6 +868,32 @@ func (v *hscView) showSeedEvent() {
 	}
 	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
 	v.chainSeeds(seeds)
+}
+
+// entryColumnMax caps the School and Stroke columns: a longer name is
+// truncated.
+const entryColumnMax = 320
+
+// entryColumnMargin is the room left after the longest name in a column.
+const entryColumnMargin = 24
+
+// entryColumnWidths are the Entries tab's School and Stroke column widths:
+// the regatta's longest school (as printed) and stroke, or the heading,
+// plus a margin, each at most entryColumnMax.
+func (v *hscView) entryColumnWidths() (school, stroke float32) {
+	measure := func(s string, bold bool) float32 {
+		return fyne.MeasureText(s, theme.TextSize(), fyne.TextStyle{Bold: bold}).Width + 2*theme.InnerPadding()
+	}
+	school, stroke = measure(common.HSCSchoolHeader, true), measure(common.HSCStrokeHeader, true)
+	if v.regatta != nil {
+		for _, ev := range v.regatta.Events {
+			for _, e := range ev.Entries {
+				school = max(school, measure(v.sheetSchool(e.School), false))
+				stroke = max(stroke, measure(e.Stroke, false))
+			}
+		}
+	}
+	return min(school+entryColumnMargin, entryColumnMax), min(stroke+entryColumnMargin, entryColumnMax)
 }
 
 // entryRowBg is an entry row's highlight, clear until the row is worked on.

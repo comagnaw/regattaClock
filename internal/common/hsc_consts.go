@@ -73,8 +73,7 @@ const (
 	HSCNothingDownloaded     = "Nothing downloaded yet."
 
 	// Seeds tab.
-	HSCSeedsNote         = "Rankings are the coaches' rankings: 1 is the best; leave a ranking blank for an unranked crew. Rankings place boats in heats only - flights aren't ranked and are drawn at random, so with Flights chosen the rankings are off. Boat: a school's own order of its boats in the event, A its best, from RegattaCentral - shown only for a school with two or more, and printed after its name. Exhibition: the crew races but takes no place. Scratched: the crew keeps its lane, printed SCR. Everything is saved as you change it. Up, Down and Enter move between rankings."
-	HSCSeedsPlacedNote   = "The draft has been edited by hand or exported: a ranking change prints on the sheet but doesn't move boats (to place an event again from its rankings, use Re-deal Event... on the Draft tab, or New... above the tabs). Exhibition and Scratched follow the crew wherever it is."
+	HSCSeedsPlacedNote   = "The draft has been edited by hand or exported, so a ranking change prints on the sheet but doesn't move boats. The ? help says how to place an event again."
 	HSCSeedsEmpty        = "Download the regatta on the RegattaCentral tab to enter rankings."
 	HSCEventTitleFormat  = "%s - %s"
 	HSCEventScratchedFmt = "%s - %s, %d scratched"
@@ -339,6 +338,28 @@ type HSCHelpItem struct {
 type HSCHelpSection struct {
 	Title, Intro string
 	Items        []HSCHelpItem
+}
+
+// The Entries tab's help: what each column is for, and how to move around.
+const HSCEntriesHelpTitle = "Entries Tab"
+
+var HSCEntriesHelp = []HSCHelpSection{
+	{Title: "Each crew", Items: []HSCHelpItem{
+		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off."},
+		{HSCBoatHeader, "A school's own order of its boats in the event, A its best, from RegattaCentral. Shown only for a school with two or more boats in the event, and printed after its name (\"Lakeside B\"). Change it only to correct RegattaCentral."},
+		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs."},
+		{HSCScratchedToggle, "The crew keeps its lane on the sheet, printed SCR, and doesn't race."},
+		{HSCScratched, "Scratched in RegattaCentral: listed here, but not placed in a race."},
+	}},
+	{Title: "Rankings and the draft", Items: []HSCHelpItem{
+		{"Follows the settings", "Until the draft is edited on the Draft tab or exported, a ranking change lays the event out again at once."},
+		{"Edited or exported", "After that, a ranking change prints on the sheet but doesn't move boats. To place an event again from its rankings, use Re-deal Event... on the Draft tab; to place every event again, New... above the tabs."},
+		{"Saving", "Every change is kept as you make it. Save above the tabs writes it to the open version."},
+	}},
+	{Title: "Finding and moving", Items: []HSCHelpItem{
+		{"Find", "Shows only the crews whose school, stroke or class has all the words you type, across every event - say a school, when a coach asks."},
+		{"Up / Down / Enter", "In a ranking, move to the ranking above or below; Down from Find goes to the first. Tab moves across a row; Space ticks a box."},
+	}},
 }
 
 // The Draft tab's help: its buttons, grouped as they sit on the tab.
