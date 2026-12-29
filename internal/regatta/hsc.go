@@ -243,9 +243,17 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 		sectionHead(common.HSCDraftsFolderLabel),
 		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
 	)
-	return container.NewVScroll(container.NewBorder(nil, nil, nil,
-		container.NewVBox(v.newHelpButton(v.showRCHelp)),
-		container.NewHBox(fixed(rcColumnWidth, col))))
+	// The column sits in the middle of the tab, its text left-aligned in
+	// it; the help stays at the top right.
+	centred := container.NewHBox(layout.NewSpacer(), fixed(rcColumnWidth, col), layout.NewSpacer())
+	help := container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showRCHelp)))
+	return container.NewVScroll(container.NewStack(centred, help))
+}
+
+// sideMargins keeps a tab's fields and text off the window's left and right
+// edges, by the views' usual margin.
+func sideMargins(o fyne.CanvasObject) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedLayout(0, 0, viewMargin, viewMargin), o)
 }
 
 // sectionHead is a section heading over a column of fields, indented to
@@ -736,7 +744,7 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	v.seedFindLine = newFindLine()
 	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
 	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
-	return v.seedTab
+	return sideMargins(v.seedTab)
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -1207,8 +1215,10 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		container.NewHBox(widget.NewButton(common.HSCAddHull, v.addHull)),
 	)
 	columns := container.NewGridWithColumns(3, format, times, accommodations)
-	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(
-		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns)))
+	// The schedule column runs to the window's edge, as the bands do; the
+	// fields beside it keep a margin.
+	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(sideMargins(
+		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns))))
 	return v.schedule.parent
 }
 
