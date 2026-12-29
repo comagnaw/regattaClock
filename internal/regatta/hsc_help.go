@@ -11,20 +11,35 @@ import (
 	"github.com/comagnaw/regattaClock/internal/text"
 )
 
-// The Draft tab's ? button: a list of its buttons, each with what it is
-// for, grouped as they sit on the tab.
+// The tabs' ? buttons: the Draft tab's lists its buttons, each with what it
+// is for, grouped as they sit on the tab; the Entries tab's, its columns.
 
 // helpButton opens the Draft tab's help.
 func (v *hscView) helpButton() *widget.Button {
-	b := widget.NewButtonWithIcon("", theme.QuestionIcon(), v.showDraftHelp)
+	return v.newHelpButton(v.showDraftHelp)
+}
+
+// newHelpButton is a tab's ? button.
+func (v *hscView) newHelpButton(show func()) *widget.Button {
+	b := widget.NewButtonWithIcon("", theme.QuestionIcon(), show)
 	b.Importance = widget.LowImportance
 	return b
 }
 
 // showDraftHelp shows the Draft tab's buttons and what each is for.
 func (v *hscView) showDraftHelp() {
-	d := dialog.NewCustom(common.HSCDraftHelpTitle, common.CloseButtonText,
-		container.NewVScroll(helpContent(common.HSCDraftHelp)), v.r.window)
+	v.showHelp(common.HSCDraftHelpTitle, common.HSCDraftHelp)
+}
+
+// showEntriesHelp shows what the Entries tab's columns are for.
+func (v *hscView) showEntriesHelp() {
+	v.showHelp(common.HSCEntriesHelpTitle, common.HSCEntriesHelp)
+}
+
+// showHelp shows help sections in a dialog.
+func (v *hscView) showHelp(title string, sections []common.HSCHelpSection) {
+	d := dialog.NewCustom(title, common.CloseButtonText,
+		container.NewVScroll(helpContent(sections)), v.r.window)
 	d.Resize(fyne.NewSize(680, 600))
 	d.Show()
 }

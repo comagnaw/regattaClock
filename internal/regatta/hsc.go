@@ -82,7 +82,8 @@ type hscView struct {
 	// Seeds tab.
 	seedSplit *eventSplit
 	seedNote  *widget.Label
-	seedEvent int // the event on show, an index into regatta.Events
+	seedTab   *fyne.Container // the Entries tab, laid out again when seedNote shows or hides
+	seedEvent int             // the event on show, an index into regatta.Events
 	// seedFind searches the crews; while it does, seedShown is the events
 	// with a match (indexes into regatta.Events, else all of them), and
 	// seedMatches what it found.
@@ -621,10 +622,15 @@ func (v *hscView) applyPlaced() {
 		}
 	}
 	if v.seedNote != nil {
-		if placed {
-			v.seedNote.SetText(common.HSCSeedsPlacedNote)
-		} else {
-			v.seedNote.SetText(common.HSCSeedsNote)
+		// What a ranking change does is in the ? help; the tab says so
+		// only once it no longer moves boats.
+		if placed != v.seedNote.Visible() {
+			if placed {
+				v.seedNote.Show()
+			} else {
+				v.seedNote.Hide()
+			}
+			v.seedTab.Refresh() // the note's line comes and goes
 		}
 		v.showSeedEvent()
 	}
@@ -688,7 +694,8 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 		},
 	)
 	v.seedSplit.show(text.Wrapping(common.HSCSeedsEmpty))
-	v.seedNote = text.NoteWrapping(common.HSCSeedsNote)
+	v.seedNote = text.NoteWrapping(common.HSCSeedsPlacedNote)
+	v.seedNote.Hide()
 	v.seedFind = newFocusEntry(nil)
 	v.seedFind.SetPlaceHolder(common.HSCFindPlaceholder)
 	v.seedFind.ActionItem = widget.NewButtonWithIcon("", theme.CancelIcon(), func() { v.seedFind.SetText("") })
@@ -697,7 +704,9 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 		showFindLine(v.seedFindLine, findActive(t))
 	}
 	v.seedFindLine = newFindLine()
-	return container.NewBorder(container.NewVBox(v.seedNote, container.NewStack(v.seedFind, v.seedFindLine)), nil, nil, nil, v.seedSplit.split)
+	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
+	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
+	return v.seedTab
 }
 
 // sheetSchool is the heat sheet's name for an RC school, from the school
@@ -831,14 +840,13 @@ func (v *hscView) showSeedEvent() {
 	}
 	ev := v.regatta.Events[v.seedEvent]
 	scratched := 0
-	// School and stroke share the width; the controls are a fixed block on
-	// the right, under the "Seed" heading, so the event list keeps its room.
+	// School and stroke are as wide as the regatta's longest (so the
+	// columns hold still from event to event), with a margin; the controls
+	// follow straight after, under their headings.
 	ctlSize := v.entryControls(0).MinSize()
-	right := func(o fyne.CanvasObject) fyne.CanvasObject {
-		return container.NewGridWrap(ctlSize, o)
-	}
+	schoolW, strokeW := v.entryColumnWidths()
 	row := func(a, b, c fyne.CanvasObject) fyne.CanvasObject {
-		return container.NewBorder(nil, nil, nil, right(c), container.NewGridWithColumns(2, a, b))
+		return container.NewHBox(fixed(schoolW, a), fixed(strokeW, b), container.NewGridWrap(ctlSize, c))
 	}
 	rows := container.NewVBox(row(text.BoldLabel(common.HSCSchoolHeader), text.BoldLabel(common.HSCStrokeHeader), controlsHeader()))
 	var seeds []*focusEntry
@@ -860,6 +868,32 @@ func (v *hscView) showSeedEvent() {
 	}
 	v.seedSplit.show(container.NewVBox(text.BoldLabel(title), rows))
 	v.chainSeeds(seeds)
+}
+
+// entryColumnMax caps the School and Stroke columns: a longer name is
+// truncated.
+const entryColumnMax = 320
+
+// entryColumnMargin is the room left after the longest name in a column.
+const entryColumnMargin = 24
+
+// entryColumnWidths are the Entries tab's School and Stroke column widths:
+// the regatta's longest school (as printed) and stroke, or the heading,
+// plus a margin, each at most entryColumnMax.
+func (v *hscView) entryColumnWidths() (school, stroke float32) {
+	measure := func(s string, bold bool) float32 {
+		return fyne.MeasureText(s, theme.TextSize(), fyne.TextStyle{Bold: bold}).Width + 2*theme.InnerPadding()
+	}
+	school, stroke = measure(common.HSCSchoolHeader, true), measure(common.HSCStrokeHeader, true)
+	if v.regatta != nil {
+		for _, ev := range v.regatta.Events {
+			for _, e := range ev.Entries {
+				school = max(school, measure(v.sheetSchool(e.School), false))
+				stroke = max(stroke, measure(e.Stroke, false))
+			}
+		}
+	}
+	return min(school+entryColumnMargin, entryColumnMax), min(stroke+entryColumnMargin, entryColumnMax)
 }
 
 // entryRowBg is an entry row's highlight, clear until the row is worked on.
@@ -2103,7 +2137,7 @@ func (v *hscView) scrollToRace(n int) {
 // scroll. The list is as wide as its widest entry (see fit) and the right
 // side takes the rest.
 type eventSplit struct {
-	list   *widget.List
+	list   *keySelectList
 	detail *container.Scroll
 	right  *fyne.Container   // the right pane: detail, or a view's own pane
 	strut  *canvas.Rectangle // sets the list's width
@@ -2116,7 +2150,7 @@ type eventSplit struct {
 // under it; selected is called when an event is chosen.
 func newEventSplit(length func() int, item func(i int) (name, sub string), selected func(i int)) *eventSplit {
 	s := &eventSplit{length: length, item: item}
-	s.list = widget.NewList(
+	s.list = newKeySelectList(
 		length,
 		func() fyne.CanvasObject { return container.NewVBox(text.BoldLabel(""), text.Note("")) },
 		func(i widget.ListItemID, o fyne.CanvasObject) {
@@ -2129,13 +2163,54 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), selec
 			rows[1].(*widget.Label).SetText(sub)
 		},
 	)
-	s.list.OnSelected = func(i widget.ListItemID) { selected(i) }
+	s.list.OnSelected = func(i widget.ListItemID) {
+		s.list.follow(i)
+		selected(i)
+	}
 	s.detail = container.NewVScroll(text.Wrapping(common.HSCPickEvent))
 	s.right = container.NewStack(s.detail)
 	s.strut = canvas.NewRectangle(color.Transparent)
 	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
 	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil, s.right)
 	return s
+}
+
+// keySelectList is a List whose Up and Down keys choose the item above or
+// below - Fyne's own only move a keyboard highlight, leaving Space to
+// choose - and whose highlight follows the chosen item, however it was
+// chosen, so the keys carry on from there.
+type keySelectList struct {
+	widget.List
+	keying bool // Up or Down is moving the highlight
+}
+
+func newKeySelectList(length func() int, create func() fyne.CanvasObject, update func(widget.ListItemID, fyne.CanvasObject)) *keySelectList {
+	l := &keySelectList{}
+	l.Length, l.CreateItem, l.UpdateItem = length, create, update
+	// The highlight also moves when the pointer hovers an item; only a
+	// key choosing it selects.
+	l.OnHighlighted = func(id widget.ListItemID) {
+		if l.keying {
+			l.Select(id)
+		}
+	}
+	l.ExtendBaseWidget(l)
+	return l
+}
+
+// TypedKey chooses the item above or below on Up or Down.
+func (l *keySelectList) TypedKey(k *fyne.KeyEvent) {
+	l.keying = k.Name == fyne.KeyUp || k.Name == fyne.KeyDown
+	defer func() { l.keying = false }()
+	l.List.TypedKey(k)
+}
+
+// follow moves the keyboard highlight to the chosen item i, unless a key
+// put it there already.
+func (l *keySelectList) follow(i widget.ListItemID) {
+	if !l.keying {
+		l.Highlight(i)
+	}
 }
 
 // eventListMinWidth is the list's width when it has nothing to measure.
