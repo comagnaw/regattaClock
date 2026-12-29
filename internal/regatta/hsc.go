@@ -40,11 +40,18 @@ func (r *Regatta) startHeatSheetCreator() {
 	r.mode = modeHeatSheet
 	r.window.SetMainMenu(r.makeMenu())
 	r.heatSheet = newHSCView(r)
-	r.window.SetContent(r.heatSheet.content())
-	r.heatSheet.reopenLast()
+	// Clear the persona picker, grow the window, then build the tabs and
+	// open the last draft, and only then show them. Shown first, the tabs
+	// were laid out at the picker's size and again once the window grew;
+	// and the picker, left in place while the window grew, stretched with
+	// it. Either way the text looked mangled for a moment.
+	r.window.SetContent(canvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 	if size := r.window.Canvas().Size(); size.Height < hscHeight || size.Width < hscWidth {
 		r.window.Resize(fyne.NewSize(max(size.Width, hscWidth), max(size.Height, hscHeight)))
 	}
+	content := r.heatSheet.content()
+	r.heatSheet.reopenLast()
+	r.window.SetContent(content)
 	applog.Info("heat sheet creator opened", "component", "hsc")
 }
 
