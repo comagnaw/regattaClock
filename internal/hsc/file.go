@@ -125,7 +125,7 @@ func (f *File) Build(list *schools.List, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	d, err := Build(f.Regatta, opts)
+	d, err := Build(f.Entries(), opts)
 	if err != nil {
 		return err
 	}
@@ -154,12 +154,13 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		return Draft{}, err
 	}
 	if f.Placed == nil {
-		return Build(f.Regatta, opts)
+		return Build(f.Entries(), opts)
 	}
 	if err := opts.validate(); err != nil {
 		return Draft{}, err
 	}
-	opts.letters = PrintedBoats(f.Regatta, opts.Boats)
+	reg := f.Entries() // RC's download, with the write-ins
+	opts.letters = PrintedBoats(reg, opts.Boats)
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
 	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
 	for i := range d.Unplaced {
@@ -181,7 +182,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	}
 	// A boat racing in another event's race carries its own event's class.
 	classOf := map[int]string{}
-	for _, ev := range f.Regatta.Events {
+	for _, ev := range reg.Events {
 		for _, e := range ev.Entries {
 			classOf[e.ID] = ev.Class
 		}
@@ -196,7 +197,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	}
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
-	d.Notes.HotDocks = opts.hotDocks(d.Races, f.Regatta)
+	d.Notes.HotDocks = opts.hotDocks(d.Races, reg)
 	d.Notes.Recovery = opts.recoveryGaps(d.Races)
 	return d, nil
 }

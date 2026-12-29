@@ -56,6 +56,9 @@ type Settings struct {
 	// Recovery is the least time, in minutes, between a round and the round
 	// it feeds; 0 uses DefaultRecovery.
 	Recovery int `json:"recovery,omitempty"`
+	// WriteIns are entries the HSC made by hand (writein.go), joined to
+	// their events whenever the draft is made.
+	WriteIns []WriteIn `json:"writeIns,omitempty"`
 }
 
 // RecoveryMinutes is the recovery time in force: Recovery, or

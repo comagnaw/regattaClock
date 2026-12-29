@@ -1083,6 +1083,10 @@ committed to racing, is entered by hand as a **write-in**.
 
 1. *The model:* `Settings.WriteIns`, negative ids, joining the build,
    Unplaced for a hand-edited draft, the likely-match check; tests.
+   *Built (2026-12-29):* `internal/hsc/writein.go` - `File.Entries` (the
+   download with the write-ins joined to their events, used wherever the
+   draft is made, re-dealt or checked), `AddWriteIn`, `EditWriteIn`,
+   `RemoveWriteIn` (with its ranking and marks) and `WriteInMatches`.
 2. *The screens:* the Entries dialog and row, the Draft chip, the facts
    line note, the help.
 
