@@ -235,10 +235,11 @@ func (f *File) RedealEvent(eventID int) error {
 	if f.Placed == nil {
 		return ErrNotBuilt
 	}
+	reg := f.Entries() // with the write-ins
 	var ev *Event
-	for i := range f.Regatta.Events {
-		if f.Regatta.Events[i].ID == eventID {
-			ev = &f.Regatta.Events[i]
+	for i := range reg.Events {
+		if reg.Events[i].ID == eventID {
+			ev = &reg.Events[i]
 		}
 	}
 	if ev == nil {
@@ -364,7 +365,7 @@ func (f *File) Check() (twice, missing []int) {
 			twice = append(twice, id)
 		}
 	}
-	for _, ev := range f.Regatta.Events {
+	for _, ev := range f.Entries().Events {
 		for _, e := range ev.Entries {
 			if !e.Scratched && count[e.ID] == 0 {
 				missing = append(missing, e.ID)
