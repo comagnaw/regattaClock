@@ -230,24 +230,24 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.refreshFolderLabel()
 	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
 
-	// One narrow column, in the order the HSC works - sign in, download -
-	// with the drafts folder below; what each does is behind ?.
-	col := container.NewVBox(
+	// Two columns, as on Format & Times: RegattaCentral - sign in, then
+	// download - and the drafts folder beside it; what each does is
+	// behind ?.
+	rc := container.NewVBox(
 		sectionHead(common.HSCRCSection),
 		v.signInStatus,
 		container.NewHBox(v.signInButton, v.signOutButton),
 		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel,
 			container.NewHBox(fixed(regattaIDWidth, v.regattaID), v.downloadButton))),
 		v.downloadStatus,
-		widget.NewSeparator(),
+	)
+	folder := container.NewVBox(
 		sectionHead(common.HSCDraftsFolderLabel),
 		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
 	)
-	// The column sits in the middle of the tab, its text left-aligned in
-	// it; the help stays at the top right.
-	centred := container.NewHBox(layout.NewSpacer(), fixed(rcColumnWidth, col), layout.NewSpacer())
-	help := container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showRCHelp)))
-	return container.NewVScroll(sideMargins(container.NewStack(centred, help)))
+	columns := container.NewGridWithColumns(2, rc, folder)
+	return container.NewVScroll(sideMargins(container.NewBorder(nil, nil, nil,
+		container.NewVBox(v.newHelpButton(v.showRCHelp)), columns)))
 }
 
 // sideMargins keeps a tab's fields and text off the tab bar above and the
@@ -262,11 +262,8 @@ func sectionHead(s string) fyne.CanvasObject {
 	return container.New(layout.NewCustomPaddedLayout(0, 0, theme.InnerPadding(), 0), text.Header3Leading(s))
 }
 
-// The RegattaCentral tab's column, and the regatta ID field in it.
-const (
-	rcColumnWidth  = 640
-	regattaIDWidth = 120
-)
+// regattaIDWidth is the RegattaCentral tab's regatta ID field.
+const regattaIDWidth = 120
 
 // refreshSignIn shows whether a sign-in is saved, and for whom.
 func (v *hscView) refreshSignIn() {
