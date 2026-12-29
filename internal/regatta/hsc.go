@@ -742,8 +742,8 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 	find := container.NewBorder(nil, nil, nil, v.newHelpButton(v.showEntriesHelp), container.NewStack(v.seedFind, v.seedFindLine))
 	v.seedTab = container.NewBorder(container.NewVBox(v.seedNote, find), nil, nil, nil, v.seedSplit.split)
 	// Find and the event list run to the tab's top and left edges; the
-	// margin is between the list and the entries (see newEventSplit), and
-	// on the right.
+	// entries have a margin above them and between them and the list (see
+	// newEventSplit), and the tab one on the right.
 	return container.New(layout.NewCustomPaddedLayout(0, 0, 0, viewMargin), v.seedTab)
 }
 
@@ -2294,9 +2294,10 @@ func newEventSplit(length func() int, item func(i int) (name, sub string), dim f
 	s.right = container.NewStack(s.detail)
 	s.strut = canvas.NewRectangle(color.Transparent)
 	s.strut.SetMinSize(fyne.NewSize(eventListMinWidth, 0))
-	// The views' margin sits between the list and the pane beside it.
+	// The views' margin sits above the pane beside the list, and between
+	// them.
 	s.split = container.NewBorder(nil, nil, container.NewHBox(container.NewStack(s.strut, s.list), widget.NewSeparator()), nil,
-		container.New(layout.NewCustomPaddedLayout(0, 0, viewMargin, 0), s.right))
+		container.New(layout.NewCustomPaddedLayout(viewMargin, 0, viewMargin, 0), s.right))
 	return s
 }
 
