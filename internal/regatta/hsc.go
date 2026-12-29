@@ -386,23 +386,73 @@ func (v *hscView) download() {
 		return
 	}
 	v.downloadButton.Disable()
-	v.downloadStatus.SetText(common.HSCDownloadStarting)
-	go func() {
+	v.downloadStatus.SetText(common.HSCOverviewStarting)
+	failed := func(err error) {
+		applog.Warn("RegattaCentral download failed", "component", "hsc", "error", err)
+		user, _ := secretstore.Get(regattacentral.SecretService, regattacentral.KeyUsername)
+		v.downloadStatus.SetText(downloadErrorText(err, id, user))
+		v.downloadButton.Enable()
+	}
+	// First the overview, one request, for the HSC to confirm it is the
+	// regatta they mean; then the entries, one request an event.
+	hscBackground(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), hscDownloadTimeout)
 		defer cancel()
-		reg, err := downloadRegatta(ctx, c, id, func(done, total int) {
-			fyne.Do(func() { v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadingFormat, done, total)) })
-		})
+		bulk, events, err := fetchOverview(ctx, c, id)
 		fyne.Do(func() {
-			v.downloadButton.Enable()
 			if err != nil {
-				applog.Warn("RegattaCentral download failed", "component", "hsc", "error", err)
-				v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadFailedFormat, err))
+				failed(err)
 				return
 			}
-			v.loaded(id, reg)
+			v.confirmDownload(id, events, func() {
+				v.downloadStatus.SetText(common.HSCDownloadStarting)
+				hscBackground(func() {
+					ctx, cancel := context.WithTimeout(context.Background(), hscDownloadTimeout)
+					defer cancel()
+					reg, err := downloadEntries(ctx, c, id, bulk, events, func(done, total int) {
+						fyne.Do(func() { v.downloadStatus.SetText(fmt.Sprintf(common.HSCDownloadingFormat, done, total)) })
+					})
+					fyne.Do(func() {
+						if err != nil {
+							failed(err)
+							return
+						}
+						v.downloadButton.Enable()
+						v.loaded(id, reg)
+					})
+				})
+			}, func() {
+				v.downloadStatus.SetText(common.HSCDownloadCancelled)
+				v.downloadButton.Enable()
+			})
 		})
-	}()
+	})
+}
+
+// hscBackground runs the RegattaCentral download's slow work off the UI
+// thread. Tests run it in step instead, so what it shows is there when
+// they look.
+var hscBackground = func(work func()) { go work() }
+
+// confirmDownload shows a regatta's overview and asks before downloading
+// its entries: the ID is a number, so this is where the HSC sees it is the
+// regatta they mean.
+func (v *hscView) confirmDownload(id string, r hsc.Regatta, yes, no func()) {
+	body := container.NewVBox(
+		text.NoteWrapping(fmt.Sprintf(common.HSCOverviewIntroFormat, id)),
+		text.BoldLabel(r.Name),
+		text.Wrapping(overviewText(r)),
+	)
+	d := dialog.NewCustomConfirm(common.HSCOverviewTitle, common.HSCOverviewConfirm, common.CancelButtonText, body,
+		func(ok bool) {
+			if ok {
+				yes()
+			} else {
+				no()
+			}
+		}, v.r.window)
+	d.Resize(fyne.NewSize(460, d.MinSize().Height))
+	d.Show()
 }
 
 // loaded takes a finished download into its draft: the open one when it is
