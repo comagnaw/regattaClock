@@ -72,6 +72,13 @@ A window, opened by **Edit...** (and **New...**), for the file in use:
   a list's `renamed` table is kept as it is on save and edited by hand.
 - **Add School**, **Delete School**, **Rename** (the old canonical name
   becomes an alias, so nothing stops matching).
+- **Make Printed Name** on an alias (author, 2026-12-30): the alias becomes
+  the school's canonical name - the one that prints - and the old canonical
+  name becomes an alias. A school listed as **MP**, with aliases "Melrose
+  Place" and "Melrose Place Crew", becomes **Melrose Place**, with aliases
+  "MP" and "Melrose Place Crew": every name still matches, only the printed
+  one changes. In the file this changes the school's key; the editor moves
+  its aliases (and, once the editor has them, its former names) with it.
 - **Save** writes the file; **Cancel** leaves it. The rules `Parse`
   already enforces are checked as you type - an alias claimed by two
   schools, a blank name - and block Save with the reason.
@@ -106,6 +113,22 @@ file every persona reads.
   last-save-wins; the editor reloads before saving and warns when the file
   changed under it.
 
+### What changing a printed name touches
+
+Rename and Make Printed Name change what prints from then on; nothing
+already made changes by itself:
+
+- **Published results** already written keep the name they were published
+  with; the next publish uses the new one. This is not a school changing
+  its name (that is the former-names table, by date): it is the list
+  preferring another spelling, so it applies to every regatta published
+  from now on.
+- **HSC drafts** hold the printed name on each placed lane. A draft that
+  follows its settings is built again and takes the new name. In a
+  hand-edited draft the lanes keep the old one until the HSC accepts it:
+  the plan is for the draft to notice a lane whose school the list now
+  prints differently and offer to update them all at once (step 4).
+
 ## Existing code to build on
 
 - `internal/schools`: the model, matching and former names - add `Save`
@@ -123,8 +146,10 @@ file every persona reads.
    tests (round trip, comments kept, the `Parse` rules on save).
 2. *The setting:* the Configuration row; the PFT and HSC reading it; their
    own choosers replaced by "in use: ... (Configuration)".
-3. *The editor:* the window, New... from a regatta.
-4. *Fix it where it is found:* the HSC chip and the PFT's unmatched names.
+3. *The editor:* the window - schools, aliases, Rename and Make Printed
+   Name - and New... from a regatta.
+4. *Fix it where it is found:* the HSC chip and the PFT's unmatched names;
+   a hand-edited HSC draft offering to take a changed printed name.
 5. *Later:* former names (the `renamed` table) in the editor.
 
 **When:** after the HSC is in `develop` - the setting and the editor
