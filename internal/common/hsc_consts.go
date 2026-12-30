@@ -68,6 +68,38 @@ const (
 	HSCDownloadStarting      = "Downloading the regatta..."
 	HSCDownloadedFormat      = "%s: %d events, %d entries (%d scratched). Downloaded %s."
 	HSCDownloadFailedFormat  = "The download failed: %v"
+	// Re-sync: Check RC for changes... and its review.
+	HSCCheckRC                = "Check RC for Changes..."
+	HSCCheckingRC             = "Checking RegattaCentral for changes..."
+	HSCNoChangesFormat        = "No changes in RegattaCentral since the draft's download (%s)."
+	HSCChangesTitle           = "Changes in RegattaCentral"
+	HSCChangesIntro           = "Untick a change to leave the draft as it is; it shows again next time. Your rankings, marks, write-ins and hand edits stay. In a hand-edited draft, new entries wait in Unplaced on the Draft tab, and scratched ones are left off."
+	HSCChangesAccept          = "Accept"
+	HSCChangesCancelled       = "No changes taken."
+	HSCChangesTakenFormat     = "Took %d of %d changes from RegattaCentral."
+	HSCChangeGroupFormat      = "%s (%d)"
+	HSCChangeGroupRegatta     = "The regatta"
+	HSCChangeGroupEventAdded  = "New events"
+	HSCChangeGroupEventGone   = "Events gone"
+	HSCChangeGroupAdded       = "New entries"
+	HSCChangeGroupWithdrawn   = "Scratched"
+	HSCChangeGroupMoved       = "Moved to another event"
+	HSCChangeGroupStroke      = "New stroke"
+	HSCChangeGroupSchool      = "School renamed"
+	HSCChangeGroupBoat        = "New boat letter"
+	HSCChangeGroupCrew        = "Crew changed"
+	HSCChangeRegattaFormat    = "%s, now %s"
+	HSCChangeEventAddedFormat = "%s, %s boats"
+	HSCChangeEventGoneFormat  = "%s: its %s boats left off"
+	HSCChangeAddedFormat      = "%s (%s), %s"
+	HSCChangeWithdrawnFormat  = "%s (%s): scratched in RegattaCentral, left off"
+	HSCChangeMovedFormat      = "%s: from %s to %s"
+	HSCChangeStrokeFormat     = "%s (%s): %s, now %s"
+	HSCChangeSchoolFormat     = "%s: %s, now %s"
+	HSCChangeBoatFormat       = "%s (%s): boat %s, now %s"
+	HSCChangeCrewFormat       = "%s (%s): rowers changed - hot docks follow"
+	HSCNoteFormatChanged      = "Format Changed"
+	HSCFormatChangedNewFormat = "%s, %d boats: no race yet - Add After... a race for it, then Re-deal Event..."
 	// Confirming the regatta before its entries are downloaded.
 	HSCOverviewStarting       = "Looking up the regatta..."
 	HSCOverviewTitle          = "Download This Regatta?"
@@ -399,6 +431,7 @@ var HSCRCHelp = []HSCHelpSection{
 	{Title: HSCRCSection, Items: []HSCHelpItem{
 		{HSCSignInButton, "Your RegattaCentral API details. They are saved in this computer's keychain (macOS) or Credential Manager (Windows), so each computer signs in once. Sign Out removes them."},
 		{HSCRegattaIDLabel, "The number in the regatta's RegattaCentral address - say 10051."},
+		{HSCCheckRC, "Downloads the open regatta again and lists what changed in RegattaCentral since the draft's download - new entries, scratches, moves to another event, new strokes, renamed schools, boat letters, crews, events added or gone - each with a tick box. Accept takes the ticked changes; an unticked one stays as the draft has it and shows again next time. Your rankings, marks, write-ins and hand edits stay. In a hand-edited draft new entries wait in Unplaced on the Draft tab, scratched ones are left off, and an event whose size now needs other races shows on the Format Changed chip. Download on the regatta already open does the same."},
 		{HSCDownloadButton, "Reads the regatta's events, entries and crews from RegattaCentral. The first download starts the regatta's draft in the drafts folder. A later one updates a draft that still follows its rankings and format; a draft edited by hand or exported keeps its own."},
 	}},
 	{Title: HSCDraftsFolderLabel, Items: []HSCHelpItem{
@@ -473,6 +506,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Recovery, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the Hot Dock chip shows their races, the race number turns amber, the crews that need it are outlined in red (the boats to move - choosing one names its other race), and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteRecovery, "A round starting less than the recovery time (Format & Times) after the round feeding it - heats to semi-finals, semi-finals to the final: the Recovery chip shows their races, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
+		{HSCNoteFormatChanged, "An event whose size changed in RegattaCentral enough to need other races - 6 to 8 boats needs two heats and a Final: the chip shows its races. Choose one and Re-deal Event... gives the event its new races and deals in its boats waiting in Unplaced; every other race stays as it is."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber; the Side by Side chip shows their races. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},

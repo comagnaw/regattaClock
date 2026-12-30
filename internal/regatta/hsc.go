@@ -67,6 +67,7 @@ type hscView struct {
 	signOutButton  *widget.Button
 	regattaID      *widget.Entry
 	downloadButton *widget.Button
+	checkButton    *widget.Button // Check RC for changes...
 	downloadStatus *widget.Label
 
 	// The draft file: the download, the settings and the placement. regatta
@@ -233,6 +234,8 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.regattaID.SetText(v.regattaKey)
 	v.downloadButton = widget.NewButton(common.HSCDownloadButton, v.download)
 	v.downloadButton.Importance = widget.HighImportance
+	v.checkButton = widget.NewButton(common.HSCCheckRC, v.checkRC)
+	v.checkButton.Disable() // until a draft is open
 	v.downloadStatus = text.Wrapping(common.HSCNothingDownloaded)
 
 	v.folderLabel = text.Wrapping("")
@@ -248,6 +251,7 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 		container.NewHBox(v.signInButton, v.signOutButton),
 		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel,
 			container.NewHBox(fixed(regattaIDWidth, v.regattaID), v.downloadButton))),
+		container.NewHBox(v.checkButton),
 		v.downloadStatus,
 	)
 	folder := container.NewVBox(
@@ -383,6 +387,12 @@ func (v *hscView) download() {
 	c, err := newHSCClient()
 	if err != nil {
 		v.downloadStatus.SetText(common.HSCNeedSignIn)
+		return
+	}
+	// The regatta open already: its changes, for the HSC to review - one
+	// way in, so a download never overwrites their work.
+	if sameDraft {
+		v.checkRC()
 		return
 	}
 	v.downloadButton.Disable()
@@ -713,6 +723,13 @@ func (v *hscView) applyPlaced() {
 			v.seedTab.Refresh() // the note's line comes and goes
 		}
 		v.showSeedEvent()
+	}
+	if v.checkButton != nil {
+		if v.file == nil {
+			v.checkButton.Disable()
+		} else {
+			v.checkButton.Enable()
+		}
 	}
 	if v.exportButton != nil {
 		for _, b := range []*widget.Button{v.exportButton, v.saveButton, v.saveAsButton} {

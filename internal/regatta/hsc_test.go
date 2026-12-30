@@ -3684,3 +3684,87 @@ func TestOverviewText(t *testing.T) {
 		t.Errorf("overview =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// inStep runs the RegattaCentral download in step for a test.
+func inStep(t *testing.T) {
+	t.Helper()
+	saved := hscBackground
+	hscBackground = func(work func()) { work() }
+	t.Cleanup(func() { hscBackground = saved })
+}
+
+// Check RC for changes: none, then a review of what changed, a tick box
+// each; Accept takes the ticked ones, an unticked one shows again; Download
+// on the regatta open goes the same way.
+func TestHSCCheckRC(t *testing.T) {
+	inStep(t)
+	r := openHSC(t, &fakeRC{})
+	signIn(t)
+	v := r.heatSheet
+	loadTestRegatta(t, v)
+	v.split.SetSelected(common.HSCFlights)
+	if v.checkButton.Disabled() {
+		t.Fatal("Check RC is off with a draft open")
+	}
+	v.checkRC()
+	if !strings.HasPrefix(v.downloadStatus.Text, "No changes in RegattaCentral") {
+		t.Fatalf("status = %q", v.downloadStatus.Text)
+	}
+
+	// The draft's download is missing two of RC's racing entries: RC has
+	// two new entries since.
+	removed := 0
+	for i := range v.file.Regatta.Events {
+		ev := &v.file.Regatta.Events[i]
+		for k := 0; k < len(ev.Entries) && removed < 2; k++ {
+			if !ev.Entries[k].Scratched {
+				ev.Entries = append(ev.Entries[:k], ev.Entries[k+1:]...)
+				removed++
+				break
+			}
+		}
+	}
+	v.download() // the regatta open: a check, not a new download
+	checks := dialogWidgets[*widget.Check](t, v)
+	if len(checks) != 2 {
+		t.Fatalf("review has %d tick boxes, want 2", len(checks))
+	}
+	checks[1].SetChecked(false)
+	test.Tap(dialogButton(t, v, common.HSCChangesAccept))
+	if v.downloadStatus.Text != fmt.Sprintf(common.HSCChangesTakenFormat, 1, 2) {
+		t.Errorf("status = %q", v.downloadStatus.Text)
+	}
+	if again := v.file.Changes(mustDownload(t)); len(again) != 1 {
+		t.Errorf("the unticked change isn't offered again: %+v", again)
+	}
+	v.checkRC()
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if v.downloadStatus.Text != common.HSCChangesCancelled {
+		t.Errorf("after Cancel: %q", v.downloadStatus.Text)
+	}
+}
+
+// mustDownload is the fake RegattaCentral's regatta.
+func mustDownload(t *testing.T) hsc.Regatta {
+	t.Helper()
+	reg, err := downloadRegatta(context.Background(), &fakeRC{}, "999", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+// An event whose size changed enough to need other races is on the Format
+// Changed chip of a hand-edited draft.
+func TestHSCFormatChangedChip(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.split.SetSelected(common.HSCHeats)
+	v.applyEdit(func(*hsc.File) error { return nil }, 1, 0) // hand-edited
+	evID := v.regatta.Events[0].ID
+	v.file.Placed.Sizes[evID] = 10 // laid out for ten boats, heats and a Final; it has two now
+	v.preview()
+	w := warningFor(v.draftBand.warns, common.HSCNoteFormatChanged)
+	if w == nil || len(w.races) == 0 {
+		t.Fatalf("format changed chip = %+v", v.draftBand.warns)
+	}
+}
