@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/hsc"
 )
 
@@ -63,5 +64,25 @@ func TestReplayClient(t *testing.T) {
 	}
 	if _, ok := c.(replayRC); !ok {
 		t.Errorf("client = %T, want the replay", c)
+	}
+}
+
+// In replay mode the HSC keeps its drafts apart from the real ones: its own
+// drafts folder (inside the replay folder until one is chosen) and its own
+// last draft.
+func TestReplayKeepsDraftsApart(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(HSCReplayEnv, dir)
+	r := openHSC(t, &fakeRC{}) // sets the real drafts folder and none for replay
+	v := r.heatSheet
+	if got := v.draftsFolder(); got != filepath.Join(dir, "drafts") {
+		t.Errorf("drafts folder = %q, want the replay's", got)
+	}
+	if hscKey(common.PrefHSCDraftPath) == common.PrefHSCDraftPath {
+		t.Error("replay shares the real last-draft setting")
+	}
+	t.Setenv(HSCReplayEnv, "")
+	if v.draftsFolder() == filepath.Join(dir, "drafts") {
+		t.Error("a real session uses the replay's drafts folder")
 	}
 }

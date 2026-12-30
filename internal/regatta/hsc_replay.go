@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/hsc"
 )
 
@@ -24,6 +25,35 @@ import (
 
 // HSCReplayEnv names the replay folder.
 const HSCReplayEnv = "REGATTACLOCK_HSC_REPLAY"
+
+// replayDir is the replay folder, or "" when RegattaCentral is called.
+func replayDir() string { return strings.TrimSpace(os.Getenv(HSCReplayEnv)) }
+
+// hscKey is a preference key as replay mode keeps it: apart from the real
+// one, so a replay session never opens, or saves into, the HSC's real
+// drafts, and a real session never reopens a replayed draft.
+func hscKey(key string) string {
+	if replayDir() != "" {
+		return key + ".Replay"
+	}
+	return key
+}
+
+// draftsFolder is where drafts are saved: the folder the HSC chose - or, in
+// replay mode until they choose one, a drafts folder inside the replay
+// folder, so a replayed download never lands among the real drafts.
+func (v *hscView) draftsFolder() string {
+	if f := v.prefs.String(hscKey(common.PrefHSCDraftsFolder)); f != "" {
+		return f
+	}
+	if dir := replayDir(); dir != "" {
+		drafts := filepath.Join(dir, "drafts")
+		if err := os.MkdirAll(drafts, 0o700); err == nil {
+			return drafts
+		}
+	}
+	return ""
+}
 
 // replayRC answers the HSC's RegattaCentral calls from a folder.
 type replayRC struct{ dir string }
