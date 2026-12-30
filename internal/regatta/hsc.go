@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -280,6 +281,11 @@ const regattaIDWidth = 120
 
 // refreshSignIn shows whether a sign-in is saved, and for whom.
 func (v *hscView) refreshSignIn() {
+	if dir := strings.TrimSpace(os.Getenv(HSCReplayEnv)); dir != "" {
+		v.signInStatus.SetText(fmt.Sprintf(common.HSCReplayingFormat, dir))
+		v.signOutButton.Disable()
+		return
+	}
 	user, err := secretstore.Get(regattacentral.SecretService, regattacentral.KeyUsername)
 	switch {
 	case err == nil:
@@ -380,7 +386,7 @@ func (v *hscView) download() {
 		return
 	}
 	sameDraft := v.file != nil && v.file.RegattaID == id
-	if !sameDraft && v.prefs.String(common.PrefHSCDraftsFolder) == "" {
+	if !sameDraft && v.draftsFolder() == "" {
 		v.downloadStatus.SetText(common.HSCNeedDraftsFolder)
 		return
 	}
@@ -469,7 +475,7 @@ func (v *hscView) confirmDownload(id string, r hsc.Regatta, yes, no func()) {
 // for the same regatta, the regatta's saved draft, or a new one. A built
 // draft keeps its own download (see draftForDownload).
 func (v *hscView) loaded(id string, reg hsc.Regatta) {
-	folder := v.prefs.String(common.PrefHSCDraftsFolder)
+	folder := v.draftsFolder()
 	f, path, applied, err := draftForDownload(v.prefs, folder, id, reg, time.Now(), v.file, v.filePath)
 	if err != nil {
 		applog.Warn("HSC draft couldn't be opened", "component", "hsc", "error", err)
@@ -508,7 +514,7 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 	v.regattaKey = f.RegattaID
 	v.settings = f.Settings
 	v.prefs.SetString(common.PrefHSCRegattaID, f.RegattaID)
-	v.prefs.SetString(common.PrefHSCDraftPath, path)
+	v.prefs.SetString(hscKey(common.PrefHSCDraftPath), path)
 	if drawn {
 		v.writeFile()
 	}
@@ -619,7 +625,7 @@ func (v *hscView) openError(err error) string {
 // reopenLast opens the draft that was open last time, if it is still there.
 // Nothing needs downloading: the draft carries its RC download.
 func (v *hscView) reopenLast() {
-	path := v.prefs.String(common.PrefHSCDraftPath)
+	path := v.prefs.String(hscKey(common.PrefHSCDraftPath))
 	if path == "" {
 		return
 	}
@@ -670,7 +676,7 @@ func (v *hscView) openDraft() {
 		v.openFile(f, path)
 	}, v.r.window)
 	d.SetFilter(storage.NewExtensionFileFilter(common.HSCDraftExtensions))
-	if folder := v.prefs.String(common.PrefHSCDraftsFolder); folder != "" {
+	if folder := v.draftsFolder(); folder != "" {
 		if l, err := storage.ListerForURI(storage.NewFileURI(folder)); err == nil {
 			d.SetLocation(l)
 		}
@@ -684,13 +690,13 @@ func (v *hscView) chooseDraftsFolder() {
 		if err != nil || l == nil {
 			return
 		}
-		v.prefs.SetString(common.PrefHSCDraftsFolder, l.Path())
+		v.prefs.SetString(hscKey(common.PrefHSCDraftsFolder), l.Path())
 		v.refreshFolderLabel()
 	}, v.r.window)
 }
 
 func (v *hscView) refreshFolderLabel() {
-	if folder := v.prefs.String(common.PrefHSCDraftsFolder); folder != "" {
+	if folder := v.draftsFolder(); folder != "" {
 		v.folderLabel.SetText(fmt.Sprintf(common.HSCDraftsFolderFormat, folder))
 		return
 	}

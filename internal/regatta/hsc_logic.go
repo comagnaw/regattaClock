@@ -34,6 +34,9 @@ type hscRC interface {
 // newHSCClient builds the RC client from the sign-in saved in the OS
 // credential store. A variable so tests can swap in a fake.
 var newHSCClient = func() (hscRC, error) {
+	if dir := replayDir(); dir != "" {
+		return replayRC{dir: dir}, nil // testing without RegattaCentral
+	}
 	creds, err := regattacentral.LoadCredentials()
 	if err != nil {
 		return nil, err
