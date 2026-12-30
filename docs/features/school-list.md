@@ -48,8 +48,9 @@ Two consequences of the split:
 - A **School list** row on the app's **Configuration** screen (the app
   menu's Configuration item): the file chosen, **Choose...**, **New...**,
   **Edit...** and **Clear**.
-- **Per machine**, in the app's preferences, as the HSC's is today. Every
-  persona on the machine reads it. A list kept in a shared folder
+- **Per machine** (author, 2026-12-30), in the app's preferences, as the
+  HSC's is today. Every persona on the machine reads it; a regatta no
+  longer chooses its own. A list kept in a shared folder
   (OneDrive) gives every machine the same names.
 - The PFT's Publish Destinations dialog and the HSC's Format & Times tab
   stop choosing it: each shows which list is in use, with a link to
@@ -65,15 +66,17 @@ A window, opened by **Edit...** (and **New...**), for the file in use:
 
 - **Schools** on the left, searchable; the chosen school on the right:
   - its **canonical name** - what prints;
-  - its **aliases**, one per line, with **Add** and remove;
-  - its **former names**, each with the day the new name began (the
-    `renamed` table), with **Add** and remove.
+  - its **aliases**, one per line, with **Add** and remove.
+- **Former names come later** (author, 2026-12-30: aliases first). They
+  matter only to the web results across years; until the editor has them,
+  a list's `renamed` table is kept as it is on save and edited by hand.
 - **Add School**, **Delete School**, **Rename** (the old canonical name
   becomes an alias, so nothing stops matching).
 - **Save** writes the file; **Cancel** leaves it. The rules `Parse`
   already enforces are checked as you type - an alias claimed by two
-  schools, a blank name, a date that isn't a date - and block Save with
-  the reason.
+  schools, a blank name - and block Save with the reason.
+- **Any persona can edit it** (author, 2026-12-30): the file is shared, and
+  whoever finds a new alias adds it.
 - **New...** starts a list empty, or from the schools of the regatta open
   (the PFT's Heat Sheet names, the HSC's RegattaCentral names), each its
   own school, ready to merge by turning names into aliases.
@@ -122,20 +125,18 @@ file every persona reads.
    own choosers replaced by "in use: ... (Configuration)".
 3. *The editor:* the window, New... from a regatta.
 4. *Fix it where it is found:* the HSC chip and the PFT's unmatched names.
+5. *Later:* former names (the `renamed` table) in the editor.
 
 **When:** after the HSC is in `develop` - the setting and the editor
 change both personas, and the HSC is still on its proof-of-concept branch
 until then.
 
-## Questions for the author
+## Decided (author, 2026-12-30)
 
-1. **Per machine, or per regatta?** The plan makes the setting per machine
-   (one list for everything this computer does), with a shared folder for
-   agreement across machines. The PFT's per-regatta choice today allows a
-   different list for each regatta - is that ever wanted?
-2. **Who edits?** Any persona, or only the RD's or PFT's machine? (The file
-   is shared; the plan lets any persona edit it.)
-3. **Former names in the editor:** needed from the start, or aliases
-   first? Former names matter only to the web results across years.
-4. **Shipped starting list:** offer the archive's list as an example to
-   start from, as the heat-sheet-metadata design suggested?
+1. **Per machine:** one list for everything a computer does; a shared
+   folder keeps machines in agreement. A regatta no longer chooses its own.
+2. **Any persona** can edit the list.
+3. **Aliases first:** former names in the editor come later.
+4. **No list ships with the app:** each deployment starts its own (empty,
+   or from a regatta's schools). The list made by hand for testing is not
+   an example to ship.
