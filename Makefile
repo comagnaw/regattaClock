@@ -54,10 +54,12 @@ run:
 # (a draft's download, edited to play changes). Downloads and Check RC for
 # Changes read it; drafts go to its drafts folder, apart from the real ones.
 #   make run-mock REPLAY=~/myDocs/VASRA/replay/late-entries
+# zsh leaves a ~ after "=" as it is, so expand a leading one here.
+run-mock: REPLAY_DIR = $(patsubst ~%,$(HOME)%,$(REPLAY))
 run-mock:
 	@test -n "$(REPLAY)" || { echo "usage: make run-mock REPLAY=<folder holding regatta.json>"; exit 2; }
-	@test -f "$(REPLAY)/regatta.json" || { echo "run-mock: no regatta.json in $(REPLAY)"; exit 2; }
-	REGATTACLOCK_HSC_REPLAY="$(REPLAY)" go run ./cmd/regattaClock
+	@test -f "$(REPLAY_DIR)/regatta.json" || { echo "run-mock: no regatta.json in $(REPLAY_DIR)"; exit 2; }
+	REGATTACLOCK_HSC_REPLAY="$(REPLAY_DIR)" go run ./cmd/regattaClock
 
 update-deps:
 	go get -u ./...
