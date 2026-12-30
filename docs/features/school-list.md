@@ -84,9 +84,25 @@ A window, opened by **Edit...** (and **New...**), for the file in use:
   schools, a blank name - and block Save with the reason.
 - **Any persona can edit it** (author, 2026-12-30): the file is shared, and
   whoever finds a new alias adds it.
-- **New...** starts a list empty, or from the schools of the regatta open
-  (the PFT's Heat Sheet names, the HSC's RegattaCentral names), each its
-  own school, ready to merge by turning names into aliases.
+- **New...** starts a list empty, or **seeded** from a regatta (author,
+  2026-12-30: a shortcut, so a new list doesn't start from nothing):
+  - *HSC:* the open draft's **RegattaCentral download** - its
+    organizations' names, and the labels of composite crews;
+  - *PFT:* the open regatta's **Heat Sheet** - the School column, with a
+    trailing boat letter (A to F) taken off, so "Lakeside Crew B" seeds
+    "Lakeside Crew".
+
+  Each distinct name becomes its own school, with no aliases. The creator
+  then shapes it: **Merge Into...** on a school makes it an alias of
+  another (its own aliases follow), and Make Printed Name picks which
+  spelling prints.
+- **Likely the same school** - the editor marks names that differ only in
+  the words schools add and drop ("High School", "HS", "Crew", "Rowing",
+  "Rowing Club", "Club") or in case and punctuation, and offers each pair
+  as a one-click merge. A suggestion, never done for them.
+- **Add from a regatta** does the same into the list in use: names it
+  doesn't match yet come in as new schools, marked, for the creator to
+  merge or keep - so a list grows regatta by regatta.
 
 ### 3. Fix it where it is found
 
@@ -146,8 +162,10 @@ already made changes by itself:
    tests (round trip, comments kept, the `Parse` rules on save).
 2. *The setting:* the Configuration row; the PFT and HSC reading it; their
    own choosers replaced by "in use: ... (Configuration)".
-3. *The editor:* the window - schools, aliases, Rename and Make Printed
-   Name - and New... from a regatta.
+3. *The editor:* the window - schools, aliases, Rename, Make Printed
+   Name, Merge Into - New... seeded from the HSC's RegattaCentral download
+   or the PFT's Heat Sheet, Add from a regatta, and the likely-same
+   suggestions.
 4. *Fix it where it is found:* the HSC chip and the PFT's unmatched names;
    a hand-edited HSC draft offering to take a changed printed name.
 5. *Later:* former names (the `renamed` table) in the editor.
