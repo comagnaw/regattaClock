@@ -283,19 +283,23 @@ const (
 	HSCMergeIntoLabel           = "Into race #"
 	// What the merge will do, under the race picked: the crews fit, or
 	// they are dealt into two races side by side, or that is refused.
-	HSCMergeFitsFormat       = "%d crews: they fit in #%d."
-	HSCMergeSplitFormat      = "%d crews won't fit in one race. They'll be dealt into #%d and a new race straight after it, %d and %d, as two %s; the event with the most crews keeps the centre lanes."
-	HSCMergeFlights          = "flights"
-	HSCMergeHeats            = "heats"
-	HSCMergeFinalFormat      = " A Final for the whole field, filled from the two heats as Fill From Heats does (Top 3 of each), is added %d minutes after them."
-	HSCMergeSplitRoundNote   = "These crews need two races, and only a flight or a straight Final can be split into two."
-	HSCMergeSplitPlacesNote  = "These crews need two races, and a race of progression placeholders can't be split."
-	HSCBoatLabel             = "Crew"
-	HSCApply                 = "Apply"
-	HSCRemoveRaceTitle       = "Remove Race?"
-	HSCRemoveRaceFormat      = "Remove race #%d? It must hold no crews."
-	HSCRedealTitle           = "Re-deal Event?"
-	HSCRedealFormat          = "Place %s's crews again from their rankings? Changes made to that event's lanes are lost; the rest of the draft stays."
+	HSCMergeFitsFormat      = "%d crews: they fit in #%d."
+	HSCMergeSplitFormat     = "%d crews won't fit in one race. They'll be dealt into #%d and a new race straight after it, %d and %d, as two %s; the event with the most crews keeps the centre lanes."
+	HSCMergeFlights         = "flights"
+	HSCMergeHeats           = "heats"
+	HSCMergeFinalFormat     = " A Final for the whole field, filled from the two heats as Fill From Heats does (Top 3 of each), is added %d minutes after them."
+	HSCMergeSplitRoundNote  = "These crews need two races, and only a flight or a straight Final can be split into two."
+	HSCMergeSplitPlacesNote = "These crews need two races, and a race of progression placeholders can't be split."
+	HSCBoatLabel            = "Crew"
+	HSCApply                = "Apply"
+	HSCRemoveRaceTitle      = "Remove Race?"
+	HSCRemoveRaceFormat     = "Remove race #%d? It must hold no crews."
+	HSCRedealTitle          = "Re-deal Event?"
+	HSCRedealFormat         = "Place %s's crews again from their rankings? Changes made to that event's lanes are lost; the rest of the draft stays."
+	// A race holding more than one event (a merged race) asks which to
+	// re-deal; the others' crews stay where they are.
+	HSCRedealWhichLabel      = "Event"
+	HSCRedealWhichNote       = "This race holds more than one event. Only the event you pick is placed again, with any of its crews waiting to be placed; the other events' crews stay where they are. If there's no lane left, a race of its own is split in two, as Merge Into splits crews that don't fit."
 	HSCNoUnplaced            = "No crews are unplaced."
 	HSCPlaceNeedsEmpty       = "Choose an empty lane to place a crew in."
 	HSCNoneChoice            = "(none)"
@@ -533,7 +537,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
 		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The race you pick keeps its class; the merged-in crews print their own class. When there are more crews than one race holds, they're dealt into the race you pick and a new one straight after it: the event with the most crews keeps the centre lanes, the merged-in crews take the outer ones. With flights that makes Flight 1 and 2; with heats a straight Final becomes Heat 1 and 2, plus a Final the recovery time after them. The note under the race you pick says what will happen."},
 		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},
-		{HSCRedeal, "Places the event's crews again by their rankings, leaving the rest of the draft alone. Use it after changing rankings."},
+		{HSCRedeal, "Places the event's crews again by their rankings, leaving the rest of the draft alone, and places its crews waiting to be placed, such as a write-in. Use it after changing rankings or adding a write-in. In a merged race you pick the event: the other events' crews stay put, and a full race is split in two, as Merge Into splits crews that don't fit."},
 		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
 	}},
 	{Title: "Crew", Intro: "Click a crew's cell to choose it; an empty lane offers Place... and Set Placeholder... instead.", Items: []HSCHelpItem{

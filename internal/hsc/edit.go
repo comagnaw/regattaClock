@@ -231,9 +231,9 @@ func (f *File) MergeRaces(into, from int) error {
 // the draw, dealt in a snake across the event's races, centre lanes first.
 // Only
 // the event's own races take part - they keep their place in the order and
-// their labels - and the rest of the draft is untouched. It is refused when
-// one of the event's boats shares a race with another event's (a merged
-// race): those are moved by hand.
+// their labels - and the rest of the draft is untouched. When one of its
+// races holds another event's crews (a merged race), those stay where they
+// are and the event is dealt over the lanes left (redealMerged).
 func (f *File) RedealEvent(eventID int, list *schools.List) error {
 	if f.Placed == nil {
 		return ErrNotBuilt
@@ -260,6 +260,7 @@ func (f *File) RedealEvent(eventID int, list *schools.List) error {
 
 	var races []int // indexes into Placed.Races
 	var boats []Lane
+	mixed := false
 	for i, r := range f.Placed.Races {
 		ours, others := 0, 0
 		for _, l := range r.Lanes[1:] {
@@ -274,9 +275,7 @@ func (f *File) RedealEvent(eventID int, list *schools.List) error {
 		if ours == 0 {
 			continue
 		}
-		if others > 0 {
-			return fmt.Errorf("hsc: race %d mixes %s with another event; move its boats by hand", r.Number, ev.Class)
-		}
+		mixed = mixed || others > 0
 		races = append(races, i)
 		for _, l := range r.Lanes[1:] {
 			if l.EntryID != 0 {
@@ -294,6 +293,9 @@ func (f *File) RedealEvent(eventID int, list *schools.List) error {
 	}
 	if len(races) == 0 {
 		return fmt.Errorf("hsc: no race holds %s", ev.Class)
+	}
+	if mixed {
+		return f.redealMerged(*ev, rank, races, waiting, list)
 	}
 	if len(boats)+len(waiting) <= len(races)*Lanes {
 		for _, k := range waiting {

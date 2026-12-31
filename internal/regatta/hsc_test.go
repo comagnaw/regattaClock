@@ -3849,3 +3849,49 @@ func TestHSCMergeOverflow(t *testing.T) {
 		}
 	}
 }
+
+// Re-deal Event in a merged race offers each event, the one with a
+// write-in waiting first, and places the write-in without moving the
+// other event's crews.
+func TestHSCRedealMergedRace(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	entries := func(event, n, base int, school string) []hsc.Entry {
+		var out []hsc.Entry
+		for i := 1; i <= n; i++ {
+			out = append(out, hsc.Entry{ID: base + i, EventID: event, School: fmt.Sprintf("%s %d", school, i), Stroke: fmt.Sprintf("R. Rower%d", i)})
+		}
+		return out
+	}
+	v.loaded("995", hsc.Regatta{Name: "Redeal", Events: []hsc.Event{
+		{ID: 1, Class: "W-1x", Entries: entries(1, 4, 100, "Lakeside")},
+		{ID: 2, Class: "M-1x", Entries: entries(2, 1, 200, "Hillview")},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	v.doMerge(2, 1) // race 1: W-1x 4 + M-1x 1
+	if _, err := v.file.AddWriteIn(2, "Write-in Crew", "W. Rower", "", v.schoolList); err != nil {
+		t.Fatal(err)
+	}
+	events, pick := raceEvents(v.file, v.file.Placed.Races[0])
+	if len(events) != 2 || events[0].Class != "W-1x" || events[1].Class != "M-1x" || pick != 1 {
+		t.Fatalf("events = %+v, pick %d; want W-1x, M-1x and the write-in's M-1x first", events, pick)
+	}
+	before := map[int]int{}
+	for l := 1; l <= hsc.Lanes; l++ {
+		if id := v.file.Placed.Races[0].Lanes[l].EntryID; id > 100 && id < 200 {
+			before[l] = id
+		}
+	}
+	v.doRedeal(1, events[pick].ID)
+	race := v.file.Placed.Races[0]
+	for l, id := range before {
+		if race.Lanes[l].EntryID != id {
+			t.Errorf("W-1x crew %d moved from lane %d", id, l)
+		}
+	}
+	if race.Boats() != 6 || len(v.file.Placed.Unplaced) != 0 {
+		t.Errorf("race has %d crews, %d unplaced; want the write-in in", race.Boats(), len(v.file.Placed.Unplaced))
+	}
+}

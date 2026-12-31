@@ -220,8 +220,14 @@ func TestRedealEvent(t *testing.T) {
 	if err := f.MergeRaces(3, 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.RedealEvent(3, nil); err == nil {
-		t.Error("re-dealt an event in a merged race")
+	// A merged-in event re-deals in the race it was merged into: the
+	// race's own crews stay put, it keeps to an outer lane.
+	w := [3]int{entryAt(f, 3, 3), entryAt(f, 3, 4), entryAt(f, 3, 2)}
+	if err := f.RedealEvent(3, nil); err != nil {
+		t.Errorf("re-deal in a merged race: %v", err)
+	}
+	if got := [3]int{entryAt(f, 3, 3), entryAt(f, 3, 4), entryAt(f, 3, 2)}; got != w || entryAt(f, 3, 5) != 301 {
+		t.Errorf("merged race after the re-deal = %v, M-2x in lane 5? %v", got, entryAt(f, 3, 5) == 301)
 	}
 	if err := f.RedealEvent(42, nil); err == nil {
 		t.Error("re-dealt an event the regatta doesn't have")

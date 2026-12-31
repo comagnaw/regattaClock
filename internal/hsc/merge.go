@@ -110,8 +110,17 @@ func (f *File) MergeSplit(into, from int, list *schools.List) error {
 	if !p.Split {
 		return f.MergeRaces(into, from)
 	}
-	dst, src := f.Placed.Races[into-1], f.Placed.Races[from-1]
-	all := append(crews(dst), crews(src)...)
+	all := append(crews(f.Placed.Races[into-1]), crews(f.Placed.Races[from-1])...)
+	return f.splitDeal(into, from, all, p, list)
+}
+
+// splitDeal deals crews all into race into and a new race straight after
+// it, as the top of this file describes, labelling the pair by p and
+// adding a Final after heats. Race from, when not 0, is merged away; its
+// crews are among all. Re-deal Event uses it with from 0 and the event's
+// waiting crews among all.
+func (f *File) splitDeal(into, from int, all []Lane, p MergePlan, list *schools.List) error {
+	dst := f.Placed.Races[into-1]
 
 	// The home event: most crews in the two races; ties to the one the
 	// race merged into is labelled for.
@@ -248,14 +257,16 @@ func (f *File) MergeSplit(into, from int, list *schools.List) error {
 	}
 	f.Placed.Races[second-1] = races[1]
 	f.Placed.Races[second-1].Number = second
-	gone := from
-	if from > into {
-		gone++ // the new race came before it
-	}
-	f.removeRace(gone)
 	first := into
-	if from < into {
-		first--
+	if from != 0 {
+		gone := from
+		if from > into {
+			gone++ // the new race came before it
+		}
+		f.removeRace(gone)
+		if from < into {
+			first--
+		}
 	}
 	second = first + 1
 	if !p.Final {

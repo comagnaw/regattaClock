@@ -687,17 +687,79 @@ func (v *hscView) redeal(n int) {
 	if race == nil {
 		return
 	}
-	id := 0
-	for _, ev := range v.file.Regatta.Events {
-		if ev.Class == race.Class {
-			id = ev.ID
+	events, pick := raceEvents(v.file, *race)
+	if len(events) <= 1 {
+		id, class := 0, race.Class
+		if len(events) == 1 {
+			id, class = events[0].ID, events[0].Class
+		}
+		dialog.ShowConfirm(common.HSCRedealTitle, fmt.Sprintf(common.HSCRedealFormat, class), func(yes bool) {
+			if yes {
+				v.doRedeal(n, id)
+			}
+		}, v.r.window)
+		return
+	}
+	// A merged race: which event?
+	classes := make([]string, len(events))
+	for i, ev := range events {
+		classes[i] = ev.Class
+	}
+	which := widget.NewRadioGroup(classes, nil)
+	which.Required = true
+	which.SetSelected(classes[pick])
+	v.form(common.HSCRedealTitle, []*widget.FormItem{
+		widget.NewFormItem(common.HSCRedealWhichLabel, which),
+		widget.NewFormItem("", text.NoteWrapping(common.HSCRedealWhichNote)),
+	}, func() {
+		if i := slices.Index(classes, which.Selected); i >= 0 {
+			v.doRedeal(n, events[i].ID)
+		}
+	})
+}
+
+// raceEvents is the events with crews in race r - the one its class names
+// first - and which to offer first: an event with a crew waiting to be
+// placed (a write-in), else the race's own.
+func raceEvents(f *hsc.File, r hsc.Race) (events []hsc.Event, pick int) {
+	reg := f.Entries()
+	eventOf := map[int]hsc.Event{}
+	for _, ev := range reg.Events {
+		for _, e := range ev.Entries {
+			eventOf[e.ID] = ev
 		}
 	}
-	dialog.ShowConfirm(common.HSCRedealTitle, fmt.Sprintf(common.HSCRedealFormat, race.Class), func(yes bool) {
-		if yes {
-			v.doRedeal(n, id)
+	seen := map[int]bool{}
+	add := func(ev hsc.Event) {
+		if !seen[ev.ID] {
+			seen[ev.ID] = true
+			events = append(events, ev)
 		}
-	}, v.r.window)
+	}
+	for _, ev := range reg.Events {
+		if ev.Class == r.Class {
+			for _, l := range r.Lanes[1:] {
+				if eventOf[l.EntryID].ID == ev.ID {
+					add(ev)
+				}
+			}
+		}
+	}
+	for _, l := range r.Lanes[1:] {
+		if ev, ok := eventOf[l.EntryID]; ok && l.EntryID != 0 {
+			add(ev)
+		}
+	}
+	if f.Placed != nil {
+		for i, ev := range events {
+			for _, w := range f.Placed.Unplaced {
+				if eventOf[w.EntryID].ID == ev.ID {
+					return events, i
+				}
+			}
+		}
+	}
+	return events, 0
 }
 
 func (v *hscView) doRedeal(n, eventID int) {
