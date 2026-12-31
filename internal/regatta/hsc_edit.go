@@ -608,25 +608,50 @@ func (v *hscView) mergeInto(n int) {
 	if v.draft == nil {
 		return
 	}
-	titles, nums, first := raceChoices(v.draft.Races, n)
-	if len(nums) == 0 {
+	if _, every, _ := mergeChoices(v.draft.Races, n, true); len(every) == 0 {
 		return
 	}
-	// Under the pick: whether the crews fit, or will be dealt into two
-	// races side by side (hsc.MergeSplit).
+	// The pick lists races of this race's boat size; the tick box below it
+	// shows every race. With none of its size, every race from the start.
+	// Under them: whether the crews fit, or will be dealt into two races
+	// side by side (hsc.MergeSplit).
 	note := newNotice(text.NoteWrapping, "")
-	pick := newRaceSelect(titles, nil)
+	pick := newRaceSelect(nil, nil)
+	var nums []int
 	pick.OnChanged = func(string) {
-		m := nums[pick.SelectedIndex()]
-		p, err := v.file.PlanMerge(m, n)
-		v.showMergePlan(note, p, err, m)
-		v.refit()
+		if i := pick.SelectedIndex(); i >= 0 && i < len(nums) {
+			m := nums[i]
+			p, err := v.file.PlanMerge(m, n)
+			v.showMergePlan(note, p, err, m)
+			v.refit()
+		}
 	}
-	pick.SetSelectedIndex(first)
+	list := func(all bool) {
+		var titles []string
+		var first int
+		titles, nums, first = mergeChoices(v.draft.Races, n, all)
+		pick.SetOptions(titles)
+		pick.SetSelectedIndex(first)
+	}
+	label := common.HSCMergeAllRaces
+	if b := boatOf(v.draft.Races[n-1].Class); b != "" {
+		label = fmt.Sprintf(common.HSCMergeAllRacesFormat, b)
+	}
+	all := widget.NewCheck(label, list)
+	if _, same, _ := mergeChoices(v.draft.Races, n, false); len(same) == 0 {
+		all.SetChecked(true) // calls list
+	} else {
+		list(false)
+	}
 	v.form(common.HSCMergeInto, []*widget.FormItem{
 		widget.NewFormItem(common.HSCMergeIntoLabel, pick),
+		widget.NewFormItem("", all),
 		widget.NewFormItem("", note.box),
-	}, func() { v.doMerge(n, nums[pick.SelectedIndex()]) })
+	}, func() {
+		if i := pick.SelectedIndex(); i >= 0 && i < len(nums) {
+			v.doMerge(n, nums[i])
+		}
+	})
 }
 
 // showMergePlan says in note what merging into race m will do.
