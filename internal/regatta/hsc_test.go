@@ -2445,6 +2445,39 @@ func TestHSCDragCrewCancelled(t *testing.T) {
 	}
 }
 
+// A race already in full view stays put when it is chosen again (after an
+// edit such as Relabel); one out of view is scrolled to.
+func TestHSCScrollToRaceKeepsVisibleRace(t *testing.T) {
+	_, v := draftEditWindow(t)
+	for range 20 {
+		v.doAddRace(2, "M-2x", "Extra")
+	}
+	v.draftRunning.ScrollToOffset(0)
+	view := v.draftRunning.Size().Height
+	low := -1 // the lowest race wholly in view
+	for i := range v.draftRows {
+		if at, h, _ := v.rowSpan(i); v.draftRows[i].bar == nil && at+h <= view {
+			low = i
+		}
+	}
+	if low < 1 {
+		t.Fatalf("no race low in the view (view %v)", view)
+	}
+	n := v.draftRows[low].race.Number
+	v.scrollToRace(n)
+	if off := v.draftRunning.GetScrollOffset(); off != 0 {
+		t.Errorf("race #%d was in view but the list scrolled to %v", n, off)
+	}
+	if v.draftRaceNum != n {
+		t.Errorf("chosen race = %d, want %d", v.draftRaceNum, n)
+	}
+	last := v.draftRows[len(v.draftRows)-1].race.Number
+	v.scrollToRace(last)
+	if v.draftRunning.GetScrollOffset() == 0 {
+		t.Errorf("race #%d was out of view and the list didn't scroll", last)
+	}
+}
+
 // Near the list's edges a drag scrolls it, faster nearer the edge.
 func TestHSCDragAutoScroll(t *testing.T) {
 	if s := scrollStep(10, 0, 500); s >= 0 {

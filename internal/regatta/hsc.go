@@ -2423,25 +2423,39 @@ func (v *hscView) scrollToRace(n int) {
 	if i < 0 {
 		return
 	}
-	v.draftRaceNum = n     // keeping a race in view isn't choosing another
+	v.draftRaceNum = n // keeping a race in view isn't choosing another
+	at, h, total := v.rowSpan(i)
+	view := v.draftRunning.Size().Height
+	// A race already in full view stays where it is, so an edit doesn't
+	// move the list under the HSC's eyes; only one out of view is brought
+	// to the middle.
+	if cur := v.draftRunning.GetScrollOffset(); at < cur || at+h > cur+view {
+		off := at - (view-h)/2
+		off = max(0, min(off, total-theme.Padding()-view))
+		v.draftRunning.ScrollToOffset(off)
+	}
+	v.draftRunning.Select(i) // in view now, so Select doesn't scroll again
+}
+
+// rowSpan gives the draft list's row i: its top, its height, and the height
+// of every row together, each row followed by the list's separator.
+func (v *hscView) rowSpan(i int) (at, h, total float32) {
 	gap := theme.Padding() // the list's separator between rows
 	raceH := v.draftRunning.MinSize().Height
-	at, total := float32(0), float32(0)
 	for k, row := range v.draftRows {
-		h := raceH
+		rh := raceH
 		if row.bar != nil && v.draftBarH > 0 {
-			h = v.draftBarH
+			rh = v.draftBarH
 		}
 		if k < i {
-			at += h + gap
+			at += rh + gap
 		}
-		total += h + gap
+		if k == i {
+			h = rh
+		}
+		total += rh + gap
 	}
-	view := v.draftRunning.Size().Height
-	off := at - (view-raceH)/2
-	off = max(0, min(off, total-gap-view))
-	v.draftRunning.ScrollToOffset(off)
-	v.draftRunning.Select(i) // in view now, so Select doesn't scroll again
+	return at, h, total
 }
 
 // eventSplit is a list of events on the left and the chosen one's detail on
