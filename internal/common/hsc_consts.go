@@ -288,8 +288,11 @@ const (
 	// ("W 1x") first; ticked, every race of its gender ("W"), as men's and
 	// women's events are never merged.
 	HSCMergeAllGenderFormat = "Show every %s race, not only %s"
-	HSCMergeAllRacesFormat  = "Show every race, not only %s"
-	HSCMergeAllRaces        = "Show every race"
+	// Merge Into on a race with nothing to merge into.
+	HSCMergeNoGenderFormat = "There's no other %s race to merge #%d into. Men's and women's events are never merged."
+	HSCMergeNoTargetFormat = "There's no other race to merge #%d into."
+	HSCMergeAllRacesFormat = "Show every race, not only %s"
+	HSCMergeAllRaces       = "Show every race"
 	// Asked before a heat is merged into another race.
 	HSCMergeHeatTitle   = "Merge a Heat?"
 	HSCMergeHeatFormat  = "#%d is %s %s. Heats are rarely merged. It's usually a Final that merges into another Final or a heat.\n\nMerge #%d's crews into #%d anyway?"

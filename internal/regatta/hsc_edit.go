@@ -609,6 +609,7 @@ func (v *hscView) mergeInto(n int) {
 		return
 	}
 	if _, every, _ := mergeChoices(v.draft.Races, n, true); len(every) == 0 {
+		v.noMergeTarget(n)
 		return
 	}
 	// The pick lists races of this race's gender and boat size; the tick
@@ -655,6 +656,23 @@ func (v *hscView) mergeInto(n int) {
 			v.confirmMerge(n, nums[i])
 		}
 	})
+}
+
+// noMergeTarget says, in amber, that race n has no race to merge into: no
+// other race of its gender (a men's and a women's event are never merged).
+func (v *hscView) noMergeTarget(n int) {
+	if n < 1 || n > len(v.draft.Races) {
+		return
+	}
+	msg := fmt.Sprintf(common.HSCMergeNoTargetFormat, n)
+	if g := genderOf(v.draft.Races[n-1].Class); g != "" {
+		msg = fmt.Sprintf(common.HSCMergeNoGenderFormat, g, n)
+	}
+	note := newNotice(text.NoteWrapping, "")
+	note.Warn(msg)
+	d := dialog.NewCustom(common.HSCMergeInto, common.CloseButtonText, note.box, v.r.window)
+	d.Resize(fyne.NewSize(420, d.MinSize().Height))
+	d.Show()
 }
 
 // confirmMerge merges race n into race m, first asking when n is a heat:

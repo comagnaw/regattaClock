@@ -4036,12 +4036,28 @@ func TestHSCMergeIntoSameBoat(t *testing.T) {
 	}
 	test.Tap(dialogButton(t, v, common.CancelButtonText))
 
+	// The only W race has nothing to merge into: an amber note says so.
+	for i := range v.draft.Races {
+		if v.draft.Races[i].Class == "W-1x" {
+			v.draft.Races[i].Class = "M-4x"
+		}
+	}
+	v.mergeInto(num("W-8+"))
+	var said []string
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		said = append(said, l.Text)
+	}
+	if want := fmt.Sprintf(common.HSCMergeNoGenderFormat, "W", num("W-8+")); !slices.Contains(said, want) || len(dialogWidgets[*raceSelect](t, v)) != 0 {
+		t.Errorf("no W race to merge into: %q", said)
+	}
+	test.Tap(dialogButton(t, v, common.CloseButtonText))
+
 	// A heat merged away is asked about first; Cancel leaves it.
 	n, m := num("M-1x"), num("M-N-1x")
 	v.draft.Races[n-1].Flight = "Heat 1"
 	before := savedLayout(t, v)
 	v.confirmMerge(n, m)
-	var said []string
+	said = nil
 	for _, l := range dialogWidgets[*widget.Label](t, v) {
 		said = append(said, l.Text)
 	}
