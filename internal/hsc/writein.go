@@ -111,10 +111,12 @@ func (f *File) RemoveWriteIn(id int) error {
 	delete(f.Settings.Boats, id)
 	delete(f.Settings.Exhibition, id)
 	delete(f.Settings.Scratched, id)
-	f.eachLane(id, func(l *Lane) { *l = Lane{} })
+	// Off Unplaced first: eachLane visits Unplaced too, and a lane it has
+	// emptied can no longer be found by its id.
 	if f.Placed != nil {
 		f.Placed.Unplaced = slices.DeleteFunc(f.Placed.Unplaced, func(l Lane) bool { return l.EntryID == id })
 	}
+	f.eachLane(id, func(l *Lane) { *l = Lane{} })
 	return nil
 }
 
