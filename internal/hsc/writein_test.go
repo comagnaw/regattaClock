@@ -174,3 +174,52 @@ func TestWriteInIDsNotReused(t *testing.T) {
 		t.Errorf("third = %d, want -3", c)
 	}
 }
+
+// A write-in placed, unplaced from the Draft tab, then deleted leaves
+// nothing in Unplaced - no empty crew - and a new write-in is the only
+// one waiting.
+func TestWriteInUnplacedThenDeleted(t *testing.T) {
+	f := writeInFile(t)
+	if err := f.Build(nil, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.Placed.Auto = false
+	id, _ := f.AddWriteIn(2, "Ridgeway", "K. Lake", "", nil)
+	if err := f.Place(0, Spot{Race: 2, Lane: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Unplace(Spot{Race: 2, Lane: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.RemoveWriteIn(id); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Placed.Unplaced) != 0 {
+		t.Fatalf("unplaced after delete = %+v, want none", f.Placed.Unplaced)
+	}
+	next, _ := f.AddWriteIn(2, "Ridgeway", "K. Lake", "", nil)
+	if len(f.Placed.Unplaced) != 1 || f.Placed.Unplaced[0].EntryID != next {
+		t.Errorf("unplaced = %+v, want only the new write-in", f.Placed.Unplaced)
+	}
+}
+
+// A draft saved with an empty crew in Unplaced (left by the old delete)
+// opens without it.
+func TestLoadDropsEmptyUnplaced(t *testing.T) {
+	f := writeInFile(t)
+	if err := f.Build(nil, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.Placed.Unplaced = []Lane{{}, {EntryID: 101, School: "Lakeside Crew"}}
+	path := t.TempDir() + "/d.hsc.json"
+	if err := f.SaveFile(path); err != nil {
+		t.Fatal(err)
+	}
+	g, err := LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Placed.Unplaced) != 1 || g.Placed.Unplaced[0].EntryID != 101 {
+		t.Errorf("unplaced = %+v, want the empty one dropped", g.Placed.Unplaced)
+	}
+}

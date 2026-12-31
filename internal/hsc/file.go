@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -312,6 +313,11 @@ func LoadFile(path string) (*File, error) {
 	}
 	if f.Settings.Seeds == nil {
 		f.Settings.Seeds = map[int]int{}
+	}
+	// Unplaced holds crews only. An empty one was left by deleting a
+	// write-in that was waiting there, before that was fixed; drop it.
+	if f.Placed != nil {
+		f.Placed.Unplaced = slices.DeleteFunc(f.Placed.Unplaced, func(l Lane) bool { return l.EntryID == 0 })
 	}
 	return &f, nil
 }
