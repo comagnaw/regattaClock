@@ -31,13 +31,13 @@ type editBar struct {
 	// raceTag and crewTag lead their rows; raceNote ends the race row
 	// with the advance rule, or a hint; crewNote is the crew row's hint.
 	raceTag, crewTag   *widget.Label
-	raceNote, crewNote *widget.Label
+	raceNote, crewNote *notice
 	raceButtons        *fyne.Container
 	crewButtons        *fyne.Container
 	rows               []*fyne.Container // laid out again as buttons show and hide
 	// renumbered says which rounds the last edit renumbered, until the next
 	// edit.
-	renumbered *widget.Label
+	renumbered *notice
 	race       []*widget.Button
 	lane       []*widget.Button // a crew's (or a placeholder's) lane: Move / Swap, Unplace
 	place      *widget.Button   // an empty lane: put an unplaced crew in it
@@ -67,10 +67,9 @@ func editTagWidth() float32 {
 func (v *hscView) newEditBar() *editBar {
 	e := &editBar{
 		raceTag: text.BoldLabel(common.HSCTagRace), crewTag: text.BoldLabel(common.HSCTagCrew),
-		raceNote: text.NoteTruncating(""), crewNote: text.NoteTruncating(""),
+		raceNote: newNotice(text.NoteTruncating, ""), crewNote: newNotice(text.NoteTruncating, ""),
 	}
-	e.renumbered = text.NoteWrapping("")
-	e.renumbered.Importance = widget.WarningImportance
+	e.renumbered = newNotice(text.NoteWrapping, "")
 	e.renumbered.Hide()
 	// Up and down are arrow buttons, so the race row fits the window; the
 	// ? help names them.
@@ -108,10 +107,10 @@ func (v *hscView) newEditBar() *editBar {
 	e.crewButtons = container.NewHBox(e.lane[0], e.lane[1], e.place, e.placeholder, e.marks, e.exh, e.scr)
 	tag := func(l *widget.Label) fyne.CanvasObject { return fixed(editTagWidth(), l) }
 	// The note takes what width the buttons leave, clipping if it must.
-	raceRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.raceTag), e.raceButtons), nil, e.raceNote)
-	crewRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.crewTag), e.crewButtons), nil, e.crewNote)
+	raceRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.raceTag), e.raceButtons), nil, e.raceNote.box)
+	crewRow := container.NewBorder(nil, nil, container.NewHBox(tag(e.crewTag), e.crewButtons), nil, e.crewNote.box)
 	e.rows = []*fyne.Container{e.raceButtons, e.crewButtons, raceRow.Objects[1].(*fyne.Container), crewRow.Objects[1].(*fyne.Container), raceRow, crewRow}
-	e.root = container.NewVBox(raceRow, crewRow, e.renumbered)
+	e.root = container.NewVBox(raceRow, crewRow, e.renumbered.box)
 	return e
 }
 
@@ -168,7 +167,6 @@ func (v *hscView) refreshEditBar() {
 	switch {
 	case race == nil:
 		e.raceTag.SetText(common.HSCTagRace)
-		e.raceNote.Importance = widget.MediumImportance
 		e.raceNote.SetText(common.HSCEditPickRace)
 		if v.filter.on() {
 			e.raceNote.SetText(common.HSCFilterMoveNote)
@@ -176,7 +174,6 @@ func (v *hscView) refreshEditBar() {
 	default:
 		e.raceTag.SetText(fmt.Sprintf("%s #%d", common.HSCTagRace, race.Number))
 		e.raceNote.SetText(raceRule(*race, v.draftRefs))
-		e.raceNote.Importance = widget.MediumImportance
 		// A hot dock takes the note's place: which race, and how close.
 		// The advance rule is on the card.
 		var warn []string
@@ -186,10 +183,8 @@ func (v *hscView) refreshEditBar() {
 			}
 		}
 		if len(warn) > 0 {
-			e.raceNote.SetText(strings.Join(warn, ";  "))
-			e.raceNote.Importance = widget.WarningImportance
+			e.raceNote.Warn(strings.Join(warn, ";  "))
 		}
-		e.raceNote.Refresh()
 	}
 	for _, b := range e.race {
 		enable(b, race != nil)
@@ -219,7 +214,11 @@ func (v *hscView) refreshEditBar() {
 		e.crewNote.SetText("")
 	default:
 		e.crewTag.SetText(common.HSCTagCrew + " " + fmt.Sprintf(common.HSCEditLaneFormat, lane))
-		e.crewNote.SetText(crewHotDockText(v.draft, race.Number, crew))
+		if t := crewHotDockText(v.draft, race.Number, crew); t != "" {
+			e.crewNote.Warn(t)
+		} else {
+			e.crewNote.SetText("")
+		}
 	}
 	for _, b := range e.lane {
 		enable(b, hasBoat)
@@ -345,7 +344,7 @@ func (v *hscView) showRenumbered(renames []hsc.Rename) {
 	if v.edit == nil {
 		return
 	}
-	v.edit.renumbered.SetText(renumberedText(renames))
+	v.edit.renumbered.Warn(renumberedText(renames))
 	if len(renames) == 0 {
 		v.edit.renumbered.Hide()
 	} else {
@@ -395,8 +394,8 @@ func (v *hscView) moveTo(n int) {
 	what := widget.NewRadioGroup(choices, nil)
 	what.Required = true
 	to := newRaceSelect(nil, nil)
-	warn := text.NoteWrapping("")
-	warn.Importance = widget.WarningImportance
+	warn := newNotice(text.NoteWrapping, "")
+	warn.Hide()
 	var befores []int
 	moving := func() []int {
 		if what.Selected == choices[0] {
@@ -405,11 +404,11 @@ func (v *hscView) moveTo(n int) {
 		return group
 	}
 	check := func() {
-		warn.SetText("")
+		warn.warnIf("")
 		if i := to.SelectedIndex(); i >= 0 {
 			if out, _, err := hsc.MovedRaces(races, moving(), befores[i]); err == nil {
 				if later, earlier := hsc.OutOfOrder(out, race.Class); later != "" {
-					warn.SetText(fmt.Sprintf(common.HSCMoveOrderWarning, race.Class, later, race.Class, earlier))
+					warn.warnIf(fmt.Sprintf(common.HSCMoveOrderWarning, race.Class, later, race.Class, earlier))
 				}
 			}
 		}
@@ -437,7 +436,7 @@ func (v *hscView) moveTo(n int) {
 	v.form(common.HSCMoveTo, []*widget.FormItem{
 		widget.NewFormItem(common.HSCMoveWhatLabel, what),
 		widget.NewFormItem(common.HSCMoveToLabel, to),
-		widget.NewFormItem("", warn),
+		widget.NewFormItem("", warn.box),
 	}, func() {
 		if i := to.SelectedIndex(); i >= 0 {
 			v.doMoveTo(moving(), befores[i])
@@ -525,7 +524,7 @@ func (v *hscView) doAddRace(n int, class, round string) {
 		return err
 	}, n+1, 0)
 	if v.edit != nil && v.draft != nil && isFinal(round) && feedsFinal(v.draft.Races, class) {
-		v.edit.renumbered.SetText(fmt.Sprintf(common.HSCFillNextFormat, n+1))
+		v.edit.renumbered.Warn(fmt.Sprintf(common.HSCFillNextFormat, n+1))
 		v.edit.renumbered.Show()
 	}
 }
@@ -567,10 +566,10 @@ func (v *hscView) labelFields(class, round, rule string, except int, withRule bo
 	classField := widget.NewSelectEntry(classChoices(events, races))
 	roundField := widget.NewSelectEntry(roundChoices(races, class, except))
 	ruleField := widget.NewSelectEntry(ruleChoices())
-	clash := text.NoteWrapping("")
-	clash.Importance = widget.WarningImportance
+	clash := newNotice(text.NoteWrapping, "")
+	clash.Hide()
 	update := func() {
-		clash.SetText(clashText(races, classField.Text, roundField.Text, except))
+		clash.warnIf(clashText(races, classField.Text, roundField.Text, except))
 		v.refit()
 	}
 	classField.SetText(class)
@@ -593,7 +592,7 @@ func (v *hscView) labelFields(class, round, rule string, except int, withRule bo
 	if withRule {
 		items = append(items, widget.NewFormItem(common.HSCRuleLabel, ruleField))
 	}
-	items = append(items, widget.NewFormItem("", clash))
+	items = append(items, widget.NewFormItem("", clash.box))
 	return items, func() (string, string, string) {
 		return classField.Text, chosenText(roundField.Text), chosenText(ruleField.Text)
 	}

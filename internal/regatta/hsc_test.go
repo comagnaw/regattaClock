@@ -1607,7 +1607,7 @@ func TestHSCRelabelFields(t *testing.T) {
 	items, read := v.labelFields("M-2x", "", "", 2, true)
 	class := items[0].Widget.(*widget.SelectEntry)
 	round := items[1].Widget.(*widget.SelectEntry)
-	clash := items[3].Widget.(*widget.Label)
+	clash := items[3].Widget.(*fyne.Container).Objects[0].(*widget.Label) // the notice's plain label carries its text
 	class.SetText("W-Jr-1x")
 	round.SetText("Heat 1")
 	if clash.Text != "W-Jr-1x already has Heat 1 (#1)." {
@@ -2975,7 +2975,7 @@ func TestHSCHotDock(t *testing.T) {
 	}
 	v.selectLane(1, 0)
 	// The other race by number, class and round; no advance rule beside it.
-	if want := fmt.Sprintf(common.HSCHotDockWithFormat, 2, raceName(v.draft, 2), 7); v.edit.raceNote.Text != want || v.edit.raceNote.Importance != widget.WarningImportance {
+	if want := fmt.Sprintf(common.HSCHotDockWithFormat, 2, raceName(v.draft, 2), 7); v.edit.raceNote.Text != want || !v.edit.raceNote.warn {
 		t.Errorf("edit bar = %q", v.edit.raceNote.Text)
 	}
 	// The crew that needs the hot dock - 11, not 12 in the same race - is
@@ -3403,7 +3403,7 @@ func TestHSCRecoveryWarning(t *testing.T) {
 	}
 	v.selectLane(3, 0)
 	want := fmt.Sprintf(common.HSCRecoveryBeforeFormat, 1, "W-1x Heat 1", 14, hsc.DefaultRecovery)
-	if !strings.Contains(v.edit.raceNote.Text, want) || v.edit.raceNote.Importance != widget.WarningImportance {
+	if !strings.Contains(v.edit.raceNote.Text, want) || !v.edit.raceNote.warn {
 		t.Errorf("race note = %q, want it to hold %q", v.edit.raceNote.Text, want)
 	}
 	v.settings.Recovery = 5

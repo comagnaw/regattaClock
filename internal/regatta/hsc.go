@@ -69,7 +69,7 @@ type hscView struct {
 	regattaID      *widget.Entry
 	downloadButton *widget.Button
 	checkButton    *widget.Button // Check RC for changes...
-	downloadStatus *widget.Label
+	downloadStatus *notice
 
 	// The draft file: the download, the settings and the placement. regatta
 	// and settings are the file's, edited in place and saved as they change.
@@ -79,8 +79,9 @@ type hscView struct {
 	// The draft bar, above the tabs: what is open, when it was saved, and
 	// whether it still follows the settings.
 	barName, barFile, barState *widget.Label
-	version                    *hsc.File   // the open version as saved: unsaved changes are the difference
-	rebuilt                    rebuildMark // the last rebuild, for the bar
+	barNames                   *fyne.Container // barName and barFile, laid out again as they change
+	version                    *hsc.File       // the open version as saved: unsaved changes are the difference
+	rebuilt                    rebuildMark     // the last rebuild, for the bar
 	regatta                    *hsc.Regatta
 	merged                     hsc.Regatta // the download with the write-ins, which regatta points at
 	regattaKey                 string      // the RC regatta id regatta and settings belong to
@@ -209,18 +210,31 @@ func (v *hscView) content() fyne.CanvasObject {
 func (v *hscView) draftBar() fyne.CanvasObject {
 	v.barName = text.BoldLabel("")
 	v.barFile = text.Note("")
-	v.barState = text.Note(common.HSCNoDraft)
+	// The state has a line of its own under the regatta and version, so a
+	// long one ("... rebuilt 09:34:03, no change") never runs under the
+	// buttons; past even that width it ends in an ellipsis.
+	v.barState = text.NoteTruncating(common.HSCNoDraft)
 	open := widget.NewButton(common.HSCOpenDraftButton, v.showOpen)
 	v.newButton = widget.NewButton(common.HSCNewButton, v.startNew)
 	v.saveButton = widget.NewButton(common.HSCSaveButton, v.saveDraft)
 	v.saveAsButton = widget.NewButton(common.HSCSaveAsButton, func() { v.saveAsDialog(nil) })
 	v.exportButton = widget.NewButton(common.HSCExportButton, v.export)
 	v.exportButton.Importance = widget.HighImportance
+	v.barNames = container.NewHBox(v.barName, v.barFile)
+	// The buttons sit centred beside the two lines, not stretched to them.
 	bar := container.NewBorder(nil, nil, nil,
-		container.NewHBox(open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton),
-		container.NewHBox(v.barName, v.barFile, v.barState))
+		container.NewCenter(container.NewHBox(open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton)),
+		tight(container.NewVBox(v.barNames, v.barState)))
 	v.applyPlaced() // nothing to save or export until a draft is open
 	return bar
+}
+
+// tight pulls a stack of labels together: each label pads itself top and
+// bottom, so trimming half that off both ends of the stack keeps two lines
+// close to one button's height.
+func tight(o fyne.CanvasObject) fyne.CanvasObject {
+	p := -theme.InnerPadding() / 2
+	return container.New(layout.NewCustomPaddedLayout(p, p, 0, 0), o)
 }
 
 // --- RegattaCentral tab -----------------------------------------------------
@@ -239,7 +253,7 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 	v.downloadButton.Importance = widget.HighImportance
 	v.checkButton = widget.NewButton(common.HSCCheckRC, v.checkRC)
 	v.checkButton.Disable() // until a draft is open
-	v.downloadStatus = text.Wrapping(common.HSCNothingDownloaded)
+	v.downloadStatus = newNotice(text.Wrapping, common.HSCNothingDownloaded)
 
 	v.folderLabel = text.Wrapping("")
 	v.refreshFolderLabel()
@@ -255,7 +269,7 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 		widget.NewForm(widget.NewFormItem(common.HSCRegattaIDLabel,
 			container.NewHBox(fixed(regattaIDWidth, v.regattaID), v.downloadButton))),
 		container.NewHBox(v.checkButton),
-		v.downloadStatus,
+		v.downloadStatus.box,
 	)
 	folder := container.NewVBox(
 		sectionHead(common.HSCDraftsFolderLabel),
@@ -359,7 +373,7 @@ func (v *hscView) checkSignIn() {
 		fyne.Do(func() {
 			if err != nil {
 				applog.Warn("RegattaCentral sign-in rejected", "component", "hsc", "error", err)
-				v.downloadStatus.SetText(fmt.Sprintf(common.HSCSignInFailedFormat, err))
+				v.downloadStatus.Warn(fmt.Sprintf(common.HSCSignInFailedFormat, err))
 				return
 			}
 			applog.Info("RegattaCentral sign-in accepted", "component", "hsc")
@@ -384,17 +398,17 @@ func (v *hscView) confirmSignOut() {
 func (v *hscView) download() {
 	id := strings.TrimSpace(v.regattaID.Text)
 	if id == "" {
-		v.downloadStatus.SetText(common.HSCNeedRegattaID)
+		v.downloadStatus.Warn(common.HSCNeedRegattaID)
 		return
 	}
 	sameDraft := v.file != nil && v.file.RegattaID == id
 	if !sameDraft && v.draftsFolder() == "" {
-		v.downloadStatus.SetText(common.HSCNeedDraftsFolder)
+		v.downloadStatus.Warn(common.HSCNeedDraftsFolder)
 		return
 	}
 	c, err := newHSCClient()
 	if err != nil {
-		v.downloadStatus.SetText(common.HSCNeedSignIn)
+		v.downloadStatus.Warn(common.HSCNeedSignIn)
 		return
 	}
 	// The regatta open already: its changes, for the HSC to review - one
@@ -408,7 +422,7 @@ func (v *hscView) download() {
 	failed := func(err error) {
 		applog.Warn("RegattaCentral download failed", "component", "hsc", "error", err)
 		user, _ := secretstore.Get(regattacentral.SecretService, regattacentral.KeyUsername)
-		v.downloadStatus.SetText(downloadErrorText(err, id, user))
+		v.downloadStatus.Warn(downloadErrorText(err, id, user))
 		v.downloadButton.Enable()
 	}
 	// First the overview, one request, for the HSC to confirm it is the
@@ -481,7 +495,7 @@ func (v *hscView) loaded(id string, reg hsc.Regatta) {
 	f, path, applied, err := draftForDownload(v.prefs, folder, id, reg, time.Now(), v.file, v.filePath)
 	if err != nil {
 		applog.Warn("HSC draft couldn't be opened", "component", "hsc", "error", err)
-		v.downloadStatus.SetText(v.openError(err))
+		v.downloadStatus.Warn(v.openError(err))
 		return
 	}
 	events, entries, scratched := regattaCounts(reg)
@@ -492,7 +506,11 @@ func (v *hscView) loaded(id string, reg hsc.Regatta) {
 		status += " " + common.HSCDownloadNotApplied
 	}
 	v.useDraft(f, path)
-	v.downloadStatus.SetText(status)
+	if applied {
+		v.downloadStatus.SetText(status)
+	} else {
+		v.downloadStatus.Warn(status)
+	}
 }
 
 // useDraft makes f, saved at path, the open draft and shows it on every tab.
@@ -605,6 +623,7 @@ func (v *hscView) refreshDraftStatus() {
 		name = common.HSCUntitled
 	}
 	v.barFile.SetText(name)
+	v.barNames.Refresh() // the name's width changed; move the version along
 	unsaved := v.unsavedChanges()
 	v.barState.SetText(draftBarState(v.file.Placed, v.file.Open != "", unsaved, v.rebuilt))
 	if v.saveButton != nil {

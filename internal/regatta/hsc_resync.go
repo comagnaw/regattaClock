@@ -30,7 +30,7 @@ func (v *hscView) checkRC() {
 	}
 	c, err := newHSCClient()
 	if err != nil {
-		v.downloadStatus.SetText(common.HSCNeedSignIn)
+		v.downloadStatus.Warn(common.HSCNeedSignIn)
 		return
 	}
 	id := v.file.RegattaID
@@ -52,7 +52,7 @@ func (v *hscView) checkRC() {
 			if err != nil {
 				applog.Warn("RegattaCentral re-sync download failed", "component", "hsc", "error", err)
 				user, _ := secretstore.Get(regattacentral.SecretService, regattacentral.KeyUsername)
-				v.downloadStatus.SetText(downloadErrorText(err, id, user))
+				v.downloadStatus.Warn(downloadErrorText(err, id, user))
 				return
 			}
 			changes := v.file.Changes(next)
