@@ -16,9 +16,14 @@ import (
 //	race 3  W-2x  301, 302
 //	race 4+ X-1 .. X-10, one crew each
 func mergeFile(t *testing.T, split string) *File {
+	return mergeFileOf(t, split, 2)
+}
+
+// mergeFileOf is mergeFile with w2x crews in its third event.
+func mergeFileOf(t *testing.T, split string, w2x int) *File {
 	t.Helper()
 	reg := Regatta{Name: "Merge", Date: fileTime, Events: []Event{
-		event(1, "W-1x", 5, 100), event(2, "M-1x", 1, 200), event(3, "W-2x", 2, 300),
+		event(1, "W-1x", 5, 100), event(2, "M-1x", 1, 200), event(3, "W-2x", w2x, 300),
 	}}
 	for i := 1; i <= 10; i++ {
 		reg.Events = append(reg.Events, event(3+i, fmt.Sprintf("X-%d", i), 1, 1000*i))
@@ -107,9 +112,9 @@ func TestMergeSplitNumberedFlight(t *testing.T) {
 	checkClean(t, f)
 }
 
-// With heats the straight Final becomes Heat 1 and Heat 2, and a Final
-// filled from them - everyone advancing - goes the recovery time after
-// Heat 2.
+// With heats the straight Final becomes Heat 1 and Heat 2, and one Final
+// for the whole field, filled as Fill From Heats does - Top 3 of each, so
+// six from 4 and 4 - goes the recovery time after Heat 2.
 func TestMergeSplitHeats(t *testing.T) {
 	f := mergeFile(t, SplitHeats)
 	if err := f.MergeSplit(1, 2, nil); err != nil {
@@ -123,7 +128,7 @@ func TestMergeSplitHeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, b := f.Placed.Races[0], f.Placed.Races[1]
-	if a.Flight != "Heat 1" || b.Flight != "Heat 2" || a.Progression != rule(3, roundFinal, false) || b.Progression != rule(2, roundFinal, false) {
+	if a.Flight != "Heat 1" || b.Flight != "Heat 2" || a.Progression != rule(3, roundFinal, false) || b.Progression != rule(3, roundFinal, false) {
 		t.Errorf("heats = %q %q / %q %q", a.Flight, a.Progression, b.Flight, b.Progression)
 	}
 	// 7 min centers: 60 min after Heat 2 (race 2) is race 11's slot.
@@ -137,8 +142,8 @@ func TestMergeSplitHeats(t *testing.T) {
 			lanes = append(lanes, ln.School+" "+ln.Info)
 		}
 	}
-	if len(lanes) != 5 {
-		t.Errorf("final lanes = %q, want all 5 W-1x crews' places", lanes)
+	if len(lanes) != 6 {
+		t.Errorf("final lanes = %q, want Top 3 of each heat", lanes)
 	}
 	if len(f.Placed.Races) != 13 {
 		t.Errorf("%d races, want 13", len(f.Placed.Races))
@@ -146,8 +151,8 @@ func TestMergeSplitHeats(t *testing.T) {
 	checkClean(t, f)
 
 	// Neither a heat nor a race of placeholders splits.
-	if _, err := f.PlanMerge(final.Number, 3); err != nil {
-		t.Errorf("a single into the Final's free lane: %v", err)
+	if _, err := f.PlanMerge(final.Number, 3); !errors.Is(err, ErrMergePlaceholders) {
+		t.Errorf("a single into the full Final: err = %v, want ErrMergePlaceholders", err)
 	}
 	g := mergeFile(t, SplitHeats)
 	if err := g.SetRaceLabel(1, "W-1x", "Heat 1", ""); err != nil {
@@ -169,4 +174,30 @@ func TestMergeSplitRefusesPlaceholders(t *testing.T) {
 	if _, err := f.PlanMerge(1, 3); !errors.Is(err, ErrMergePlaceholders) {
 		t.Errorf("err = %v, want ErrMergePlaceholders", err)
 	}
+}
+
+// Seven crews - 5 + 1 + 1 - make heats of 4 and 3: the heat of three sends
+// its Top 2, so the Final has five, lane 1 empty, as the reference has it.
+func TestMergeSplitSevenCrews(t *testing.T) {
+	f := mergeFileOf(t, SplitHeats, 1)
+	if err := f.MergeSplit(1, 2, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MergeSplit(1, 2, nil); err != nil {
+		t.Fatal(err)
+	}
+	a, b := f.Placed.Races[0], f.Placed.Races[1]
+	if a.Boats() != 4 || b.Boats() != 3 || a.Progression != rule(3, roundFinal, false) || b.Progression != rule(2, roundFinal, false) {
+		t.Errorf("heats = %d %q / %d %q", a.Boats(), a.Progression, b.Boats(), b.Progression)
+	}
+	var final Race
+	for _, r := range f.Placed.Races {
+		if r.Flight == roundFinal && r.Class == "W-1x" {
+			final = r
+		}
+	}
+	if n := placeholders(final); n != 5 || !final.Lanes[1].empty() {
+		t.Errorf("final: %d places, lane 1 %+v; want 5 and lane 1 empty", n, final.Lanes[1])
+	}
+	checkClean(t, f)
 }

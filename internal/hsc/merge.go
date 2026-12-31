@@ -27,8 +27,8 @@ import (
 //   - With flights the pair is labelled Flight 1 and Flight 2 (Flight N and
 //     N+1 when the race was Flight N, later flights of the event moving up
 //     one). With heats, the straight Final becomes Heat 1 and Heat 2, and
-//     each event with crews in both gets a new Final filled from them -
-//     Top 3 of each heat, everyone advancing in a heat of three or fewer -
+//     a new Final for the whole field is filled from them as Fill From
+//     Heats does - Top 3 of each, one fewer from a heat of three or fewer -
 //     placed the recovery time after the heats.
 
 // MergePlan is what merging two races will do, for the HSC to see first.
@@ -261,35 +261,20 @@ func (f *File) MergeSplit(into, from int, list *schools.List) error {
 	if !p.Final {
 		return nil
 	}
-	return f.finalsAfter(first, second, eventOf, list)
+	return f.finalAfter(first, second, class, list)
 }
 
-// finalsAfter adds, for each event with crews in both heats a and b, a
-// Final filled from them - everyone advancing up to Top 3 - placed the
-// recovery time after heat b, else at the end of the day.
-func (f *File) finalsAfter(a, b int, eventOf map[int]Event, list *schools.List) error {
-	// Each event's racing crews in each heat.
-	in := func(n int) map[int]int {
-		out := map[int]int{}
-		for _, l := range f.Placed.Races[n-1].Lanes[1:] {
-			if l.EntryID != 0 && racing(l) && !l.Exhibition {
-				out[eventOf[l.EntryID].ID]++
-			}
-		}
-		return out
+// finalAfter adds the Final heats a and b feed - one, for the whole
+// merged field, as they raced - filled by FillFromRaces, the reference's
+// rule: Top 3 of each heat, one fewer from a heat of three or fewer (two
+// heats of 4 and 3 send 3 and 2, lane 1 empty). It goes the recovery time
+// after heat b, else at the end of the day.
+func (f *File) finalAfter(a, b int, class string, list *schools.List) error {
+	n, err := f.AddRace(f.recoveryAfter(b, list), class, roundFinal)
+	if err != nil {
+		return err
 	}
-	ea, eb := in(a), in(b)
-	for _, ev := range f.Entries().Events {
-		if ea[ev.ID] == 0 || eb[ev.ID] == 0 {
-			continue
-		}
-		n, err := f.AddRace(f.recoveryAfter(b, list), ev.Class, roundFinal)
-		if err != nil {
-			return err
-		}
-		f.fillAll(n, a, b, min(ea[ev.ID], 3), min(eb[ev.ID], 3))
-	}
-	return nil
+	return f.FillFromRaces(n, []int{a, b})
 }
 
 // recoveryAfter is the race a later round goes after: the last race that
@@ -311,30 +296,6 @@ func (f *File) recoveryAfter(n int, list *schools.List) int {
 		}
 	}
 	return len(f.Placed.Races)
-}
-
-// fillAll writes the placeholders of race target, a Final, from heats a
-// and b (a before b) in the reference's two-heat lanes, as FillFromRaces
-// does - but with every crew of the event advancing, up to Top 3: na and
-// nb of them. A Final made by splitting a straight Final keeps every crew
-// that was in it. Each heat's advance rule is set to match.
-func (f *File) fillAll(target, a, b, na, nb int) {
-	t := &f.Placed.Races[target-1]
-	p := twoToFinal(roundHeat)
-	srcs := []int{a, b}
-	advance := map[int]int{a: na, b: nb}
-	slot := heatSlots(p, srcs, advance, 3)
-	for i, s := range p {
-		n := slot[s.race-1]
-		if s.place == 0 || s.place > advance[n] {
-			t.Lanes[i+1] = Lane{}
-			continue
-		}
-		t.Lanes[i+1] = Lane{School: ordinal(s.place), Info: f.raceLabel(n), Placeholder: true}
-	}
-	for _, n := range srcs {
-		f.Placed.Races[n-1].Progression = rule(advance[n], roundFinal, false)
-	}
 }
 
 // pairRound is the round base the two races of a split are labelled with.

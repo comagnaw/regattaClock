@@ -287,7 +287,7 @@ const (
 	HSCMergeSplitFormat      = "%d crews won't fit in one race. They'll be dealt into #%d and a new race straight after it, %d and %d, as two %s; the event with the most crews keeps the centre lanes."
 	HSCMergeFlights          = "flights"
 	HSCMergeHeats            = "heats"
-	HSCMergeFinalFormat      = " A Final filled from the two heats, everyone advancing, is added %d minutes after them."
+	HSCMergeFinalFormat      = " A Final for the whole field, filled from the two heats as Fill From Heats does (Top 3 of each), is added %d minutes after them."
 	HSCMergeSplitRoundNote   = "These crews need two races, and only a flight or a straight Final can be split into two."
 	HSCMergeSplitPlacesNote  = "These crews need two races, and a race of progression placeholders can't be split."
 	HSCBoatLabel             = "Crew"

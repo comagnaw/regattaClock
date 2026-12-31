@@ -3839,7 +3839,7 @@ func TestHSCMergeOverflow(t *testing.T) {
 		}
 		wantRaces := []string{"W-1x Flight 1 4", "W-1x Flight 2 4"}
 		if heats {
-			wantRaces = []string{"W-1x Heat 1 4", "W-1x Heat 2 4", "W-1x Final 5"}
+			wantRaces = []string{"W-1x Heat 1 4", "W-1x Heat 2 4", "W-1x Final 6"}
 		}
 		if !reflect.DeepEqual(got, wantRaces) {
 			t.Errorf("heats %v: races = %q, want %q", heats, got, wantRaces)

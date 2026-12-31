@@ -621,11 +621,15 @@ the same HSC window.
      - **Labels are automatic.** With flights, the pair is Flight 1 and
        Flight 2; splitting Flight N makes it N and N+1, and the event's
        later flights move up one. With heats, a straight Final becomes
-       Heat 1 and Heat 2, and each event with crews in both heats gets a
-       new **Final**. Its lanes are placeholders from the heats in the
-       reference's two-heat lanes, with every crew advancing up to Top 3,
-       and it goes in the first slot the **Recovery** time after Heat 2, or
-       else at the end of the day.
+       Heat 1 and Heat 2, plus one new **Final** for the whole field, as it
+       raced in the heats, so merged-in crews can reach it too. It is
+       filled as **Fill From Heats…** fills one, by the reference: Top 3
+       of each heat (4 + 4 crews make a Final of six), one fewer from a
+       heat of three or fewer (4 + 3 make a Final of five, lane 1 empty).
+       It goes in the first slot the **Recovery** time after Heat 2, or
+       else at the end of the day. (The first build gave the home event a
+       Final of its own crews only, five from 4 + 4; corrected after
+       testing, 2026-12-31.)
      - **Refused** for a heat, semi or Petite Final (splitting one changes
        the whole progression; Re-deal Event handles that), and for a race
        holding progression placeholders. The note under the picker says
@@ -636,7 +640,7 @@ the same HSC window.
      target event's flights with the newcomers, and re-planning an
      overflowing straight Final by the progression reference for the
      combined count. Only the race picked and one new race take part, and
-     only the events split across the two heats get a Final.
+     the two heats feed one Final.
 
      *Still open:*
      - **Lighter manual tools**, for the cases the app shouldn't guess:
