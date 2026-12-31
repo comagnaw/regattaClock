@@ -3895,3 +3895,41 @@ func TestHSCRedealMergedRace(t *testing.T) {
 		t.Errorf("race has %d crews, %d unplaced; want the write-in in", race.Boats(), len(v.file.Placed.Unplaced))
 	}
 }
+
+// The Small Races chip lists races of two crews up to the Small race size
+// on Format & Times: 3 if blank, and 1 turns it off.
+func TestHSCSmallRacesChip(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	entries := func(event, n, base int) []hsc.Entry {
+		var out []hsc.Entry
+		for i := 1; i <= n; i++ {
+			out = append(out, hsc.Entry{ID: base + i, EventID: event, School: fmt.Sprintf("School %d", i), Stroke: fmt.Sprintf("R. Rower%d", i)})
+		}
+		return out
+	}
+	v.loaded("994", hsc.Regatta{Name: "Small", Events: []hsc.Event{
+		{ID: 1, Class: "W-1x", Entries: entries(1, 2, 100)},
+		{ID: 2, Class: "M-1x", Entries: entries(2, 3, 200)},
+		{ID: 3, Class: "W-2x", Entries: entries(3, 5, 300)},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	if w := warningFor(v.draftBand.warns, common.HSCNoteSmallRaces); w == nil || !reflect.DeepEqual(w.races, []int{1, 2}) {
+		t.Errorf("blank (3): chip = %+v, want races 1 and 2", w)
+	}
+	v.smallRace.SetText("2")
+	v.preview() // the Draft tab redraws when shown
+	if v.settings.SmallRace != 2 {
+		t.Errorf("setting = %d, want 2", v.settings.SmallRace)
+	}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteSmallRaces); w == nil || !reflect.DeepEqual(w.races, []int{1}) {
+		t.Errorf("2: chip = %+v, want race 1", w)
+	}
+	v.smallRace.SetText("1")
+	v.preview() // the Draft tab redraws when shown
+	if w := warningFor(v.draftBand.warns, common.HSCNoteSmallRaces); w != nil {
+		t.Errorf("1: chip = %+v, want none", w)
+	}
+}

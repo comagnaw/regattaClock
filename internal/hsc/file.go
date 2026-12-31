@@ -182,6 +182,9 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		if r := d.Races[i]; r.Boats() == 1 && !r.hasPlaceholder() {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, r.Number)
 		}
+		if r := d.Races[i]; r.Boats() >= 2 && r.Boats() <= f.Settings.SmallRaceMax() && !r.hasPlaceholder() {
+			d.Notes.SmallRaces = append(d.Notes.SmallRaces, r.Number)
+		}
 		if len(d.Races[i].SideBySide()) > 0 {
 			d.Notes.SideBySide = append(d.Notes.SideBySide, d.Races[i].Number)
 		}

@@ -463,7 +463,12 @@ the same HSC window.
        race keeps its class, and each merged-in boat prints its own class
        in its info row ("M-2x", "2 M-2x EXH"), which the app's reader takes
        as that boat's event. The same applies to any boat moved into
-       another event's race;
+       another event's race. *Built (author, 2026-12-31):* the Draft
+       tab's **Small Races** chip lists first-round races of two crews up
+       to the **Small race** size under Accommodations on Format & Times
+       (3 if blank; 1 turns it off), as prompts to merge. Neither VASRA
+       reference sets a minimum field. One-boat races keep their own chip,
+       and a merged race counts all its crews;
      - reorder races, and add or remove a race;
      - re-deal one event from its current seeds;
      - breaks and center changes, as on Format & Times today.

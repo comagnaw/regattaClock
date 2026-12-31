@@ -56,6 +56,10 @@ type Settings struct {
 	// Recovery is the least time, in minutes, between a round and the round
 	// it feeds; 0 uses DefaultRecovery.
 	Recovery int `json:"recovery,omitempty"`
+	// SmallRace is the most crews a first-round race can hold and still be
+	// listed as small - worth merging, as RDs merge two-boat events into
+	// another class's race; 0 uses DefaultSmallRace, 1 lists none.
+	SmallRace int `json:"smallRace,omitempty"`
 	// WriteIns are entries the HSC made by hand (writein.go), joined to
 	// their events whenever the draft is made.
 	WriteIns []WriteIn `json:"writeIns,omitempty"`
@@ -72,6 +76,19 @@ func (s Settings) RecoveryMinutes() int {
 		return DefaultRecovery
 	}
 	return s.Recovery
+}
+
+// DefaultSmallRace is the most crews a race listed as small holds when
+// Settings.SmallRace is blank.
+const DefaultSmallRace = 3
+
+// SmallRaceMax is the small-race size in force: SmallRace, or
+// DefaultSmallRace.
+func (s Settings) SmallRaceMax() int {
+	if s.SmallRace <= 0 {
+		return DefaultSmallRace
+	}
+	return s.SmallRace
 }
 
 // Gap is a break, or a center change, after a race.
