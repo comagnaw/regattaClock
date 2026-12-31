@@ -3981,8 +3981,11 @@ func TestHSCMergeIntoSameBoat(t *testing.T) {
 	if _, nums, first := mergeChoices(races, 3, false); !reflect.DeepEqual(nums, []int{4}) || first != 0 {
 		t.Errorf("same kind from #3 = %v (first %d), want [4]", nums, first)
 	}
-	if _, nums, first := mergeChoices(races, 4, true); !reflect.DeepEqual(nums, []int{1, 2, 3, 5}) || first != 2 {
-		t.Errorf("every race from #4 = %v (first %d), want [1 2 3 5] offering #3", nums, first)
+	if _, nums, first := mergeChoices(races, 4, true); !reflect.DeepEqual(nums, []int{2, 3}) || first != 1 {
+		t.Errorf("every M race from #4 = %v (first %d), want [2 3] offering #3", nums, first)
+	}
+	if !sameGender("W-1x", "W-8+") || sameGender("W-1x", "M-8+") || !sameGender("Exhibition", "M-1x") {
+		t.Error("sameGender")
 	}
 
 	r := openHSC(t, &fakeRC{})
@@ -4016,20 +4019,20 @@ func TestHSCMergeIntoSameBoat(t *testing.T) {
 	v.mergeInto(num("M-1x"))
 	pick := dialogWidgets[*raceSelect](t, v)[0]
 	all := dialogWidgets[*widget.Check](t, v)[0]
-	if len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "M-N-1x") || all.Checked || all.Text != fmt.Sprintf(common.HSCMergeAllRacesFormat, "M 1x") {
+	if len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "M-N-1x") || all.Checked || all.Text != fmt.Sprintf(common.HSCMergeAllGenderFormat, "M", "M 1x") {
 		t.Errorf("M 1x race: options %q, tick %v %q", pick.Options, all.Checked, all.Text)
 	}
 	all.SetChecked(true)
-	if len(pick.Options) != 4 {
-		t.Errorf("every race: options %q, want 4", pick.Options)
+	if len(pick.Options) != 2 || strings.Contains(strings.Join(pick.Options, " "), "W-") {
+		t.Errorf("every M race: options %q, want M-2x and M-N-1x", pick.Options)
 	}
 	test.Tap(dialogButton(t, v, common.CancelButtonText))
 
 	v.mergeInto(num("W-8+")) // no other W 8+
 	pick = dialogWidgets[*raceSelect](t, v)[0]
 	all = dialogWidgets[*widget.Check](t, v)[0]
-	if !all.Checked || len(pick.Options) != 4 {
-		t.Errorf("8+ with none of its kind: tick %v, options %q; want every race", all.Checked, pick.Options)
+	if !all.Checked || len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "W-1x") {
+		t.Errorf("8+ with none of its kind: tick %v, options %q; want every W race", all.Checked, pick.Options)
 	}
 	test.Tap(dialogButton(t, v, common.CancelButtonText))
 

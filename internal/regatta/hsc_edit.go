@@ -634,8 +634,11 @@ func (v *hscView) mergeInto(n int) {
 		pick.SetSelectedIndex(first)
 	}
 	label := common.HSCMergeAllRaces
-	if b := kindOf(v.draft.Races[n-1].Class); b != "" {
-		label = fmt.Sprintf(common.HSCMergeAllRacesFormat, b)
+	class := v.draft.Races[n-1].Class
+	if g, k := genderOf(class), kindOf(class); g != "" && k != "" {
+		label = fmt.Sprintf(common.HSCMergeAllGenderFormat, g, k)
+	} else if k != "" {
+		label = fmt.Sprintf(common.HSCMergeAllRacesFormat, k)
 	}
 	all := widget.NewCheck(label, list)
 	if _, same, _ := mergeChoices(v.draft.Races, n, false); len(same) == 0 {

@@ -650,7 +650,8 @@ the same HSC window.
        question of whether a merged-in crew takes a heat's advancing places.
      - *Later (author, 2026-12-31):* the picker also matches **gender**
        (W 1x with W 1x, never M 1x): a men's and a women's event are not
-       merged. Merging a **heat** away asks for confirmation first, since
+       merged, and the **all races** tick box shows every race of that
+       gender, never the other. Merging a **heat** away asks for confirmation first, since
        it is usually a Final that merges, into another Final or a heat;
        it is allowed, not refused.
 

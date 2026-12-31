@@ -618,7 +618,7 @@ func mergeChoices(races []hsc.Race, n int, all bool) (titles []string, nums []in
 	every, everyNums, _ := raceChoices(races, n)
 	class := races[n-1].Class
 	for i, m := range everyNums {
-		if all || sameKind(class, races[m-1].Class) {
+		if other := races[m-1].Class; sameKind(class, other) || all && sameGender(class, other) {
 			titles, nums = append(titles, every[i]), append(nums, m)
 		}
 	}
@@ -646,6 +646,35 @@ func sameKind(a, b string) bool {
 		}
 	}
 	return false
+}
+
+// sameGender reports whether classes a and b share a gender: a men's and
+// a women's event are never merged, whatever their boats. A class with no
+// gender (no "W-" or "M-") matches any.
+func sameGender(a, b string) bool {
+	_, ag, _ := classParts(a)
+	_, bg, _ := classParts(b)
+	if !slices.ContainsFunc(ag, notEmpty) || !slices.ContainsFunc(bg, notEmpty) {
+		return true
+	}
+	for _, x := range ag {
+		for _, y := range bg {
+			if x != "" && strings.EqualFold(x, y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func notEmpty(s string) bool { return s != "" }
+
+// genderOf is a class's gender, "W" for "W-Jr-1x"; "" when it has none.
+func genderOf(class string) string {
+	if _, gs, _ := classParts(class); len(gs) > 0 {
+		return gs[0]
+	}
+	return ""
 }
 
 // kindOf is a class's gender and boat size, "W 1x" for "W-Jr-1x"; "" when
