@@ -18,6 +18,7 @@ const (
 	roundSemi   = "Semi Final"
 	roundFinal  = "Final"
 	roundPetite = "Petite Final"
+	roundFlight = "Flight"
 )
 
 // maxProgression is the largest event the reference covers.

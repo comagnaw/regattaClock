@@ -602,38 +602,47 @@ the same HSC window.
      an edit the draft is saved, and the race (and crew) stay chosen and
      in view; breaks and center changes follow the races they sit
      between.
-   - *Parked (author, 2026-12-24): merging more crews than one race holds.*
-     Today **Merge Into…** refuses when the chosen race's crews won't fit
-     in the target race's free lanes; that protection stays for now. When
-     an RD merges two races whose crews add up to more than six (at most
-     twelve, so always two races), they want the combined field split.
+   - *Built (author, 2026-12-31): merging more crews than one race holds.*
+     **Merge Into…** now says under the race picked what the merge will do.
+     When the crews fit, it's an ordinary merge, as before. When they don't
+     (at most twelve, so always two races), it deals them into the race
+     picked and a new race straight after it (`hsc.MergeSplit`). The
+     author's case: three events of 5, 1 and 2 crews, merged into two races
+     of 4.
+     - **Balanced:** the two races' crew counts differ by one at most.
+     - **The home event** is the one with the most crews in the two races.
+       The pair carries its class, and its crews are dealt as Build deals
+       an event (ranked, then the draw, in a snake across the two races),
+       so they hold the centre lanes.
+     - **Merged-in crews take the outer lanes:** 2 and 5, then 1 and 6,
+       never 3 or 4 while the home event has crews for them. Each merged-in
+       event goes whole into the race with more room, largest first, and
+       is split only when neither race has room for it.
+     - **Labels are automatic.** With flights, the pair is Flight 1 and
+       Flight 2; splitting Flight N makes it N and N+1, and the event's
+       later flights move up one. With heats, a straight Final becomes
+       Heat 1 and Heat 2, plus one new **Final** for the whole field, as it
+       raced in the heats, so merged-in crews can reach it too. It is
+       filled as **Fill From Heats…** fills one, by the reference: Top 3
+       of each heat (4 + 4 crews make a Final of six), one fewer from a
+       heat of three or fewer (4 + 3 make a Final of five, lane 1 empty).
+       It goes in the first slot the **Recovery** time after Heat 2, or
+       else at the end of the day. (The first build gave the home event a
+       Final of its own crews only, five from 4 + 4; corrected after
+       testing, 2026-12-31.)
+     - **Refused** for a heat, semi or Petite Final (splitting one changes
+       the whole progression; Re-deal Event handles that), and for a race
+       holding progression placeholders. The note under the picker says
+       why, in amber.
+     - **Undo** is Merge Into the other way, as for any merge.
 
-     *Decided so far:*
-     - **Re-deal** the combined field by the Build rule (seeded crews first,
-       spread across the races, centre lanes first; then the unseeded in
-       RC's order), rather than keeping the target race's crews and sending
-       only the overflow on.
-     - **The target event's seeds come first:** at each seed rank its crew
-       is placed before the merged-in event's.
-     - **Re-deal all of the target event's flights** with the newcomers,
-       not just the target race and one new race, so the event stays
-       balanced.
-     - **No Undo** for now.
+     This replaces two of the 2026-12-24 notes: re-dealing *all* of the
+     target event's flights with the newcomers, and re-planning an
+     overflowing straight Final by the progression reference for the
+     combined count. Only the race picked and one new race take part, and
+     the two heats feed one Final.
 
      *Still open:*
-     - **A straight Final that overflows:** the author's answer reads as
-       "it becomes heats with a Final added after them", that is, the
-       event is re-planned by the progression reference for the combined
-       count (7–12 crews: two heats feeding a Final, plus a Petite Final
-       when used). To confirm.
-     - **An event racing heats:** merging into a heat ripples through the
-       whole progression. The heat's printed rule ("Top 3 to Final")
-       doesn't apply to the merged-in crews, whose race is their final;
-       splitting the heat makes another heat, which changes the rule (three
-       heats send the top two) and the Final's and Petite Final's
-       placeholder lanes; and the re-deal moves seeded crews between heats.
-       Either refuse it, or re-plan the target event as above with the
-       merged-in crews racing in its heats. To decide.
      - **Lighter manual tools**, for the cases the app shouldn't guess:
        **Add Race After…** and **Move / Swap…** already let the HSC build a
        race by hand, one crew at a time by typed race and lane. Proposed:

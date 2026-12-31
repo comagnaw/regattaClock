@@ -3778,3 +3778,74 @@ func TestHSCFormatChangedChip(t *testing.T) {
 		t.Fatalf("format changed chip = %+v", v.draftBand.warns)
 	}
 }
+
+// Merge Into says first whether the crews fit; when they don't, OK deals
+// them into the race and a new one after it, and the note says so - with
+// heats, a Final too.
+func TestHSCMergeOverflow(t *testing.T) {
+	for _, heats := range []bool{false, true} {
+		r := openHSC(t, &fakeRC{})
+		v := r.heatSheet
+		entries := func(event, n, base int, school string) []hsc.Entry {
+			var out []hsc.Entry
+			for i := 1; i <= n; i++ {
+				out = append(out, hsc.Entry{ID: base + i, EventID: event, School: fmt.Sprintf("%s %d", school, i), Stroke: fmt.Sprintf("R. Rower%d", i)})
+			}
+			return out
+		}
+		v.loaded("996", hsc.Regatta{Name: "Merging", Events: []hsc.Event{
+			{ID: 1, Class: "W-1x", Entries: entries(1, 5, 100, "Lakeside")},
+			{ID: 2, Class: "M-1x", Entries: entries(2, 1, 200, "Hillview")},
+			{ID: 3, Class: "W-2x", Entries: entries(3, 2, 300, "Riverside")},
+		}})
+		split := common.HSCFlights
+		if heats {
+			split = common.HSCHeats
+		}
+		v.split.SetSelected(split)
+		v.firstStart.SetText("08:00")
+		v.tabs.SelectIndex(3)
+
+		note := newNotice(widget.NewLabel, "")
+		p, err := v.file.PlanMerge(1, 2)
+		v.showMergePlan(note, p, err, 1)
+		if note.warn || note.Text != fmt.Sprintf(common.HSCMergeFitsFormat, 6, 1) {
+			t.Errorf("heats %v: 5+1 note = %q (amber %v)", heats, note.Text, note.warn)
+		}
+		v.doMerge(2, 1)
+		p, err = v.file.PlanMerge(1, 2)
+		v.showMergePlan(note, p, err, 1)
+		kind := common.HSCMergeFlights
+		if heats {
+			kind = common.HSCMergeHeats
+		}
+		want := fmt.Sprintf(common.HSCMergeSplitFormat, 8, 1, 4, 4, kind)
+		if heats {
+			want += fmt.Sprintf(common.HSCMergeFinalFormat, 60)
+		}
+		if !note.warn || note.Text != want {
+			t.Errorf("heats %v: overflow note = %q (amber %v)\nwant %q", heats, note.Text, note.warn, want)
+		}
+		v.doMerge(2, 1)
+		var got []string
+		for _, race := range v.file.Placed.Races {
+			n := race.Boats()
+			for _, l := range race.Lanes[1:] {
+				if l.Placeholder {
+					n++
+				}
+			}
+			got = append(got, fmt.Sprintf("%s %s %d", race.Class, race.Flight, n))
+		}
+		wantRaces := []string{"W-1x Flight 1 4", "W-1x Flight 2 4"}
+		if heats {
+			wantRaces = []string{"W-1x Heat 1 4", "W-1x Heat 2 4", "W-1x Final 6"}
+		}
+		if !reflect.DeepEqual(got, wantRaces) {
+			t.Errorf("heats %v: races = %q, want %q", heats, got, wantRaces)
+		}
+		if v.draftRaceNum != 1 {
+			t.Errorf("heats %v: chosen race = %d, want the first of the pair", heats, v.draftRaceNum)
+		}
+	}
+}
