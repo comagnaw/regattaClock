@@ -606,6 +606,55 @@ func raceChoices(races []hsc.Race, n int) (titles []string, nums []int, first in
 	return titles, nums, first
 }
 
+// mergeChoices lists the races race n can merge into, titled as the
+// running list titles them: with all false, only those of its boat size
+// (1x, 4+, ...) whatever their gender or level - an RD merges singles into
+// singles. first is the one to offer: the nearest before n, else the
+// nearest after.
+func mergeChoices(races []hsc.Race, n int, all bool) (titles []string, nums []int, first int) {
+	if n < 1 || n > len(races) {
+		return nil, nil, 0
+	}
+	every, everyNums, _ := raceChoices(races, n)
+	class := races[n-1].Class
+	for i, m := range everyNums {
+		if all || sameBoat(class, races[m-1].Class) {
+			titles, nums = append(titles, every[i]), append(nums, m)
+		}
+	}
+	first = 0
+	for i, m := range nums {
+		if m < n {
+			first = i // the last before n
+		}
+	}
+	return titles, nums, first
+}
+
+// sameBoat reports whether classes a and b share a boat size ("W-1x" and
+// "M-Jr-1x" do); a class of several events ("W-1x & M-1x") shares any of
+// theirs.
+func sameBoat(a, b string) bool {
+	_, _, as := classParts(a)
+	_, _, bs := classParts(b)
+	for _, x := range as {
+		for _, y := range bs {
+			if x != "" && strings.EqualFold(x, y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// boatOf is a class's boat size, "1x" for "W-Jr-1x"; "" when it has none.
+func boatOf(class string) string {
+	if _, _, bs := classParts(class); len(bs) > 0 {
+		return bs[0]
+	}
+	return ""
+}
+
 // fillChoices lists the races before race n that a later round can fill
 // from - heats and semi-finals, and races of n's class - titled as the
 // running list titles them. ticked are those to start ticked: n's class's

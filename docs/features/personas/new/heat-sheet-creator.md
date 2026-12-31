@@ -641,6 +641,13 @@ the same HSC window.
        holding progression placeholders. The note under the picker says
        why, in amber.
      - **Undo** is Merge Into the other way, as for any merge.
+     - *Later (author, 2026-12-31):* the race picker lists races of the
+       chosen race's boat size (1x with 1x, any gender or level) and an
+       **all races** tick box shows the rest, because RDs nearly always
+       merge within a boat size. With none of its size, every race shows.
+       Merging into a whole event (its races dealt into by the app) was
+       considered and left for later; merging into heats raises the open
+       question of whether a merged-in crew takes a heat's advancing places.
 
      This replaces two of the 2026-12-24 notes: re-dealing *all* of the
      target event's flights with the newcomers, and re-planning an

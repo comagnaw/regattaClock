@@ -3933,3 +3933,56 @@ func TestHSCSmallRacesChip(t *testing.T) {
 		t.Errorf("1: chip = %+v, want none", w)
 	}
 }
+
+// Merge Into lists races of the chosen race's boat size, any gender or
+// level; the tick box shows every race. A race with no other of its size
+// starts with every race shown.
+func TestHSCMergeIntoSameBoat(t *testing.T) {
+	if !sameBoat("W-1x", "M-Jr-1x") || sameBoat("W-1x", "W-2x") || !sameBoat("W-1x & M-2x", "M-N-2x") || sameBoat("Exhibition", "W-1x") {
+		t.Error("sameBoat")
+	}
+	races := []hsc.Race{{Number: 1, Class: "W-1x"}, {Number: 2, Class: "M-2x"}, {Number: 3, Class: "M-Jr-1x"}, {Number: 4, Class: "W-N-1x"}, {Number: 5, Class: "W-8+"}}
+	if _, nums, first := mergeChoices(races, 3, false); !reflect.DeepEqual(nums, []int{1, 4}) || first != 0 {
+		t.Errorf("same size from #3 = %v (first %d), want [1 4] offering #1", nums, first)
+	}
+	if _, nums, first := mergeChoices(races, 4, true); !reflect.DeepEqual(nums, []int{1, 2, 3, 5}) || first != 2 {
+		t.Errorf("every race from #4 = %v (first %d), want [1 2 3 5] offering #3", nums, first)
+	}
+
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	entries := func(event, n, base int) []hsc.Entry {
+		var out []hsc.Entry
+		for i := 1; i <= n; i++ {
+			out = append(out, hsc.Entry{ID: base + i, EventID: event, School: fmt.Sprintf("School %d", i), Stroke: fmt.Sprintf("R. Rower%d", i)})
+		}
+		return out
+	}
+	v.loaded("993", hsc.Regatta{Name: "Sizes", Events: []hsc.Event{
+		{ID: 1, Class: "W-1x", Entries: entries(1, 2, 100)},
+		{ID: 2, Class: "M-2x", Entries: entries(2, 2, 200)},
+		{ID: 3, Class: "M-1x", Entries: entries(3, 2, 300)},
+		{ID: 4, Class: "W-8+", Entries: entries(4, 2, 400)},
+	}})
+	v.split.SetSelected(common.HSCFlights)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	v.mergeInto(3) // M-1x
+	pick := dialogWidgets[*raceSelect](t, v)[0]
+	all := dialogWidgets[*widget.Check](t, v)[0]
+	if len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "W-1x") || all.Checked || all.Text != fmt.Sprintf(common.HSCMergeAllRacesFormat, "1x") {
+		t.Errorf("1x race: options %q, tick %v %q", pick.Options, all.Checked, all.Text)
+	}
+	all.SetChecked(true)
+	if len(pick.Options) != 3 || pick.SelectedIndex() != 1 {
+		t.Errorf("every race: options %q, chosen %d; want 3, offering #2", pick.Options, pick.SelectedIndex())
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+
+	v.mergeInto(4) // W-8+: no other 8+
+	pick = dialogWidgets[*raceSelect](t, v)[0]
+	all = dialogWidgets[*widget.Check](t, v)[0]
+	if !all.Checked || len(pick.Options) != 3 {
+		t.Errorf("8+ with none of its size: tick %v, options %q; want every race", all.Checked, pick.Options)
+	}
+}
