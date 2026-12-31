@@ -482,7 +482,8 @@ the same HSC window.
      - **Seeds stay editable after the draft is built.** A changed seed
        prints in the boat's info row but moves nothing. **Re-deal Event**
        places one event again from its seeds when that's wanted, leaving
-       the rest of the draft alone; a merged race is re-arranged by hand.
+       the rest of the draft alone. In a merged race it asks which event,
+       and only that event moves (below).
 
      Click actions first (choose a boat, then **Move to…** or **Swap
      with…**); drag-and-drop only if the Fyne spike below shows it's worth
@@ -641,6 +642,21 @@ the same HSC window.
      overflowing straight Final by the progression reference for the
      combined count. Only the race picked and one new race take part, and
      the two heats feed one Final.
+
+     *Built (author, 2026-12-31): Re-deal Event in a merged race.* It used
+     to refuse any event with a race shared with another event, which left
+     a write-in for a merged event with no way in but **Place…**. Now:
+     - **It asks which event** when the race holds more than one, offering
+       first the one with a crew waiting to be placed (a write-in).
+     - **The other events' crews stay put.** The chosen event's crews, and
+       its waiting ones, are dealt over the lanes left, ranked and then by
+       the draw in a snake across its races. In a race carrying its class
+       they take the centre first; merged into another event's race, the
+       outer lanes (2 and 5, then 1 and 6), as Merge Into places them.
+     - **No lane left** (a full merged race and a write-in): when the event
+       races in that one race, the race is split in two exactly as Merge
+       Into splits crews that don't fit (balanced, flights or heats and a
+       Final). With more than one race, Re-deal is refused with a message.
 
      *Still open:*
      - **Lighter manual tools**, for the cases the app shouldn't guess:
