@@ -1184,13 +1184,15 @@ func warningFor(warns []draftWarning, key string) *draftWarning {
 // smaller detail line (may be empty).
 type bandCol struct{ Head, Value, Detail string }
 
-// scheduleTable is the Format & Times tab's schedule band: Races, 1st Race,
+// scheduleTable is the Format & Times tab's schedule: notice is what the
+// HSC still has to do before there is one (shown above the fields, not in
+// the narrow column), cols the facts - Races, 1st Race,
 // each Break and Center change in race order, Last Race, and Ignored for
 // race numbers no race has - one column each, so more breaks widen the band
 // rather than make it taller. Before a draft can be built it returns just a
 // message saying what's needed. reg is nil before a download; buildErr is
 // the error building the draft gave.
-func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) (msg string, cols []bandCol) {
+func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error) (notice string, cols []bandCol) {
 	switch {
 	case reg == nil:
 		return common.HSCScheduleNoRegatta, nil
@@ -1209,7 +1211,7 @@ func scheduleTable(reg *hsc.Regatta, s hscSettings, d *hsc.Draft, buildErr error
 	}
 	first, last := d.Races[0], d.Races[n-1]
 	if first.Time == "" {
-		return "", append(cols, bandCol{Head: common.HSCScheduleFirst, Value: common.HSCScheduleNeedStart})
+		return common.HSCScheduleNeedStart, cols
 	}
 	cols = append(cols, bandCol{common.HSCScheduleFirst, first.Time, fmt.Sprintf(common.HSCScheduleRaceFormat, first.Number)})
 

@@ -187,11 +187,14 @@ const (
 
 	// Schedule column down the left of Format & Times, updated as the
 	// fields change: a table, one column per fact - heading, value, detail.
+	// What the HSC still has to do before there is a schedule shows in the
+	// notice strip above the fields, not in the column.
+	HSCScheduleNone          = "No schedule yet."
 	HSCScheduleNoRegatta     = "Download the regatta on the RegattaCentral tab to see the schedule."
 	HSCScheduleNeedSplit     = "Choose flights or heats to see the schedule."
 	HSCScheduleRaces         = "Races"
 	HSCScheduleFirst         = "1st Race"
-	HSCScheduleNeedStart     = "enter the first start below"
+	HSCScheduleNeedStart     = "Enter the first race's start under Times to see the race times."
 	HSCScheduleLast          = "Last Race"
 	HSCScheduleRaceFormat    = "#%d"
 	HSCScheduleBreakFormat   = "Break %d"
