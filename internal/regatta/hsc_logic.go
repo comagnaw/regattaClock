@@ -618,7 +618,7 @@ func mergeChoices(races []hsc.Race, n int, all bool) (titles []string, nums []in
 	every, everyNums, _ := raceChoices(races, n)
 	class := races[n-1].Class
 	for i, m := range everyNums {
-		if all || sameBoat(class, races[m-1].Class) {
+		if all || sameKind(class, races[m-1].Class) {
 			titles, nums = append(titles, every[i]), append(nums, m)
 		}
 	}
@@ -631,15 +631,16 @@ func mergeChoices(races []hsc.Race, n int, all bool) (titles []string, nums []in
 	return titles, nums, first
 }
 
-// sameBoat reports whether classes a and b share a boat size ("W-1x" and
-// "M-Jr-1x" do); a class of several events ("W-1x & M-1x") shares any of
-// theirs.
-func sameBoat(a, b string) bool {
-	_, _, as := classParts(a)
-	_, _, bs := classParts(b)
-	for _, x := range as {
-		for _, y := range bs {
-			if x != "" && strings.EqualFold(x, y) {
+// sameKind reports whether classes a and b share a gender and a boat size
+// ("W-1x" and "W-Jr-1x" do; "W-1x" and "M-1x" don't: a men's and a women's
+// event are never raced together). A class of several events
+// ("W-1x & W-N-1x") matches on any of its events.
+func sameKind(a, b string) bool {
+	_, ag, ab := classParts(a)
+	_, bg, bb := classParts(b)
+	for i := range ab {
+		for k := range bb {
+			if ab[i] != "" && strings.EqualFold(ab[i], bb[k]) && strings.EqualFold(ag[i], bg[k]) {
 				return true
 			}
 		}
@@ -647,12 +648,18 @@ func sameBoat(a, b string) bool {
 	return false
 }
 
-// boatOf is a class's boat size, "1x" for "W-Jr-1x"; "" when it has none.
-func boatOf(class string) string {
-	if _, _, bs := classParts(class); len(bs) > 0 {
-		return bs[0]
+// kindOf is a class's gender and boat size, "W 1x" for "W-Jr-1x"; "" when
+// it has no boat size.
+func kindOf(class string) string {
+	if _, gs, bs := classParts(class); len(bs) > 0 && bs[0] != "" {
+		return strings.TrimSpace(gs[0] + " " + bs[0])
 	}
 	return ""
+}
+
+// isHeat reports whether a race is a heat ("Heat 2").
+func isHeat(r hsc.Race) bool {
+	return strings.HasPrefix(r.Flight, "Heat")
 }
 
 // fillChoices lists the races before race n that a later round can fill

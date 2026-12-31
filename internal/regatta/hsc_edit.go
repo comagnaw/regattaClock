@@ -611,8 +611,8 @@ func (v *hscView) mergeInto(n int) {
 	if _, every, _ := mergeChoices(v.draft.Races, n, true); len(every) == 0 {
 		return
 	}
-	// The pick lists races of this race's boat size; the tick box below it
-	// shows every race. With none of its size, every race from the start.
+	// The pick lists races of this race's gender and boat size; the tick
+	// box below it shows every race. With none of its size, every race from the start.
 	// Under them: whether the crews fit, or will be dealt into two races
 	// side by side (hsc.MergeSplit).
 	note := newNotice(text.NoteWrapping, "")
@@ -634,7 +634,7 @@ func (v *hscView) mergeInto(n int) {
 		pick.SetSelectedIndex(first)
 	}
 	label := common.HSCMergeAllRaces
-	if b := boatOf(v.draft.Races[n-1].Class); b != "" {
+	if b := kindOf(v.draft.Races[n-1].Class); b != "" {
 		label = fmt.Sprintf(common.HSCMergeAllRacesFormat, b)
 	}
 	all := widget.NewCheck(label, list)
@@ -649,9 +649,28 @@ func (v *hscView) mergeInto(n int) {
 		widget.NewFormItem("", note.box),
 	}, func() {
 		if i := pick.SelectedIndex(); i >= 0 && i < len(nums) {
-			v.doMerge(n, nums[i])
+			v.confirmMerge(n, nums[i])
 		}
 	})
+}
+
+// confirmMerge merges race n into race m, first asking when n is a heat:
+// a Final usually merges into another Final or a heat, so a heat merged
+// away is more likely a slip than meant.
+func (v *hscView) confirmMerge(n, m int) {
+	if n < 1 || n > len(v.draft.Races) || !isHeat(v.draft.Races[n-1]) {
+		v.doMerge(n, m)
+		return
+	}
+	r := v.draft.Races[n-1]
+	d := dialog.NewConfirm(common.HSCMergeHeatTitle, fmt.Sprintf(common.HSCMergeHeatFormat, n, r.Class, r.Flight, n, m), func(yes bool) {
+		if yes {
+			v.doMerge(n, m)
+		}
+	}, v.r.window)
+	d.SetConfirmText(common.HSCMergeHeatConfirm)
+	d.SetDismissText(common.CancelButtonText)
+	d.Show()
 }
 
 // showMergePlan says in note what merging into race m will do.
