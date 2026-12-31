@@ -121,6 +121,8 @@ type hscView struct {
 	hotDock    *widget.Entry   // least minutes between races sharing a rower, cox or hull
 	hullList   *fyne.Container // the shared hulls, each with Remove
 	schedule   *infoBand       // the live schedule band
+	formatNote *fyne.Container // notice strip over the Format & Times fields
+	formatMsg  *widget.Label   // its text
 	breaks     *gapRows
 	centers    *gapRows
 
@@ -1267,6 +1269,9 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.hullList = container.NewVBox()
 
 	v.schedule = newInfoColumn()
+	v.formatMsg = text.Wrapping("")
+	v.formatNote = uitheme.CautionStrip(container.NewPadded(v.formatMsg))
+	v.formatNote.Hide()
 	v.breaks = newGapRows(common.HSCBreaksLabel, common.HSCAddBreak, func(gs []hscGap) { v.settings.Breaks = gs; v.save() })
 	v.centers = newGapRows(common.HSCCentersLabel, common.HSCAddCenter, func(gs []hscGap) { v.settings.Centers = gs; v.save() })
 	v.loadFormatFields()
@@ -1313,7 +1318,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	// The schedule column runs to the window's edge, as the bands do; the
 	// fields beside it keep a margin.
 	v.schedule.parent = container.NewBorder(nil, nil, v.schedule.band, nil, container.NewVScroll(sideMargins(
-		container.NewBorder(nil, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns))))
+		container.NewBorder(v.formatNote, nil, nil, container.NewVBox(v.newHelpButton(v.showFormatHelp)), columns))))
 	return v.schedule.parent
 }
 
@@ -1387,7 +1392,18 @@ func (v *hscView) refreshSchedule() {
 			err = fmt.Errorf(common.HSCDraftFailedFormat, err)
 		}
 	}
-	v.schedule.show(scheduleTable(v.regatta, v.settings, d, err))
+	notice, cols := scheduleTable(v.regatta, v.settings, d, err)
+	v.formatMsg.SetText(notice)
+	if notice == "" {
+		v.formatNote.Hide()
+	} else {
+		v.formatNote.Show()
+	}
+	if len(cols) == 0 {
+		v.schedule.show(common.HSCScheduleNone, nil)
+	} else {
+		v.schedule.show("", cols)
+	}
 }
 
 // infoBand is a pinned blue band at the top of a tab: either a message, or

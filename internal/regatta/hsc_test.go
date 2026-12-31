@@ -474,8 +474,8 @@ func TestHSCScheduleTable(t *testing.T) {
 		{"no split", reg, hscSettings{}, nil, nil, common.HSCScheduleNeedSplit, nil},
 		{"build error", reg, flights, nil, errors.New("bad start"), "bad start", nil},
 		{"no races", reg, flights, &hsc.Draft{}, nil, "", []bandCol{{Head: "Races", Value: "0"}}},
-		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil, "",
-			[]bandCol{{Head: "Races", Value: "2"}, {Head: "1st Race", Value: common.HSCScheduleNeedStart}}},
+		{"no start", reg, flights, &hsc.Draft{Races: []hsc.Race{{Number: 1}, {Number: 2}}}, nil, common.HSCScheduleNeedStart,
+			[]bandCol{{Head: "Races", Value: "2"}}},
 		{"times", reg,
 			// Default 7-minute center; 9 after race 1; a 30-minute break
 			// after race 2; a break after race 4 that has no race after it.
@@ -542,28 +542,38 @@ func bandShown(b *infoBand) string {
 	return strings.Join(cols, " | ")
 }
 
+// formatNotice is the Format & Times notice strip's text, or "" when the
+// strip is hidden.
+func formatNotice(v *hscView) string {
+	if !v.formatNote.Visible() {
+		return ""
+	}
+	return v.formatMsg.Text
+}
+
 // The schedule band follows the Format & Times fields as they change,
-// starting from the default 7-minute center.
+// starting from the default 7-minute center. What is still missing shows
+// in the notice strip over the fields; the narrow column keeps the facts.
 func TestHSCScheduleFollowsFields(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if got := bandShown(v.schedule); got != common.HSCScheduleNoRegatta {
-		t.Errorf("before download: %q", got)
+	if got, n := bandShown(v.schedule), formatNotice(v); got != common.HSCScheduleNone || n != common.HSCScheduleNoRegatta {
+		t.Errorf("before download: %q, notice %q", got, n)
 	}
 	loadTestRegatta(t, v)
 	if v.center.Text != "7" {
 		t.Errorf("center field = %q, want the default 7", v.center.Text)
 	}
-	if got := bandShown(v.schedule); got != common.HSCScheduleNeedSplit {
-		t.Errorf("before flights/heats: %q", got)
+	if got, n := bandShown(v.schedule), formatNotice(v); got != common.HSCScheduleNone || n != common.HSCScheduleNeedSplit {
+		t.Errorf("before flights/heats: %q, notice %q", got, n)
 	}
 	v.split.SetSelected(common.HSCFlights)
-	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race="+common.HSCScheduleNeedStart+"/" {
-		t.Errorf("before a start: %q", got)
+	if got, n := bandShown(v.schedule), formatNotice(v); got != "Races=2/" || n != common.HSCScheduleNeedStart {
+		t.Errorf("before a start: %q, notice %q", got, n)
 	}
 	v.firstStart.SetText("08:30")
-	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" {
-		t.Errorf("default center: %q", got)
+	if got, n := bandShown(v.schedule), formatNotice(v); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:37/#2" || n != "" {
+		t.Errorf("default center: %q, notice %q", got, n)
 	}
 	v.center.SetText("10")
 	if got := bandShown(v.schedule); got != "Races=2/ | 1st Race=08:30/#1 | Last Race=08:40/#2" {
@@ -579,8 +589,8 @@ func TestHSCScheduleFollowsFields(t *testing.T) {
 		t.Errorf("with a break: %q", got)
 	}
 	v.firstStart.SetText("8:3x")
-	if got := bandShown(v.schedule); !strings.HasPrefix(got, "The draft couldn't be built:") {
-		t.Errorf("bad start: %q", got)
+	if got, n := bandShown(v.schedule), formatNotice(v); got != common.HSCScheduleNone || !strings.HasPrefix(n, "The draft couldn't be built:") {
+		t.Errorf("bad start: %q, notice %q", got, n)
 	}
 }
 
