@@ -117,6 +117,7 @@ type hscView struct {
 	petite     *widget.Check
 	layout     *widget.RadioGroup // race order layout
 	recovery   *widget.Entry
+	smallRace  *widget.Entry
 	firstStart *widget.Entry
 	center     *widget.Entry
 	hotDock    *widget.Entry   // least minutes between races sharing a rower, cox or hull
@@ -1285,6 +1286,8 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	v.hotDock.SetPlaceHolder(common.HSCHotDockHint)
 	v.recovery = widget.NewEntry()
 	v.recovery.SetPlaceHolder(common.HSCRecoveryHint)
+	v.smallRace = widget.NewEntry()
+	v.smallRace.SetPlaceHolder(common.HSCSmallRaceHint)
 	v.hullList = container.NewVBox()
 
 	v.schedule = newInfoColumn()
@@ -1328,6 +1331,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		widget.NewForm(
 			widget.NewFormItem(common.HSCHotDockLabel, minutes(v.hotDock)),
 			widget.NewFormItem(common.HSCRecoveryLabel, minutes(v.recovery)),
+			widget.NewFormItem(common.HSCSmallRaceLabel, container.NewHBox(fixed(shortFieldWidth, v.smallRace), widget.NewLabel(common.HSCSmallRaceUnit))),
 		),
 		text.BoldLabel(common.HSCHullsLabel),
 		v.hullList,
@@ -1356,7 +1360,7 @@ func (v *hscView) loadFormatFields() {
 		return
 	}
 	v.split.OnChanged, v.petite.OnChanged, v.layout.OnChanged = nil, nil, nil
-	v.firstStart.OnChanged, v.center.OnChanged, v.hotDock.OnChanged, v.recovery.OnChanged = nil, nil, nil, nil
+	v.firstStart.OnChanged, v.center.OnChanged, v.hotDock.OnChanged, v.recovery.OnChanged, v.smallRace.OnChanged = nil, nil, nil, nil, nil
 
 	s := v.settings
 	v.split.SetSelected(splitLabel(s.Split))
@@ -1378,6 +1382,11 @@ func (v *hscView) loadFormatFields() {
 		rec = strconv.Itoa(s.Recovery)
 	}
 	v.recovery.SetText(rec)
+	small := ""
+	if s.SmallRace > 0 {
+		small = strconv.Itoa(s.SmallRace)
+	}
+	v.smallRace.SetText(small)
 	v.layout.SetSelected(layoutLabel(s.Layout))
 	v.fillHulls()
 	v.breaks.set(s.Breaks)
@@ -1387,6 +1396,7 @@ func (v *hscView) loadFormatFields() {
 	v.petite.OnChanged = v.onPetite
 	v.layout.OnChanged = v.onLayout
 	v.recovery.OnChanged = v.onRecovery
+	v.smallRace.OnChanged = v.onSmallRace
 	v.firstStart.OnChanged = v.onFirstStart
 	v.center.OnChanged = v.onCenter
 	v.hotDock.OnChanged = v.onHotDock
@@ -1657,6 +1667,17 @@ func (v *hscView) onRecovery(t string) {
 		n = 0
 	}
 	v.settings.Recovery = n
+	v.save()
+}
+
+// onSmallRace saves the small-race size; blank or not a number uses the
+// default. The Small Races chip follows.
+func (v *hscView) onSmallRace(t string) {
+	n, err := strconv.Atoi(strings.TrimSpace(t))
+	if err != nil || n < 1 {
+		n = 0
+	}
+	v.settings.SmallRace = n
 	v.save()
 }
 

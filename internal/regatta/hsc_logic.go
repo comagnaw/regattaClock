@@ -1067,6 +1067,7 @@ func draftSummary(f *hsc.File, d *hsc.Draft, eventOf func(entryID int) string, l
 	races(common.HSCNoteRecovery, len(n.Recovery), rec)
 	races(common.HSCNoteSideBySide, len(n.SideBySide), n.SideBySide)
 	races(common.HSCNoteSingleBoat, len(n.SingleBoatRaces), n.SingleBoatRaces)
+	races(common.HSCNoteSmallRaces, len(n.SmallRaces), n.SmallRaces)
 	var unplaced []string
 	for _, l := range d.Unplaced {
 		unplaced = append(unplaced, fmt.Sprintf(common.HSCUnplacedItemFormat, l.School, l.Rower, eventOf(l.EntryID)))

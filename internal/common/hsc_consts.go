@@ -164,6 +164,9 @@ const (
 	HSCHotDockLabel        = "Hot dock"
 	HSCRecoveryLabel       = "Recovery"
 	HSCRecoveryHint        = "60"
+	HSCSmallRaceLabel      = "Small race"
+	HSCSmallRaceHint       = "3"
+	HSCSmallRaceUnit       = "crews or fewer"
 	HSCLayoutLabel         = "Race order"
 	HSCLayoutRC            = "RegattaCentral order"
 	HSCLayoutSmall         = "Small boats first"
@@ -354,6 +357,7 @@ const (
 	HSCNoteExhibition     = "Exhibition"
 	HSCNoteUnknownSeeds   = "Old Rankings"
 	HSCNoteSingleBoat     = "One-Boat Races"
+	HSCNoteSmallRaces     = "Small Races"
 	HSCNoteSideBySide     = "Side by Side"
 	HSCNoteHotDock        = "Hot Dock"
 	HSCNoteRecovery       = "Recovery"
@@ -481,6 +485,7 @@ var HSCFormatHelp = []HSCHelpSection{
 	{Title: HSCAccommodationsLabel, Items: []HSCHelpItem{
 		{HSCHotDockLabel, "The least time, in minutes, between two races that share a rower, a coxswain or a hull; 30 if blank. Rowers and coxswains in two crews are found from RegattaCentral's crew lists, and the Draft tab warns when their races start closer than this."},
 		{HSCRecoveryLabel, "The least time, in minutes, between a round's start and the start of the round it feeds - heats to semi-finals, semi-finals to the final; 60 if blank. The race order keeps it where it can, and the Draft tab's Recovery chip shows where it doesn't."},
+		{HSCSmallRaceLabel, "Races with two crews up to this many are listed by the Draft tab's Small Races chip; 3 if blank, and 1 turns the chip off. The reference sets no minimum field. RDs often merge a small race into another class's race, for competition and a shorter day."},
 		{HSCHullsLabel, "Two crews that share a boat, when a coach says so: the Draft tab warns when their races are closer than the hot-dock time."},
 	}},
 }
@@ -520,11 +525,12 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCSaveButton + " / " + HSCSaveAsButton, "Above the tabs. The bar names the open version and says when it has unsaved changes. Save writes them back to that version; Save As... saves them under a new name and opens it. Open... opens another version, asking first about unsaved changes - Don't Save drops them. Your changes are also kept as you go, so closing the app loses nothing."},
 		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
-		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Recovery, Side by Side, One-Boat Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
+		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Recovery, Side by Side, One-Boat Races, Small Races, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the Hot Dock chip shows their races, the race number turns amber, the crews that need it are outlined in red (the boats to move - choosing one names its other race), and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteRecovery, "A round starting less than the recovery time (Format & Times) after the round feeding it - heats to semi-finals, semi-finals to the final: the Recovery chip shows their races, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteFormatChanged, "An event whose size changed in RegattaCentral enough to need other races - 6 to 8 boats needs two heats and a Final: the chip shows its races. Choose one and Re-deal Event... gives the event its new races and deals in its boats waiting in Unplaced; every other race stays as it is."},
 		{HSCNoteSideBySide, "Two boats of one school in adjacent lanes - crews that practise together - are outlined in amber; the Side by Side chip shows their races. The RD may want them apart: move one by hand. Building the draft already keeps unranked boats apart where it can; ranked boats stay where their ranking puts them."},
+		{HSCNoteSmallRaces, "First-round races with two crews up to the Small race size on Format & Times (3 if blank). A small field may be worth merging into another race, for competition and a shorter day: select the race, then Merge Into.... A merged race counts all its crews, so it drops off the list. One-boat races have a chip of their own."},
 		{HSCGotoRacePlaceholder, "Above the # column: type a race number and press Enter to jump to it. A race the filters hide clears them."},
 		{HSCFilterAllRaces, "Above the Race column: shows one class, or every race of a boat size - all its levels, or one gender's - handy for seeing which races crews could merge between. The event's heats, semis and finals show together, in running order."},
 		{HSCDraftFindPlaceholder, "Above the lanes: shows only the races with a crew whose school or stroke has all the words you type - say a school's races, for a coach. Works with the Race filter."},

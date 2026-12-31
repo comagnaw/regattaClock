@@ -242,6 +242,12 @@ type Notes struct {
 	// boat. The RD usually merges such an event into a compatible race; the
 	// draft leaves that to them.
 	SingleBoatRaces []int `json:"singleBoatRaces,omitempty"`
+	// SmallRaces are the numbers of first-round races with two crews up to
+	// Settings.SmallRaceMax - small fields an RD may merge into another
+	// race, for competition and a shorter day. The reference sets no
+	// minimum; this is a prompt, not a rule. Worked out each time the
+	// draft is made.
+	SmallRaces []int `json:"-"`
 	// SideBySide are the numbers of races with two boats of one school in
 	// adjacent lanes - crews that practise together, which the RD may want
 	// apart. Worked out each time the draft is made.
