@@ -1,6 +1,7 @@
 package regatta
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -611,10 +612,45 @@ func (v *hscView) mergeInto(n int) {
 	if len(nums) == 0 {
 		return
 	}
+	// Under the pick: whether the crews fit, or will be dealt into two
+	// races side by side (hsc.MergeSplit).
+	note := newNotice(text.NoteWrapping, "")
 	pick := newRaceSelect(titles, nil)
+	pick.OnChanged = func(string) {
+		m := nums[pick.SelectedIndex()]
+		p, err := v.file.PlanMerge(m, n)
+		v.showMergePlan(note, p, err, m)
+		v.refit()
+	}
 	pick.SetSelectedIndex(first)
-	v.form(common.HSCMergeInto, []*widget.FormItem{widget.NewFormItem(common.HSCMergeIntoLabel, pick)},
-		func() { v.doMerge(n, nums[pick.SelectedIndex()]) })
+	v.form(common.HSCMergeInto, []*widget.FormItem{
+		widget.NewFormItem(common.HSCMergeIntoLabel, pick),
+		widget.NewFormItem("", note.box),
+	}, func() { v.doMerge(n, nums[pick.SelectedIndex()]) })
+}
+
+// showMergePlan says in note what merging into race m will do.
+func (v *hscView) showMergePlan(note *notice, p hsc.MergePlan, err error, m int) {
+	switch {
+	case errors.Is(err, hsc.ErrMergeRound):
+		note.Warn(common.HSCMergeSplitRoundNote)
+	case errors.Is(err, hsc.ErrMergePlaceholders):
+		note.Warn(common.HSCMergeSplitPlacesNote)
+	case err != nil:
+		note.Warn(err.Error())
+	case !p.Split:
+		note.SetText(fmt.Sprintf(common.HSCMergeFitsFormat, p.Boats, m))
+	default:
+		kind := common.HSCMergeFlights
+		if p.Heats {
+			kind = common.HSCMergeHeats
+		}
+		s := fmt.Sprintf(common.HSCMergeSplitFormat, p.Boats, m, p.Sizes[0], p.Sizes[1], kind)
+		if p.Final {
+			s += fmt.Sprintf(common.HSCMergeFinalFormat, v.settings.RecoveryMinutes())
+		}
+		note.Warn(s)
+	}
 }
 
 // doMerge merges race n into race m, and chooses race m - numbered one
@@ -624,7 +660,8 @@ func (v *hscView) doMerge(n, m int) {
 	if n < m {
 		keep-- // the merged-away race was before it
 	}
-	v.applyEdit(func(f *hsc.File) error { return f.MergeRaces(m, n) }, keep, 0)
+	// Crews that don't fit in one race are dealt into two (hsc.MergeSplit).
+	v.applyEdit(func(f *hsc.File) error { return f.MergeSplit(m, n, v.schoolList) }, keep, 0)
 }
 
 // removeRace removes the chosen race, which holds no crews, after asking.
