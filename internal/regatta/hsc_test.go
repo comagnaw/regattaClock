@@ -4288,3 +4288,72 @@ func TestHSCHeatLevelOnBuiltDraft(t *testing.T) {
 		t.Errorf("after Rebuild: levels %v, follows settings %v", got, v.file.Placed.Auto)
 	}
 }
+
+// The Empty Races and Missing Rounds chips: a removed Final puts its heats
+// on Missing Rounds until Re-deal Event adds it back; a race of scratched
+// crews is empty, Remove takes it, and clearing a scratch brings the crew
+// back to Unplaced.
+func TestHSCEmptyAndMissingChips(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	entries := func(event, n, base int) []hsc.Entry {
+		var out []hsc.Entry
+		for i := 1; i <= n; i++ {
+			out = append(out, hsc.Entry{ID: base + i, EventID: event, School: fmt.Sprintf("School %d", i), Stroke: fmt.Sprintf("R. Rower%d", i)})
+		}
+		return out
+	}
+	v.loaded("993", hsc.Regatta{Name: "Loose Ends", Events: []hsc.Event{
+		{ID: 1, Class: "M-1x", Entries: entries(1, 9, 100)},
+		{ID: 2, Class: "W-1x", Entries: entries(2, 2, 200)},
+	}})
+	v.split.SetSelected(common.HSCHeats)
+	v.firstStart.SetText("08:00")
+	v.tabs.SelectIndex(3)
+	numberOf := func(class, flight string) int {
+		for _, race := range v.file.Placed.Races {
+			if race.Class == class && race.Flight == flight {
+				return race.Number
+			}
+		}
+		return 0
+	}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteMissingRounds); w != nil {
+		t.Fatalf("built: missing rounds chip = %+v", w)
+	}
+
+	v.doRemoveRace(numberOf("M-1x", "Final"))
+	v.preview()
+	heats := []int{numberOf("M-1x", "Heat 1"), numberOf("M-1x", "Heat 2")}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteMissingRounds); w == nil || !reflect.DeepEqual(w.races, heats) {
+		t.Errorf("Final removed: chip = %+v, want races %v", w, heats)
+	}
+	v.applyEdit(func(f *hsc.File) error { return f.RedealEvent(1, v.schoolList) }, heats[0], 0)
+	v.preview()
+	if numberOf("M-1x", "Final") == 0 {
+		t.Error("Re-deal Event didn't add the Final back")
+	}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteMissingRounds); w != nil {
+		t.Errorf("after the re-deal: chip = %+v", w)
+	}
+
+	w1x := numberOf("W-1x", "Final")
+	v.markEntry(&v.settings.Scratched, 201, true)
+	v.markEntry(&v.settings.Scratched, 202, true)
+	v.preview()
+	if w := warningFor(v.draftBand.warns, common.HSCNoteEmptyRaces); w == nil || !reflect.DeepEqual(w.races, []int{w1x}) {
+		t.Errorf("all scratched: chip = %+v, want race %d", w, w1x)
+	}
+	v.doRemoveRace(w1x)
+	v.preview()
+	if numberOf("W-1x", "Final") != 0 {
+		t.Fatal("Remove didn't take the race of scratched crews")
+	}
+	if w := warningFor(v.draftBand.warns, common.HSCNoteEmptyRaces); w != nil {
+		t.Errorf("removed: chip = %+v", w)
+	}
+	v.markEntry(&v.settings.Scratched, 201, false)
+	if u := v.file.Placed.Unplaced; len(u) != 1 || u[0].EntryID != 201 {
+		t.Errorf("unscratched: unplaced = %+v, want 201", u)
+	}
+}
