@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,6 +104,7 @@ type hscView struct {
 	// Boat column.
 	multiBoat    map[int]bool
 	rcBoat       map[int]string
+	entryClass   map[int]string    // each entry's event class, for its ranking
 	seedFindLine *canvas.Rectangle // outlines the Find box while it searches
 	seedShown    []int
 	seedMatches  []entryMatch
@@ -113,6 +115,9 @@ type hscView struct {
 
 	// Format & Times tab.
 	split      *widget.RadioGroup
+	levelBox   *fyne.Container // Heats by level's tick boxes, shown with it
+	levelGrid  *fyne.Container
+	levelNote  *widget.Label
 	placedNote *widget.Label // shown once the draft is built
 	petite     *widget.Check
 	layout     *widget.RadioGroup // race order layout
@@ -809,6 +814,9 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 					seeded++ // an exhibition crew's ranking is off
 				}
 			}
+			if !v.rankable(ev.Class) {
+				return ev.Class, entriesText(racing) // a flight event isn't ranked
+			}
 			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
 		},
 		// An event with no crew racing - none entered, or all scratched -
@@ -867,12 +875,13 @@ func (v *hscView) sheetSchool(rcName string) string {
 // the right pane lists the matches.
 func (v *hscView) fillSeeds() {
 	v.seedShown, v.seedMatches = nil, nil
-	v.multiBoat, v.rcBoat = nil, map[int]string{}
+	v.multiBoat, v.rcBoat, v.entryClass = nil, map[int]string{}, map[int]string{}
 	if v.regatta != nil {
 		v.multiBoat = hsc.MultiBoat(*v.regatta, v.schoolList)
 		for _, ev := range v.regatta.Events {
 			for _, e := range ev.Entries {
 				v.rcBoat[e.ID] = e.Boat
+				v.entryClass[e.ID] = ev.Class
 			}
 		}
 	}
@@ -1163,7 +1172,7 @@ func (v *hscView) seedEntryFor(entryID int, onFocus func()) *focusEntry {
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
 	}
-	if v.settings.Split == hsc.SplitFlights || v.settings.Exhibition[entryID] {
+	if !v.rankable(v.entryClass[entryID]) || v.settings.Exhibition[entryID] {
 		e.Disable() // flights aren't ranked; an exhibition crew seeds last
 	}
 	e.Validator = func(t string) error {
@@ -1221,7 +1230,7 @@ func (v *hscView) entryControlsFor(entryID int, worked func()) fyne.CanvasObject
 		v.markEntry(&v.settings.Exhibition, entryID, on)
 		// An exhibition crew is seeded last, so its ranking is off while
 		// it's ticked; the number is kept for when it's cleared.
-		if on || v.settings.Split == hsc.SplitFlights {
+		if on || !v.rankable(v.entryClass[entryID]) {
 			seed.Disable()
 		} else {
 			seed.Enable()
@@ -1284,8 +1293,11 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 	choose := widget.NewButton(common.HSCSchoolListChoose, v.chooseSchoolList)
 	redraw := widget.NewButton(common.HSCRedraw, v.redraw)
 
-	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats}, nil)
-	v.split.Horizontal = true
+	v.split = widget.NewRadioGroup([]string{common.HSCFlights, common.HSCHeats, common.HSCHeatsByLevel}, nil)
+	v.levelGrid = container.NewGridWithColumns(4)
+	v.levelNote = text.NoteWrapping("")
+	v.levelBox = container.NewVBox(text.BoldLabel(common.HSCHeatLevelsLabel), v.levelGrid, v.levelNote)
+	v.levelBox.Hide()
 	v.petite = widget.NewCheck(common.HSCPetiteFinals, nil)
 	v.layout = widget.NewRadioGroup([]string{common.HSCLayoutRC, common.HSCLayoutSmall, common.HSCLayoutLongest, common.HSCLayoutHeats}, nil)
 	v.layout.Required = true
@@ -1321,6 +1333,7 @@ func (v *hscView) formatTab() fyne.CanvasObject {
 		sectionHead(common.HSCFormatSection),
 		text.BoldLabel(common.HSCSplitLabel),
 		v.split,
+		v.levelBox,
 		v.petite,
 		text.BoldLabel(common.HSCLayoutLabel),
 		v.layout,
@@ -1377,6 +1390,7 @@ func (v *hscView) loadFormatFields() {
 
 	s := v.settings
 	v.split.SetSelected(splitLabel(s.Split))
+	v.fillLevels()
 	v.petite.SetChecked(s.PetiteFinals)
 	v.enablePetite()
 	v.firstStart.SetText(s.FirstStart)
@@ -1543,6 +1557,7 @@ func (v *hscView) onSplit(sel string) {
 	if !v.kept() {
 		v.settings.Split = next
 		v.enablePetite()
+		v.fillLevels()
 		v.save()
 		v.fillSeeds() // rankings are on for heats, off for flights
 		return
@@ -1564,6 +1579,7 @@ func (v *hscView) onSplit(sel string) {
 	v.confirmFormat(sel, func() {
 		v.settings.Split = next
 		v.enablePetite()
+		v.fillLevels()
 		v.save()
 		v.fillSeeds()
 		v.buildDraft()
@@ -1601,10 +1617,89 @@ func (v *hscView) confirmFormat(to string, rebuild, cancel func()) {
 	v.confirmRebuildWith(common.HSCFormatChangeTitle, fmt.Sprintf(common.HSCFormatChangeFormat, to), rebuild, cancel)
 }
 
+// fillLevels lays out Heats by level's tick boxes, one for each level in
+// the download, ticked as the draft has them, and shows them only while
+// Heats by level is chosen.
+func (v *hscView) fillLevels() {
+	if v.levelBox == nil {
+		return
+	}
+	v.levelGrid.RemoveAll()
+	var levels []string
+	if v.regatta != nil {
+		levels = hsc.Levels(*v.regatta)
+	}
+	on := v.settings.HeatLevelsInForce()
+	for _, l := range levels {
+		c := widget.NewCheck(l, nil)
+		c.SetChecked(slices.ContainsFunc(on, func(x string) bool { return strings.EqualFold(x, l) }))
+		c.OnChanged = func(bool) { v.onLevel(c) }
+		v.levelGrid.Add(c)
+	}
+	if len(levels) == 0 {
+		v.levelNote.SetText(common.HSCHeatLevelsNone)
+	} else {
+		v.levelNote.SetText(common.HSCHeatLevelsNote)
+	}
+	if v.settings.Split == hsc.SplitByLevel {
+		v.levelBox.Show()
+	} else {
+		v.levelBox.Hide()
+	}
+	v.levelBox.Refresh()
+}
+
+// tickedLevels are the levels ticked under Heats by level, in the order
+// they are shown; never nil, so an empty list is kept as none ticked.
+func (v *hscView) tickedLevels() []string {
+	out := []string{}
+	for _, o := range v.levelGrid.Objects {
+		if c, ok := o.(*widget.Check); ok && c.Checked {
+			out = append(out, c.Text)
+		}
+	}
+	return out
+}
+
+// onLevel takes a level's tick as a format change: a draft that follows
+// its settings is built again, and a kept one asks first, as the Format
+// choice does; cancel puts the tick back.
+func (v *hscView) onLevel(c *widget.Check) {
+	next := v.tickedLevels()
+	apply := func() {
+		v.settings.HeatLevels = next
+		v.save()
+		v.fillSeeds() // rankings follow each event's heats or flights
+	}
+	if !v.kept() {
+		apply()
+		return
+	}
+	to := common.HSCFormatLevelsNone
+	if len(next) > 0 {
+		to = fmt.Sprintf(common.HSCFormatLevelsFormat, strings.Join(next, ", "))
+	}
+	v.confirmFormat(to, func() {
+		apply()
+		v.buildDraft()
+	}, func() {
+		handler := c.OnChanged
+		c.OnChanged = nil
+		c.SetChecked(!c.Checked)
+		c.OnChanged = handler
+	})
+}
+
+// rankable reports whether an event of class takes rankings: it races
+// heats, or the format isn't chosen yet.
+func (v *hscView) rankable(class string) bool {
+	return v.settings.Split == "" || v.settings.HeatsFor(class)
+}
+
 // enablePetite offers Petite Finals only with heats. Flights clear the
 // choice, so going back to heats starts with it off.
 func (v *hscView) enablePetite() {
-	if v.settings.Split == hsc.SplitHeats {
+	if v.settings.AnyHeats() {
 		v.petite.Enable()
 		return
 	}

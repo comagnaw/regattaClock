@@ -1301,7 +1301,7 @@ committed to racing, is entered by hand as a **write-in**.
 
 ### Heats by level (plan, 2027-01-01)
 
-*Not built yet: a plan for review.* Some regattas split their events two
+*Built (2027-01-01, PoC branch).* Some regattas split their events two
 ways at once: the **upper** levels race heats (with Petite Finals if the
 regatta has them) and every other level races flights. Which levels count
 as upper is set by the RD or the racing organisation, and differs between
@@ -1354,9 +1354,9 @@ organisations, so the HSC sets it for each regatta.
 4. **Changing the split.** Changing the Format choice or ticking a level
    is a format change. A draft still following the settings is built
    again. A draft edited by hand or exported asks first, as Flights/Heats
-   does today; if the HSC keeps the draft, an event whose races no longer
-   match its mode gets the **Format Changed** chip. Re-sync is unchanged:
-   an event's new size is checked against its own mode.
+   does today; Cancel puts the choice or the tick back, so a kept draft
+   never holds races of another mode. Re-sync is unchanged: an event's new
+   size is checked against its own mode.
 5. **Unchanged:** the exported sheet, the reader, RD / ST / FT and the
    web results. They already take "Flight 2" and "Heat 2" race by race.
 
@@ -1376,8 +1376,16 @@ organisations, so the HSC sets it for each regatta.
 none), `Level`, `Levels` and `HeatsFor` in `internal/hsc/levels.go`; Build,
 seeding, the ranking print, Re-deal Event, re-deal in merged races, Merge
 Into and the race orders follow each event's mode. A flight event's
-ranking is neither placed, printed nor reported as unknown. The screens
-still offer only Flights and Heats until step 2.
+ranking is neither placed, printed nor reported as unknown.
+
+*Step 2 built (2027-01-01, PoC branch):* Format & Times lists Flights,
+Heats and Heats by level, and under Heats by level a **Levels that race
+heats** row of tick boxes for the download's levels, with a note that
+level 1 includes events with no level. A tick is a format change (asks on
+a kept draft; Cancel unticks). Petite Finals is offered with either heats
+choice. On Entries, the Ranking field is off for a flight event, and the
+event list shows a flight event's entries without a ranked count. Help
+for Format & Times and Entries covers it.
 
 1. **Model** (`internal/hsc`): `SplitByLevel`, `HeatLevels`,
    `HeatsFor(class)`, a level parser with the no-level-is-1 rule, and the

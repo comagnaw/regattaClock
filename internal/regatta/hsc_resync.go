@@ -108,6 +108,7 @@ func (v *hscView) acceptChanges(next hsc.Regatta, accepted []hsc.Change, of int)
 	applog.Info("RegattaCentral changes taken", "component", "hsc", "accepted", len(accepted), "of", of)
 	v.save()
 	v.fillSeeds()
+	v.fillLevels() // a new event can bring a new level
 	if v.draftBand != nil {
 		v.preview()
 	}
