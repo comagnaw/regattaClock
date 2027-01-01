@@ -205,14 +205,19 @@ type Lane struct {
 
 // InfoText is the lane's info row as the sheet prints it: the seed, the
 // boat's own event when it races in another's ("2 M-2x"), then "EXH" for
-// an exhibition boat; just "SCR" for a
+// an exhibition boat, which prints no seed - it races for practice and is
+// seeded last whatever its ranking (author, 2026-12-31); just "SCR" for a
 // scratched one.
 func (l Lane) InfoText() string {
 	if l.Scratched {
 		return scratchedWord
 	}
+	info := l.Info
+	if l.Exhibition {
+		info = ""
+	}
 	var parts []string
-	for _, p := range []string{l.Info, l.Event} {
+	for _, p := range []string{info, l.Event} {
 		if p != "" {
 			parts = append(parts, p)
 		}

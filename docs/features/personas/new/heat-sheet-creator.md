@@ -995,10 +995,13 @@ Choices made while building it, for the RD to confirm:
   Entries tab's ranking fields are off. Rankings apply to heats.
 - **Exhibition boats are seeded last** (author, 2026-12-31): with heats, an
   exhibition boat comes after every other boat, even the unranked ones,
-  because it races for practice and can't take a place. A ranked one keeps
-  its ranking on the sheet but seeds as the lowest boat, and doesn't count
+  because it races for practice and can't take a place. It doesn't count
   toward the 7-boat swap's five ranked. Among several exhibition boats the
-  ranked go first, then the draw. Flights are drawn as before.
+  ranked go first, then the draw. Flights are drawn as before. Its ranking
+  is **off** on the Entries tab while Exhibition is ticked (the number is
+  kept for when it's cleared) and left out of the event's ranked count, and
+  the Draft cell and the sheet print only **EXH** - no ranking - plus the
+  boat's own class when it races in another event's race ("M-2x EXH").
 - The 7-boat **Final** is the 2-heat pattern (which the progressions
   reference gives for 7 to 12 entries) without the 3rd of heat 1, so
   lane 1 is empty - confirmed by the author, 2026-12-28.

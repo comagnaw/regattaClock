@@ -152,7 +152,7 @@ func TestExhibitionAndScratched(t *testing.T) {
 			s := spotOf(t, d, id)
 			got = append(got, d.Races[s.Race-1].Lanes[s.Lane].InfoText())
 		}
-		if !reflect.DeepEqual(got, []string{"1 EXH", "EXH", "SCR"}) {
+		if !reflect.DeepEqual(got, []string{"EXH", "EXH", "SCR"}) { // no ranking beside EXH
 			t.Errorf("%s: info rows = %q", when, got)
 		}
 		if n := d.Races[0].Boats() + d.Races[1].Boats(); n != 7 {
@@ -172,8 +172,8 @@ func TestExhibitionAndScratched(t *testing.T) {
 	if at(s101).Status != reader.StatusExhibition || at(s104).Status != reader.StatusExhibition || at(s105).Status != reader.StatusScratched {
 		t.Errorf("read back statuses: 101=%q 104=%q 105=%q", at(s101).Status, at(s104).Status, at(s105).Status)
 	}
-	if e := at(s101); e.Seed == nil || *e.Seed != 1 {
-		t.Errorf("seed lost beside EXH: %v", e.Seed)
+	if e := at(s101); e.Seed != nil {
+		t.Errorf("a ranking printed beside EXH: %v", *e.Seed)
 	}
 	// The codes are status, not info: the Info viewers see leaves them out.
 	for id, s := range map[int]Spot{101: s101, 104: s104, 105: s105} {
@@ -357,12 +357,20 @@ func TestMergeRaces(t *testing.T) {
 	}
 	f.Settings.Split = SplitHeats // rankings print with heats
 	f.Settings.Seeds[301] = 2
-	f.Settings.Exhibition = map[int]bool{301: true}
-	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x EXH" {
-		t.Errorf("seeded exhibition merged boat = %q", got)
+	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x" {
+		t.Errorf("seeded merged boat = %q", got)
 	}
 	got := writeAndRead(t, mustDraft(t, f)).Races[2].Lanes[5]
-	if got.EntryEvent != "M-2x" || got.Seed == nil || *got.Seed != 2 || got.Status != reader.StatusExhibition {
+	if got.EntryEvent != "M-2x" || got.Seed == nil || *got.Seed != 2 {
+		t.Errorf("read back: event %q seed %v", got.EntryEvent, got.Seed)
+	}
+	// An exhibition boat prints no ranking, only its class and EXH.
+	f.Settings.Exhibition = map[int]bool{301: true}
+	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "M-2x EXH" {
+		t.Errorf("seeded exhibition merged boat = %q", got)
+	}
+	got = writeAndRead(t, mustDraft(t, f)).Races[2].Lanes[5]
+	if got.EntryEvent != "M-2x" || got.Seed != nil || got.Status != reader.StatusExhibition {
 		t.Errorf("read back: event %q seed %v status %q", got.EntryEvent, got.Seed, got.Status)
 	}
 	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{3, 10}}) {
