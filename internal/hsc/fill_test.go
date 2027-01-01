@@ -43,7 +43,7 @@ func TestFillFromRacesMatchesBuild(t *testing.T) {
 		if err := f.FillFromRaces(c.final_, c.heats); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := f.Placed.Races[0].Progression, map[int]string{2: "Top 3 to Final", 3: "Top 2 to Final"}[len(c.heats)]; got != want {
+		if got, want := f.Placed.Races[0].Progression, map[int]string{2: "Top 3 to Grand Final", 3: "Top 2 to Grand Final"}[len(c.heats)]; got != want {
 			t.Errorf("%d boats: rule after the Final = %q", c.boats, got)
 		}
 		if err := f.FillFromRaces(c.petite, c.heats); err != nil {
@@ -201,7 +201,7 @@ func TestFillUnevenHeats(t *testing.T) {
 	if err := f.FillFromRaces(4, []int{1, 2}); err != nil {
 		t.Fatal(err)
 	}
-	if got := []string{h1.Progression, h2.Progression}; !reflect.DeepEqual(got, []string{"Top 2 to Final", "Top 3 to Final"}) {
+	if got := []string{h1.Progression, h2.Progression}; !reflect.DeepEqual(got, []string{"Top 2 to Grand Final", "Top 3 to Grand Final"}) {
 		t.Errorf("rules = %q", got)
 	}
 	final := f.Placed.Races[3].Lanes
@@ -224,7 +224,7 @@ func TestFillUnevenHeats(t *testing.T) {
 	if err := f.FillFromRaces(5, []int{1, 2, 3}); err != nil {
 		t.Fatal(err)
 	}
-	if h2.Progression != "Top 1 to Final" || f.Placed.Races[0].Progression != "Top 2 to Final" {
+	if h2.Progression != "Top 1 to Grand Final" || f.Placed.Races[0].Progression != "Top 2 to Grand Final" {
 		t.Errorf("rules = %q, %q", f.Placed.Races[0].Progression, h2.Progression)
 	}
 	final = f.Placed.Races[4].Lanes

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/xuri/excelize/v2"
@@ -42,6 +43,15 @@ const (
 )
 
 // breakText is the bar's wording.
+// raceColumnWidth is column C's width, in characters: wide enough for each
+// half of a two-part advance rule ("Next 3 to Petite Final") and a merged
+// race's class.
+const raceColumnWidth = 24
+
+// lineHeight is one line of the sheet's text, in points: Excel's default
+// row height.
+const lineHeight = 15
+
 func breakText(b BreakBar) string {
 	mins := int(b.Length / time.Minute)
 	if b.Start == "" {
@@ -124,7 +134,15 @@ func (d Draft) Write(w io.Writer) error {
 		try(f.SetCellStyle(sh, a, fmt.Sprintf("A%d", bottom), st.number))
 		try(f.SetCellStyle(sh, b, fmt.Sprintf("B%d", bottom), st.time))
 
-		for row, v := range [rowsPerRace]string{r.Class, r.Flight, r.Progression} {
+		// A two-part advance rule ("Top 3 to Grand Final, Next 3 to Petite
+		// Final") is too long for column C: it is broken after the comma
+		// into two lines, on a row twice as tall. The reader joins it again.
+		rule := r.Progression
+		if a, b, two := strings.Cut(rule, ", "); two {
+			rule = a + ",\n" + b
+			try(f.SetRowHeight(sh, top+rowsPerRace-1, 2*lineHeight))
+		}
+		for row, v := range [rowsPerRace]string{r.Class, r.Flight, rule} {
 			cell := fmt.Sprintf("C%d", top+row)
 			if v != "" {
 				try(f.SetCellStr(sh, cell, v))
@@ -157,7 +175,7 @@ func (d Draft) Write(w io.Writer) error {
 
 	// Columns, panes and printing: headings stay in view and repeat on every
 	// printed page, which is one page wide.
-	for col, width := range map[string]float64{"A": 4, "B": 8, "C": 16} {
+	for col, width := range map[string]float64{"A": 4, "B": 8, "C": raceColumnWidth} {
 		try(f.SetColWidth(sh, col, col, width))
 	}
 	try(f.SetColWidth(sh, "D", lastColumn, 18))
@@ -231,7 +249,11 @@ func newStyles(f *excelize.File) (styles, error) {
 		if row == rowsPerRace-1 {
 			sides = append(sides, "bottom")
 		}
-		add(&s.race[row], &excelize.Style{Font: fonts[row], Alignment: center, Border: thin(sides...)})
+		align := center
+		if row == rowsPerRace-1 {
+			align = &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true} // a two-line rule
+		}
+		add(&s.race[row], &excelize.Style{Font: fonts[row], Alignment: align, Border: thin(sides...)})
 		add(&s.lane[row], &excelize.Style{Font: fonts[row], Alignment: center, Border: thin(sides...)})
 	}
 	return s, err

@@ -113,6 +113,8 @@ func (f *File) FillFromRaces(target int, sources []int) error {
 			if to == "" {
 				to = roundFinal
 			}
+			// A Final keeps the Petite Final its feeders had; written as
+			// the Grand Final it is then (rule).
 			keepPetite := strings.Contains(r.Progression, roundPetite)
 			r.Progression = rule(advance[n], to, keepPetite)
 		}

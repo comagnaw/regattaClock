@@ -90,7 +90,7 @@ func TestLayoutPetiteBeforeFinal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	petite, final := indexOf(d, "W-1x Petite Final"), indexOf(d, "W-1x Final")
+	petite, final := indexOf(d, "W-1x Petite Final"), indexOf(d, "W-1x Grand Final")
 	if petite < 0 || final != petite+1 {
 		t.Errorf("petite %d, final %d: %q", petite, final, titles(d))
 	}
