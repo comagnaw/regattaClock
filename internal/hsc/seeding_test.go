@@ -112,14 +112,14 @@ func TestDraw(t *testing.T) {
 	unrankedKey = drawKey
 	t.Cleanup(func() { unrankedKey = saved })
 
-	a, ranked := seedOrder(ids, ranks, 42)
+	a, ranked := seedOrder(ids, ranks, nil, 42)
 	if ranked != 2 || a[0] != 7 || a[1] != 3 {
 		t.Fatalf("ranked first: %v (%d ranked)", a, ranked)
 	}
-	if b, _ := seedOrder(ids, ranks, 42); !reflect.DeepEqual(a, b) {
+	if b, _ := seedOrder(ids, ranks, nil, 42); !reflect.DeepEqual(a, b) {
 		t.Errorf("same draw, different order: %v %v", a, b)
 	}
-	fewer, _ := seedOrder([]int{1, 2, 3, 5, 6, 7, 8}, ranks, 42) // 4 scratched
+	fewer, _ := seedOrder([]int{1, 2, 3, 5, 6, 7, 8}, ranks, nil, 42) // 4 scratched
 	var without4 []int
 	for _, id := range a {
 		if id != 4 {
@@ -129,8 +129,16 @@ func TestDraw(t *testing.T) {
 	if !reflect.DeepEqual(fewer, without4) {
 		t.Errorf("a scratch reshuffled the rest: %v, was %v", fewer, a)
 	}
-	if c, _ := seedOrder(ids, ranks, 43); reflect.DeepEqual(a[2:], c[2:]) {
+	if c, _ := seedOrder(ids, ranks, nil, 43); reflect.DeepEqual(a[2:], c[2:]) {
 		t.Errorf("a new draw gave the same order: %v", c)
+	}
+
+	// Exhibition boats go after every other, the ranked one first, and a
+	// ranked exhibition boat isn't counted as ranked.
+	exh := map[int]bool{7: true, 4: true}
+	e, ranked := seedOrder(ids, ranks, exh, 42)
+	if ranked != 1 || e[0] != 3 || e[6] != 7 || e[7] != 4 {
+		t.Errorf("exhibition last: %v (%d ranked)", e, ranked)
 	}
 }
 

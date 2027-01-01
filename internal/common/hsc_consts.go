@@ -477,7 +477,7 @@ var HSCRCHelp = []HSCHelpSection{
 var HSCFormatHelp = []HSCHelpSection{
 	{Title: HSCFormatSection, Items: []HSCHelpItem{
 		{HSCFlights, "Practice racing: an event too big for one race is split into flights, with no ranking and no races after them. Boats are placed by a random draw."},
-		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw."},
+		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw. Exhibition boats are seeded last of all, even when ranked."},
 		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's."},
 
 		{HSCRedraw, "The random draw is kept with the draft, so every rebuild places the boats the same. Redraw draws them again."},
@@ -510,7 +510,7 @@ var HSCEntriesHelp = []HSCHelpSection{
 	{Title: "Each crew", Items: []HSCHelpItem{
 		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off."},
 		{HSCBoatHeader, "A school's own order of its boats in the event, A its best, from RegattaCentral. Shown only for a school with two or more boats in the event, and printed after its name (\"Lakeside B\"). Change it only to correct RegattaCentral."},
-		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs."},
+		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs. With heats it is seeded after every other boat, ranked or not, as the lowest boat in the event."},
 		{HSCScratchedToggle, "The crew keeps its lane on the sheet, printed SCR, and doesn't race."},
 		{HSCScratched, "Scratched in RegattaCentral: listed here, but not placed in a race."},
 		{HSCAddWriteIn, "For a team that can't enter through RegattaCentral but has committed to racing. Enter its school, stroke and, if the school has more than one boat in the event, a boat letter. It's treated like any other crew. It has no crew list, so it isn't checked for hot docks or counted as athletes. In a hand-edited draft it waits in Unplaced: place it with Place... or Re-deal Event... on the Draft tab. If RegattaCentral later lists the same school in the event, the Draft tab flags it."},

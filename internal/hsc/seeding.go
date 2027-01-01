@@ -11,7 +11,9 @@ import (
 // (docs/features/personas/reference/VASRA Rankings and Seedings.pdf):
 //
 //   - Ranked boats go first, best first; unranked boats follow in the order
-//     of a random draw.
+//     of a random draw. In heats an exhibition boat comes after them all,
+//     ranked or not (author, 2026-12-31): it races for practice and can't
+//     take a place, so it gets the seeding of the lowest boat.
 //   - Boats are dealt across the races in a snake: rank 1 to race 1, rank 2
 //     to race 2, ... then back from the last race, so the top boats are
 //     spread and each race's draw is as even as it can be.
@@ -22,10 +24,15 @@ import (
 //     heat that advances three.
 
 // seedOrder orders an event's boats for dealing: ranked boats by ranking,
-// then the unranked by the draw. ranked is how many have a ranking.
-func seedOrder(ids []int, ranks map[int]int, draw int64) (order []int, ranked int) {
+// then the unranked by the draw, then the exhibition boats (exh; nil for
+// flights) in the same order among themselves. ranked is how many racing
+// boats have a ranking; a ranked exhibition boat doesn't count.
+func seedOrder(ids []int, ranks map[int]int, exh map[int]bool, draw int64) (order []int, ranked int) {
 	order = append([]int(nil), ids...)
 	sort.SliceStable(order, func(i, j int) bool {
+		if ei, ej := exh[order[i]], exh[order[j]]; ei != ej {
+			return ej
+		}
 		ri, iok := ranks[order[i]]
 		rj, jok := ranks[order[j]]
 		switch {
@@ -37,7 +44,7 @@ func seedOrder(ids []int, ranks map[int]int, draw int64) (order []int, ranked in
 		return unrankedKey(draw, order[i]) < unrankedKey(draw, order[j])
 	})
 	for _, id := range order {
-		if _, ok := ranks[id]; ok {
+		if _, ok := ranks[id]; ok && !exh[id] {
 			ranked++
 		}
 	}
@@ -188,4 +195,13 @@ func rankedSet(ids []int) map[int]bool {
 		out[id] = true
 	}
 	return out
+}
+
+// lastBoats are the draft's boats seeded after every other: its exhibition
+// boats, in heats only (flights are drawn), as Options.lastBoats.
+func (f *File) lastBoats() map[int]bool {
+	if f.Settings.Split != SplitHeats {
+		return nil
+	}
+	return f.Settings.Exhibition
 }

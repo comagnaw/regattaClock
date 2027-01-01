@@ -315,7 +315,7 @@ func (f *File) RedealEvent(eventID int, list *schools.List) error {
 	if f.Settings.Split != SplitHeats {
 		ranks = nil // flights are drawn, not ranked
 	}
-	order, ranked := seedOrder(ids, ranks, f.Settings.Draw)
+	order, ranked := seedOrder(ids, ranks, f.lastBoats(), f.Settings.Draw)
 	sevenBoatSwap(order, ranked, f.Settings.Split == SplitHeats && len(races) == 2)
 	for _, i := range races {
 		for lane := 1; lane <= Lanes; lane++ {

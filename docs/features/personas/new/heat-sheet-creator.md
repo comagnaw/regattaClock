@@ -986,6 +986,12 @@ Choices made while building it, for the RD to confirm:
 - **Flights aren't ranked** (author, 2026-12-28, question 2): with flights
   every boat is drawn at random, rankings neither place nor print, and the
   Entries tab's ranking fields are off. Rankings apply to heats.
+- **Exhibition boats are seeded last** (author, 2026-12-31): with heats, an
+  exhibition boat comes after every other boat, even the unranked ones,
+  because it races for practice and can't take a place. A ranked one keeps
+  its ranking on the sheet but seeds as the lowest boat, and doesn't count
+  toward the 7-boat swap's five ranked. Among several exhibition boats the
+  ranked go first, then the draw. Flights are drawn as before.
 - The 7-boat **Final** is the 2-heat pattern (which the progressions
   reference gives for 7 to 12 entries) without the 3rd of heat 1, so
   lane 1 is empty - confirmed by the author, 2026-12-28.

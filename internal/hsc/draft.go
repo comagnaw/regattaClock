@@ -29,6 +29,15 @@ func (o Options) rankings() map[int]int {
 	return o.Seeds
 }
 
+// lastBoats are the boats seeded after every other: exhibition boats, in
+// heats only (flights are drawn).
+func (o Options) lastBoats() map[int]bool {
+	if !o.Heats {
+		return nil
+	}
+	return o.Exhibition
+}
+
 // Options shape a draft. The zero value is valid: RC's school names as
 // written, no seeds, flights, and no start times.
 type Options struct {
@@ -336,7 +345,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		for k, e := range racing {
 			ids[k], byID[e.ID] = e.ID, e
 		}
-		order, ranked := seedOrder(ids, opts.rankings(), opts.Draw)
+		order, ranked := seedOrder(ids, opts.rankings(), opts.lastBoats(), opts.Draw)
 		sevenBoatSwap(order, ranked, opts.Heats)
 
 		races := (len(racing) + Lanes - 1) / Lanes
