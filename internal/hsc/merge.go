@@ -164,7 +164,7 @@ func (f *File) splitDeal(into, from int, all []Lane, p MergePlan, list *schools.
 	if f.Settings.Split != SplitHeats {
 		ranks = nil // flights are drawn, not ranked
 	}
-	seeded, ranked := seedOrder(homeIDs, ranks, f.Settings.Draw)
+	seeded, ranked := seedOrder(homeIDs, ranks, f.lastBoats(), f.Settings.Draw)
 	var races [2]Race
 	var used [2]int
 	for i, id := range seeded {

@@ -359,6 +359,19 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 	if v.seedEntry(11).Disabled() {
 		t.Error("rankings still off with heats")
 	}
+	// Ticking Exhibition turns the crew's ranking off, keeping the number,
+	// and the event's ranked count leaves it out; clearing it turns it on.
+	row := v.entryControlsFor(11, nil).(*fyne.Container)
+	seed := row.Objects[1].(*fyne.Container).Objects[0].(*focusEntry)
+	exh := row.Objects[2].(*widget.Check)
+	exh.SetChecked(true)
+	if !seed.Disabled() || seed.Text != "1" || !v.seedEntry(11).Disabled() {
+		t.Errorf("exhibition crew's ranking: disabled %v, text %q", seed.Disabled(), seed.Text)
+	}
+	exh.SetChecked(false)
+	if seed.Disabled() || savedSettings(t, v).Seeds[11] != 1 {
+		t.Error("clearing Exhibition didn't turn the ranking back on")
+	}
 	v.firstStart.SetText("08:00")
 	v.center.SetText("7")
 	v.breaks.addRow(hscGap{After: 1, Minutes: 30})
@@ -918,8 +931,8 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 			}
 		}
 	}
-	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"1 EXH", "SCR"}) {
-		t.Errorf("printed info rows = %q, want 12's seed and exhibition, 11 scratched", got)
+	if got := []string{race.Lanes[4].InfoText(), race.Lanes[3].InfoText()}; !reflect.DeepEqual(got, []string{"EXH", "SCR"}) {
+		t.Errorf("printed info rows = %q, want 12 exhibition (no ranking), 11 scratched", got)
 	}
 	v.entryControls(11).(*fyne.Container).Objects[3].(*widget.Check).SetChecked(false)
 	if savedSettings(t, v).Scratched[11] {

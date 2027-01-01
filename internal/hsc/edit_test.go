@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/comagnaw/regattaClock/internal/reader"
@@ -140,17 +141,22 @@ func TestUnplacePlaceholder(t *testing.T) {
 func TestExhibitionAndScratched(t *testing.T) {
 	f := NewFile("999", fileRegatta(), fileTime)
 	f.Settings.Split = SplitHeats // rankings print with heats, not flights
-	f.Settings.Seeds[101] = 1     // 101 is first in RC's order anyway: it stays in race 1 lane 3
+	f.Settings.Seeds[101] = 1
 	f.Settings.Exhibition = map[int]bool{101: true, 104: true}
 	f.Settings.Scratched = map[int]bool{105: true}
 	check := func(when string) {
 		t.Helper()
-		r := mustDraft(t, f).Races[0]
-		if got := []string{r.Lanes[3].InfoText(), r.Lanes[4].InfoText(), r.Lanes[2].InfoText()}; !reflect.DeepEqual(got, []string{"1 EXH", "EXH", "SCR"}) {
+		d := mustDraft(t, f)
+		var got []string
+		for _, id := range []int{101, 104, 105} {
+			s := spotOf(t, d, id)
+			got = append(got, d.Races[s.Race-1].Lanes[s.Lane].InfoText())
+		}
+		if !reflect.DeepEqual(got, []string{"EXH", "EXH", "SCR"}) { // no ranking beside EXH
 			t.Errorf("%s: info rows = %q", when, got)
 		}
-		if r.Boats() != 3 {
-			t.Errorf("%s: boats = %d, want 3 (the scratched boat not counted)", when, r.Boats())
+		if n := d.Races[0].Boats() + d.Races[1].Boats(); n != 7 {
+			t.Errorf("%s: boats = %d, want 7 (the scratched boat not counted)", when, n)
 		}
 	}
 	check("live")
@@ -159,33 +165,74 @@ func TestExhibitionAndScratched(t *testing.T) {
 	}
 	check("built")
 
-	got := writeAndRead(t, mustDraft(t, f)).Races[0].Lanes
-	if got[3].Status != reader.StatusExhibition || got[4].Status != reader.StatusExhibition || got[2].Status != reader.StatusScratched {
-		t.Errorf("read back statuses: 3=%q 4=%q 2=%q", got[3].Status, got[4].Status, got[2].Status)
+	d := mustDraft(t, f)
+	s101, s104, s105 := spotOf(t, d, 101), spotOf(t, d, 104), spotOf(t, d, 105)
+	read := writeAndRead(t, d)
+	at := func(s Spot) reader.RaceEntry { return read.Races[s.Race-1].Lanes[s.Lane] }
+	if at(s101).Status != reader.StatusExhibition || at(s104).Status != reader.StatusExhibition || at(s105).Status != reader.StatusScratched {
+		t.Errorf("read back statuses: 101=%q 104=%q 105=%q", at(s101).Status, at(s104).Status, at(s105).Status)
 	}
-	if got[3].Seed == nil || *got[3].Seed != 1 {
-		t.Errorf("seed lost beside EXH: %v", got[3].Seed)
+	if e := at(s101); e.Seed != nil {
+		t.Errorf("a ranking printed beside EXH: %v", *e.Seed)
 	}
 	// The codes are status, not info: the Info viewers see leaves them out.
-	for lane, e := range map[int]reader.RaceEntry{2: got[2], 3: got[3], 4: got[4]} {
-		if q := reader.EntryQualifier("M-1x", e); q != "S"+map[int]string{2: "5", 3: "1", 4: "4"}[lane]+". Rower" {
-			t.Errorf("lane %d info shown as %q", lane, q)
+	for id, s := range map[int]Spot{101: s101, 104: s104, 105: s105} {
+		if q := reader.EntryQualifier("M-1x", at(s)); q != "S"+strconv.Itoa(id-100)+". Rower" {
+			t.Errorf("%d info shown as %q", id, q)
 		}
 	}
 
 	// The marks follow the boat; clearing one stops it printing.
-	if err := f.MoveBoat(Spot{1, 4}, Spot{3, 6}); err != nil {
+	if err := f.MoveBoat(s104, Spot{3, 6}); err != nil {
 		t.Fatal(err)
 	}
 	f.Settings.Exhibition[101] = false
-	d := mustDraft(t, f)
+	d = mustDraft(t, f)
 	// It now races in W-2x's race, so it also prints its own class.
 	if got := d.Races[2].Lanes[6].InfoText(); got != "M-1x EXH" {
 		t.Errorf("moved boat's info row = %q", got)
 	}
-	if got := d.Races[0].Lanes[3].InfoText(); got != "1" {
+	if got := d.Races[s101.Race-1].Lanes[s101.Lane].InfoText(); got != "1" {
 		t.Errorf("cleared exhibition still printed: %q", got)
 	}
+}
+
+// In heats an exhibition boat is seeded after every other, even a ranked
+// one after the unranked: it races for practice and takes no place.
+func TestExhibitionSeededLast(t *testing.T) {
+	f := NewFile("999", fileRegatta(), fileTime)
+	f.Settings.Split = SplitHeats
+	f.Settings.Seeds[101], f.Settings.Seeds[102] = 1, 2
+	f.Settings.Exhibition = map[int]bool{101: true}
+	d := mustDraft(t, f)
+	if s := spotOf(t, d, 102); s != (Spot{1, 3}) {
+		t.Errorf("the best racing boat is at %v, want race 1 lane 3", s)
+	}
+	// Eight boats in two heats: the last of the deal is race 1 lane 5.
+	if s := spotOf(t, d, 101); s != (Spot{1, 5}) {
+		t.Errorf("ranked exhibition boat at %v, want the last seat, race 1 lane 5", s)
+	}
+
+	// Flights are drawn: an exhibition boat isn't moved to the back.
+	f.Settings.Split = SplitFlights
+	f.Settings.Exhibition = map[int]bool{102: true}
+	if s := spotOf(t, mustDraft(t, f), 102); s == (Spot{1, 5}) {
+		t.Errorf("flights seeded the exhibition boat last: %v", s)
+	}
+}
+
+// spotOf is where entry id races in the draft.
+func spotOf(t *testing.T, d Draft, id int) Spot {
+	t.Helper()
+	for _, r := range d.Races {
+		for ln := 1; ln <= Lanes; ln++ {
+			if r.Lanes[ln].EntryID == id {
+				return Spot{r.Number, ln}
+			}
+		}
+	}
+	t.Fatalf("entry %d isn't in the draft", id)
+	return Spot{}
 }
 
 // Re-dealing an event places its boats again from the current seeds, in
@@ -201,15 +248,16 @@ func TestRedealEvent(t *testing.T) {
 	}
 	want := map[Spot]int{
 		{1, 3}: 108, {2, 3}: 107, // rankings 1 and 2, one per race
-		// then the rest in a snake: back from race 2, out again from race 1
-		{2, 4}: 101, {1, 4}: 102, {1, 2}: 103, {2, 2}: 104, {2, 5}: 105, {1, 5}: 106,
+		// then the rest in a snake: back from race 2, out again from race 1,
+		// with exhibition 104 seeded last of all
+		{2, 4}: 101, {1, 4}: 102, {1, 2}: 103, {2, 2}: 105, {2, 5}: 106, {1, 5}: 104,
 	}
 	for s, id := range want {
 		if got := entryAt(f, s.Race, s.Lane); got != id {
 			t.Errorf("race %d lane %d = %d, want %d", s.Race, s.Lane, got, id)
 		}
 	}
-	if l := mustDraft(t, f).Races[1].Lanes[2]; l.EntryID != 104 || !l.Exhibition {
+	if l := mustDraft(t, f).Races[0].Lanes[5]; l.EntryID != 104 || !l.Exhibition {
 		t.Errorf("exhibition mark lost in the re-deal: %+v", l)
 	}
 	if entryAt(f, 3, 3) != 201 || f.Placed.Races[0].Flight != "Flight 1" {
@@ -309,12 +357,20 @@ func TestMergeRaces(t *testing.T) {
 	}
 	f.Settings.Split = SplitHeats // rankings print with heats
 	f.Settings.Seeds[301] = 2
-	f.Settings.Exhibition = map[int]bool{301: true}
-	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x EXH" {
-		t.Errorf("seeded exhibition merged boat = %q", got)
+	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "2 M-2x" {
+		t.Errorf("seeded merged boat = %q", got)
 	}
 	got := writeAndRead(t, mustDraft(t, f)).Races[2].Lanes[5]
-	if got.EntryEvent != "M-2x" || got.Seed == nil || *got.Seed != 2 || got.Status != reader.StatusExhibition {
+	if got.EntryEvent != "M-2x" || got.Seed == nil || *got.Seed != 2 {
+		t.Errorf("read back: event %q seed %v", got.EntryEvent, got.Seed)
+	}
+	// An exhibition boat prints no ranking, only its class and EXH.
+	f.Settings.Exhibition = map[int]bool{301: true}
+	if got := mustDraft(t, f).Races[2].Lanes[5].InfoText(); got != "M-2x EXH" {
+		t.Errorf("seeded exhibition merged boat = %q", got)
+	}
+	got = writeAndRead(t, mustDraft(t, f)).Races[2].Lanes[5]
+	if got.EntryEvent != "M-2x" || got.Seed != nil || got.Status != reader.StatusExhibition {
 		t.Errorf("read back: event %q seed %v status %q", got.EntryEvent, got.Seed, got.Status)
 	}
 	if !reflect.DeepEqual(f.Settings.Breaks, []Gap{{3, 10}}) {

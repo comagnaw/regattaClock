@@ -81,7 +81,7 @@ func (f *File) redealMerged(ev Event, rank map[int]int, races []int, waiting []i
 	if f.Settings.Split != SplitHeats {
 		ranks = nil // flights are drawn, not ranked
 	}
-	order, ranked := seedOrder(ids, ranks, f.Settings.Draw)
+	order, ranked := seedOrder(ids, ranks, f.lastBoats(), f.Settings.Draw)
 	next := make([]int, len(races)) // per race, how many of its free lanes are taken
 	snake := snakeOrder(len(races))
 	pos := 0

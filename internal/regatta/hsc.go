@@ -805,8 +805,8 @@ func (v *hscView) seedsTab() fyne.CanvasObject {
 					continue
 				}
 				racing++
-				if _, ok := v.settings.Seeds[e.ID]; ok {
-					seeded++
+				if _, ok := v.settings.Seeds[e.ID]; ok && !v.settings.Exhibition[e.ID] {
+					seeded++ // an exhibition crew's ranking is off
 				}
 			}
 			return ev.Class, fmt.Sprintf(common.HSCSeededFormat, entriesText(racing), seeded)
@@ -1163,8 +1163,8 @@ func (v *hscView) seedEntryFor(entryID int, onFocus func()) *focusEntry {
 	if s, ok := v.settings.Seeds[entryID]; ok {
 		e.SetText(strconv.Itoa(s))
 	}
-	if v.settings.Split == hsc.SplitFlights {
-		e.Disable() // flights aren't ranked
+	if v.settings.Split == hsc.SplitFlights || v.settings.Exhibition[entryID] {
+		e.Disable() // flights aren't ranked; an exhibition crew seeds last
 	}
 	e.Validator = func(t string) error {
 		_, _, err := parseSeed(t)
@@ -1216,7 +1216,20 @@ func (v *hscView) entryControlsFor(entryID int, worked func()) fyne.CanvasObject
 	}
 	exh := widget.NewCheck(common.HSCExhibitionToggle, nil)
 	exh.SetChecked(v.settings.Exhibition[entryID])
-	exh.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Exhibition, entryID, on) }
+	exh.OnChanged = func(on bool) {
+		worked()
+		v.markEntry(&v.settings.Exhibition, entryID, on)
+		// An exhibition crew is seeded last, so its ranking is off while
+		// it's ticked; the number is kept for when it's cleared.
+		if on || v.settings.Split == hsc.SplitFlights {
+			seed.Disable()
+		} else {
+			seed.Enable()
+		}
+		if v.seedSplit != nil {
+			v.seedSplit.list.Refresh() // the event's ranked count
+		}
+	}
 	scr := widget.NewCheck(common.HSCScratchedToggle, nil)
 	scr.SetChecked(v.settings.Scratched[entryID])
 	scr.OnChanged = func(on bool) { worked(); v.markEntry(&v.settings.Scratched, entryID, on) }

@@ -29,6 +29,15 @@ func (o Options) rankings() map[int]int {
 	return o.Seeds
 }
 
+// lastBoats are the boats seeded after every other: exhibition boats, in
+// heats only (flights are drawn).
+func (o Options) lastBoats() map[int]bool {
+	if !o.Heats {
+		return nil
+	}
+	return o.Exhibition
+}
+
 // Options shape a draft. The zero value is valid: RC's school names as
 // written, no seeds, flights, and no start times.
 type Options struct {
@@ -196,14 +205,19 @@ type Lane struct {
 
 // InfoText is the lane's info row as the sheet prints it: the seed, the
 // boat's own event when it races in another's ("2 M-2x"), then "EXH" for
-// an exhibition boat; just "SCR" for a
+// an exhibition boat, which prints no seed - it races for practice and is
+// seeded last whatever its ranking (author, 2026-12-31); just "SCR" for a
 // scratched one.
 func (l Lane) InfoText() string {
 	if l.Scratched {
 		return scratchedWord
 	}
+	info := l.Info
+	if l.Exhibition {
+		info = ""
+	}
 	var parts []string
-	for _, p := range []string{l.Info, l.Event} {
+	for _, p := range []string{info, l.Event} {
 		if p != "" {
 			parts = append(parts, p)
 		}
@@ -336,7 +350,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		for k, e := range racing {
 			ids[k], byID[e.ID] = e.ID, e
 		}
-		order, ranked := seedOrder(ids, opts.rankings(), opts.Draw)
+		order, ranked := seedOrder(ids, opts.rankings(), opts.lastBoats(), opts.Draw)
 		sevenBoatSwap(order, ranked, opts.Heats)
 
 		races := (len(racing) + Lanes - 1) / Lanes
