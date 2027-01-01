@@ -1344,9 +1344,9 @@ organisations, so the HSC sets it for each regatta.
    - Petite Finals, the 7-boat rule, exhibition-last seeding and the
      Grand Final label only in heat events;
    - Build, Re-deal Event, re-deal in merged races and Merge Into's split
-     use the event's own mode. A merged race follows its home event, the
-     one with the most crews. Merge Into's split makes Flight 1 and 2 for
-     a flight event, and Heat 1 and 2 plus a Final for a heat event;
+     use the event's own mode. Merge Into follows the race merged into,
+     which keeps its class: its split makes Flight 1 and 2 for a flight
+     event, and Heat 1 and 2 plus a Final for a heat event;
    - the recovery check and the Recovery chip look only at heat events.
 3. **Race orders.** Each order treats a flight event's flights as a first
    round, as it does under Flights today. Heats first puts every first
@@ -1370,6 +1370,14 @@ organisations, so the HSC sets it for each regatta.
   (`confirmFormat`) already handle a format change on an edited draft.
 
 #### Implementation plan
+
+*Step 1 built (2027-01-01, PoC branch):* `SplitByLevel`, `HeatLevels`
+(nil means the defaults; an empty list, kept as such in the file, ticks
+none), `Level`, `Levels` and `HeatsFor` in `internal/hsc/levels.go`; Build,
+seeding, the ranking print, Re-deal Event, re-deal in merged races, Merge
+Into and the race orders follow each event's mode. A flight event's
+ranking is neither placed, printed nor reported as unknown. The screens
+still offer only Flights and Heats until step 2.
 
 1. **Model** (`internal/hsc`): `SplitByLevel`, `HeatLevels`,
    `HeatsFor(class)`, a level parser with the no-level-is-1 rule, and the

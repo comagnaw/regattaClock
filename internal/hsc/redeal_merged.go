@@ -77,11 +77,7 @@ func (f *File) redealMerged(ev Event, rank map[int]int, races []int, waiting []i
 	for k, b := range boats {
 		ids[k], byID[b.EntryID] = b.EntryID, b
 	}
-	ranks := f.Settings.Seeds
-	if f.Settings.Split != SplitHeats {
-		ranks = nil // flights are drawn, not ranked
-	}
-	order, ranked := seedOrder(ids, ranks, f.lastBoats(), f.Settings.Draw)
+	order, ranked := seedOrder(ids, f.rankings(ev.Class), f.lastBoats(ev.Class), f.Settings.Draw)
 	next := make([]int, len(races)) // per race, how many of its free lanes are taken
 	snake := snakeOrder(len(races))
 	pos := 0

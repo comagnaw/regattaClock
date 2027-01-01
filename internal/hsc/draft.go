@@ -19,20 +19,20 @@ const Lanes = 6
 // (hsc-rc-data-mapping.md).
 var laneOrder = [Lanes]int{3, 4, 2, 5, 1, 6}
 
-// rankings are the rankings that place and print: heats are ranked,
-// flights are not (practice racing, drawn at random), so with flights there
-// are none.
-func (o Options) rankings() map[int]int {
-	if !o.Heats {
+// rankings are the rankings that place and print in the event of class:
+// heats are ranked, flights are not (practice racing, drawn at random), so
+// an event racing flights has none.
+func (o Options) rankings(class string) map[int]int {
+	if !o.heatsFor(class) {
 		return nil
 	}
 	return o.Seeds
 }
 
-// lastBoats are the boats seeded after every other: exhibition boats, in
-// heats only (flights are drawn).
-func (o Options) lastBoats() map[int]bool {
-	if !o.Heats {
+// lastBoats are the boats of the event of class seeded after every other:
+// exhibition boats, in heats only (flights are drawn).
+func (o Options) lastBoats(class string) map[int]bool {
+	if !o.heatsFor(class) {
 		return nil
 	}
 	return o.Exhibition
@@ -81,7 +81,11 @@ type Options struct {
 	//     reference: each heat prints its advance rule, and the Semi Final,
 	//     Final and Petite Final races are added as placeholders. An event
 	//     of six or fewer boats races a straight "Final".
-	Heats bool
+	//
+	// HeatLevels, when not nil, decides per event instead (Heats by level):
+	// an event whose level is in it races heats, any other flights.
+	Heats      bool
+	HeatLevels []string
 	// PetiteFinals adds a Petite Final for the next boats after those that
 	// reach the Final. Only with Heats; the reference marks it VSRC-only.
 	PetiteFinals bool
@@ -350,13 +354,15 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		for k, e := range racing {
 			ids[k], byID[e.ID] = e.ID, e
 		}
-		order, ranked := seedOrder(ids, opts.rankings(), opts.lastBoats(), opts.Draw)
-		sevenBoatSwap(order, ranked, opts.Heats)
+		heats := opts.heatsFor(ev.Class)
+		ranks := opts.rankings(ev.Class)
+		order, ranked := seedOrder(ids, ranks, opts.lastBoats(ev.Class), opts.Draw)
+		sevenBoatSwap(order, ranked, heats)
 
 		races := (len(racing) + Lanes - 1) / Lanes
 		block := make([]Race, races)
 		p, progresses := plan{}, false
-		if opts.Heats {
+		if heats {
 			p, progresses = progressionFor(len(racing), opts.PetiteFinals)
 			if len(racing) > maxProgression {
 				d.Notes.BeyondProgression = append(d.Notes.BeyondProgression, ev.Class)
@@ -365,9 +371,9 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		for i := range block {
 			block[i].Class = ev.Class
 			switch {
-			case opts.Heats && races == 1:
+			case heats && races == 1:
 				block[i].Flight = roundFinal
-			case opts.Heats:
+			case heats:
 				block[i].Flight = fmt.Sprintf("%s %d", roundHeat, i+1)
 				block[i].Progression = p.ruleFor(i)
 			case races > 1:
@@ -378,9 +384,11 @@ func Build(r Regatta, opts Options) (Draft, error) {
 			e := byID[id]
 			lane := Lane{EntryID: e.ID, School: school(e.School), Rower: e.Stroke, Boat: opts.letters[e.ID],
 				Exhibition: opts.Exhibition[e.ID], Scratched: opts.Scratched[e.ID]}
-			if s, ok := opts.rankings()[e.ID]; ok {
+			if s, ok := ranks[e.ID]; ok {
 				lane.Info = strconv.Itoa(s)
 				seedUsed[e.ID] = true
+			} else if _, ok := opts.Seeds[e.ID]; ok {
+				seedUsed[e.ID] = true // a flight event's ranking: known, just not used
 			}
 			r, ln := seat(i, races)
 			block[r].Lanes[ln] = lane
@@ -433,8 +441,8 @@ func Build(r Regatta, opts Options) (Draft, error) {
 		d.Notes.UnknownSchools = append(d.Notes.UnknownSchools, name)
 	}
 	sort.Strings(d.Notes.UnknownSchools)
-	for id := range opts.rankings() {
-		if !seedUsed[id] {
+	for id := range opts.Seeds {
+		if opts.anyHeats() && !seedUsed[id] {
 			d.Notes.UnknownSeeds = append(d.Notes.UnknownSeeds, id)
 		}
 	}
@@ -444,7 +452,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 
 // validate checks the options a draft can't be built without.
 func (o Options) validate() error {
-	if o.PetiteFinals && !o.Heats {
+	if o.PetiteFinals && !o.anyHeats() {
 		return fmt.Errorf("hsc: petite finals need heats; flights have no later rounds")
 	}
 	if o.FirstStart == "" {

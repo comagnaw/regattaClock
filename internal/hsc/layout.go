@@ -158,7 +158,7 @@ func (o Options) layOut(items []scheduled, r Regatta) []Race {
 			semis = 0
 		}
 		round := it.round
-		if o.Layout == LayoutHeatsFirst && o.Heats && it.rounds == 1 {
+		if o.Layout == LayoutHeatsFirst && o.heatsFor(it.race.Class) && it.rounds == 1 {
 			round = stageLast // a straight final races with the finals
 		}
 		return []int{round, semis, sizeRank(it.race.Class), pairFirst[pairKey(it.race.Class)], it.event, i}
@@ -363,7 +363,7 @@ func roundOf(flight string) (int, bool) {
 // the Petite Final. Only with heats. Sorted by the later race, then the
 // feeder.
 func (o Options) recoveryGaps(races []Race) []RecoveryGap {
-	if !o.Heats || o.Recovery <= 0 {
+	if !o.anyHeats() || o.Recovery <= 0 {
 		return nil
 	}
 	off := o.startOffsets(races)

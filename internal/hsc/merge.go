@@ -79,11 +79,12 @@ func (f *File) PlanMerge(into, from int) (MergePlan, error) {
 
 // splitRound is the round base the pair is labelled with, and whether a
 // Final follows it: flights split into flights; with heats, only a
-// straight Final splits, into heats.
+// straight Final splits, into heats. The race merged into decides, by its
+// own event's mode (Heats by level): it keeps its class.
 func (f *File) splitRound(r Race) (string, bool, error) {
 	round := strings.TrimSpace(r.Flight)
 	base, _, numbered := roundNumber(round)
-	if f.Settings.Split == SplitHeats {
+	if f.Settings.HeatsFor(r.Class) {
 		if round == "" || strings.EqualFold(round, roundFinal) {
 			return roundHeat, true, nil
 		}
@@ -160,11 +161,9 @@ func (f *File) splitDeal(into, from int, all []Lane, p MergePlan, list *schools.
 			others[id] = append(others[id], l)
 		}
 	}
-	ranks := f.Settings.Seeds
-	if f.Settings.Split != SplitHeats {
-		ranks = nil // flights are drawn, not ranked
-	}
-	seeded, ranked := seedOrder(homeIDs, ranks, f.lastBoats(), f.Settings.Draw)
+	// Seeded by the mode of the race merged into, which keeps its class
+	// (Heats by level).
+	seeded, ranked := seedOrder(homeIDs, f.rankings(dst.Class), f.lastBoats(dst.Class), f.Settings.Draw)
 	var races [2]Race
 	var used [2]int
 	for i, id := range seeded {

@@ -2,6 +2,7 @@ package hsc
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 const (
 	SplitFlights = "flights"
 	SplitHeats   = "heats"
+	// SplitByLevel races the levels in Settings.HeatLevels in heats and
+	// every other level in flights (levels.go).
+	SplitByLevel = "levels"
 )
 
 // DefaultCenter is the standard center, in minutes, until the HSC sets one.
@@ -25,13 +29,17 @@ var ErrNoSplit = errors.New("hsc: choose flights or heats")
 // Settings are the HSC's choices for one regatta, as the draft file keeps
 // them. Times are in whole minutes.
 type Settings struct {
-	Split        string      `json:"split,omitempty"` // SplitFlights, SplitHeats, or ""
-	PetiteFinals bool        `json:"petiteFinals,omitempty"`
-	FirstStart   string      `json:"firstStart,omitempty"` // 24-hour "HH:MM"
-	Center       int         `json:"center,omitempty"`     // minutes; 0 uses DefaultCenter
-	Breaks       []Gap       `json:"breaks,omitempty"`
-	Centers      []Gap       `json:"centers,omitempty"` // center changes, each holding until the next
-	Seeds        map[int]int `json:"seeds,omitempty"`   // RC entry id -> coaches' ranking
+	Split        string `json:"split,omitempty"` // SplitFlights, SplitHeats, SplitByLevel, or ""
+	PetiteFinals bool   `json:"petiteFinals,omitempty"`
+	// HeatLevels are the levels that race heats with SplitByLevel ("1",
+	// "2", "Jr"); nil uses DefaultHeatLevels, an empty list ticks none. Kept
+	// in the draft, one regatta's choice: never carried to the next.
+	HeatLevels []string    `json:"heatLevels"`
+	FirstStart string      `json:"firstStart,omitempty"` // 24-hour "HH:MM"
+	Center     int         `json:"center,omitempty"`     // minutes; 0 uses DefaultCenter
+	Breaks     []Gap       `json:"breaks,omitempty"`
+	Centers    []Gap       `json:"centers,omitempty"` // center changes, each holding until the next
+	Seeds      map[int]int `json:"seeds,omitempty"`   // RC entry id -> coaches' ranking
 	// Boats are the HSC's boat letters (A, B, ...) by RC entry id, where
 	// they differ from RC's - a coach's accommodations can reorder a
 	// school's boats after entry.
@@ -146,7 +154,13 @@ func (s Settings) Options(list *schools.List) (Options, error) {
 		Layout:     s.Layout,
 		Recovery:   time.Duration(s.RecoveryMinutes()) * time.Minute,
 	}
-	o.PetiteFinals = o.Heats && s.PetiteFinals
+	if s.Split == SplitByLevel {
+		o.HeatLevels = slices.Clone(s.heatLevels())
+		if o.HeatLevels == nil {
+			o.HeatLevels = []string{} // none ticked: every event races flights
+		}
+	}
+	o.PetiteFinals = o.anyHeats() && s.PetiteFinals
 	if len(s.Centers) > 0 {
 		o.Centers = map[int]time.Duration{}
 		for _, g := range s.Centers {
