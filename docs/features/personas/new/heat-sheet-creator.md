@@ -933,6 +933,13 @@ RegattaCentral's A / B / C boats, and checked against the reference
   `seed` field (Al Urquia: A 214, B 7, C 3, blank 22). The app drops it
   today; it is restored.
 
+  *Clarified (RD, 2026-12-31):* only a school's **A** boat (or its only
+  boat) is ranked by the coaches; B, C and later boats are never ranked
+  and take places by the random draw. The app doesn't enforce it - the
+  Ranking field stays open for every boat, and the help says to leave B
+  and later boats blank. Seeding needs no change: an unranked boat is
+  drawn whatever its letter.
+
 #### What the app does today, against the reference
 
 | Case | Reference | App today |
