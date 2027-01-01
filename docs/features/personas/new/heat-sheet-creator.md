@@ -1401,6 +1401,84 @@ for Format & Times and Entries covers it.
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
+### Choosing the regatta at start-up (plan, 2027-01-02)
+
+*Not built yet: a plan for review.* The HSC's start-up is flat today: it
+reopens the last draft without a word, and the RegattaCentral tab's
+**Drafts folder** is a saved preference that only says where the *next*
+new draft is made. Changing it doesn't close the open draft or open what
+is in the new folder; the HSC has to know to use Open. The expected
+pattern is a folder per regatta, and the HSC needs to see which regatta
+is loaded and choose another on purpose - as RD and the timers do at
+start-up ("Load Previous Regatta" / "Choose a Different Folder" /
+"Cancel", with the regatta's name, date, race count and folder).
+
+#### Decisions (author, 2027-01-02)
+
+1. **Strictly one regatta per folder.** The folder is the regatta: its
+   draft, its saved versions and its exported heat sheets.
+2. **The Drafts folder preference is removed.** The folder is the open
+   draft's; nothing else remembers one.
+3. **No past-date warning.** RD's date check doesn't apply: rebuilding a
+   past regatta is normal HSC work.
+
+#### What changes
+
+1. **A start-up dialog.** When the last draft is still there, the HSC
+   opens with **Continue with this regatta?** and a summary of it: name,
+   date, events and entries, folder, the open version's name, and whether
+   it is edited or exported (and how many times). Buttons:
+   - **Continue** - open that draft, as the app does today without asking.
+   - **Open Another Regatta...** - a folder browser. A folder with one
+     regatta's draft shows the same summary to confirm. A folder with none
+     offers to start a new regatta there. A folder from before this change
+     holding several regattas' drafts lists them to choose from (opening
+     still works; only new downloads are held to one per folder).
+   - **New Regatta...** - a folder browser to pick or make the regatta's
+     folder (Fyne's browser has a New Folder button). The HSC opens with
+     nothing loaded, on the RegattaCentral tab, ready for a Regatta ID.
+   - **Cancel** - back to the persona picker.
+
+   With no last draft (first start, or it was moved or deleted) the same
+   dialog shows without Continue.
+2. **Switch Regatta...** in the draft bar, beside Open..., runs the same
+   dialog while working (Cancel just closes it). It asks about unsaved
+   changes first, then swaps everything: all four tabs, the bar, the
+   schedule and the chips. Open... is unchanged: versions of *this*
+   regatta, and Browse.
+3. **One regatta per folder.** A download asks for another folder when the
+   folder already holds a different regatta's draft (by RC regatta id).
+   The RegattaCentral tab shows the folder as a read-only line; its
+   Choose... goes.
+4. **An empty state that says what to do.** With no regatta open, the bar
+   reads "No regatta open: download one on the RegattaCentral tab, or
+   Switch Regatta... to open one."
+5. **Replay mode.** New Regatta... starts its browser in the replay
+   folder's `drafts`, so a replayed download still never lands among the
+   real drafts; the last-draft preference stays apart (`hscKey`).
+
+#### Existing code it builds on
+
+- RD's `confirmPreviousRegatta` (`internal/regatta/persona_startup.go`):
+  the three-button custom dialog and its Cancel-returns-to-picker wiring.
+- `hsc.RegattaDrafts` and `loadIfExists` read what a folder holds;
+  `askSave` covers unsaved changes; `useDraft` already swaps the whole
+  view when a draft opens.
+- `draftForDownload` picks the draft file for a download; it gains the
+  one-regatta-per-folder check.
+
+#### Implementation plan
+
+1. **Start-up dialog and Switch Regatta** (`internal/regatta`): the
+   dialog, its folder handling, a way to clear the view to nothing open,
+   the bar button, the empty-state text, help and tests.
+2. **The folder is the regatta**: drop `PrefHSCDraftsFolder` and the
+   RegattaCentral tab's folder chooser, add the one-regatta-per-folder
+   check to downloads, and update help and this doc (step 2b's "drafts
+   folder" note above).
+
+No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
