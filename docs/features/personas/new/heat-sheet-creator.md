@@ -648,6 +648,12 @@ the same HSC window.
        Merging into a whole event (its races dealt into by the app) was
        considered and left for later; merging into heats raises the open
        question of whether a merged-in crew takes a heat's advancing places.
+     - *Later (author, 2026-12-31):* the picker also matches **gender**
+       (W 1x with W 1x, never M 1x): a men's and a women's event are not
+       merged, and the **all races** tick box shows every race of that
+       gender, never the other. Merging a **heat** away asks for confirmation first, since
+       it is usually a Final that merges, into another Final or a heat;
+       it is allowed, not refused.
 
      This replaces two of the 2026-12-24 notes: re-dealing *all* of the
      target event's flights with the newcomers, and re-planning an

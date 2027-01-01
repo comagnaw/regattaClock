@@ -3971,15 +3971,21 @@ func TestHSCSmallRacesChip(t *testing.T) {
 // level; the tick box shows every race. A race with no other of its size
 // starts with every race shown.
 func TestHSCMergeIntoSameBoat(t *testing.T) {
-	if !sameBoat("W-1x", "M-Jr-1x") || sameBoat("W-1x", "W-2x") || !sameBoat("W-1x & M-2x", "M-N-2x") || sameBoat("Exhibition", "W-1x") {
-		t.Error("sameBoat")
+	if !sameKind("W-1x", "W-Jr-1x") || sameKind("W-1x", "M-1x") || sameKind("W-1x", "W-2x") || !sameKind("W-1x & M-2x", "M-N-2x") || sameKind("Exhibition", "W-1x") {
+		t.Error("sameKind")
 	}
-	races := []hsc.Race{{Number: 1, Class: "W-1x"}, {Number: 2, Class: "M-2x"}, {Number: 3, Class: "M-Jr-1x"}, {Number: 4, Class: "W-N-1x"}, {Number: 5, Class: "W-8+"}}
-	if _, nums, first := mergeChoices(races, 3, false); !reflect.DeepEqual(nums, []int{1, 4}) || first != 0 {
-		t.Errorf("same size from #3 = %v (first %d), want [1 4] offering #1", nums, first)
+	if k := kindOf("W-Jr-1x"); k != "W 1x" {
+		t.Errorf("kindOf = %q", k)
 	}
-	if _, nums, first := mergeChoices(races, 4, true); !reflect.DeepEqual(nums, []int{1, 2, 3, 5}) || first != 2 {
-		t.Errorf("every race from #4 = %v (first %d), want [1 2 3 5] offering #3", nums, first)
+	races := []hsc.Race{{Number: 1, Class: "W-1x"}, {Number: 2, Class: "M-2x"}, {Number: 3, Class: "M-Jr-1x"}, {Number: 4, Class: "M-N-1x"}, {Number: 5, Class: "W-8+"}}
+	if _, nums, first := mergeChoices(races, 3, false); !reflect.DeepEqual(nums, []int{4}) || first != 0 {
+		t.Errorf("same kind from #3 = %v (first %d), want [4]", nums, first)
+	}
+	if _, nums, first := mergeChoices(races, 4, true); !reflect.DeepEqual(nums, []int{2, 3}) || first != 1 {
+		t.Errorf("every M race from #4 = %v (first %d), want [2 3] offering #3", nums, first)
+	}
+	if !sameGender("W-1x", "W-8+") || sameGender("W-1x", "M-8+") || !sameGender("Exhibition", "M-1x") {
+		t.Error("sameGender")
 	}
 
 	r := openHSC(t, &fakeRC{})
@@ -3996,26 +4002,75 @@ func TestHSCMergeIntoSameBoat(t *testing.T) {
 		{ID: 2, Class: "M-2x", Entries: entries(2, 2, 200)},
 		{ID: 3, Class: "M-1x", Entries: entries(3, 2, 300)},
 		{ID: 4, Class: "W-8+", Entries: entries(4, 2, 400)},
+		{ID: 5, Class: "M-N-1x", Entries: entries(5, 2, 500)},
 	}})
 	v.split.SetSelected(common.HSCFlights)
 	v.firstStart.SetText("08:00")
 	v.tabs.SelectIndex(3)
-	v.mergeInto(3) // M-1x
+	num := func(class string) int {
+		for _, r := range v.draft.Races {
+			if r.Class == class {
+				return r.Number
+			}
+		}
+		t.Fatalf("no %s race", class)
+		return 0
+	}
+	v.mergeInto(num("M-1x"))
 	pick := dialogWidgets[*raceSelect](t, v)[0]
 	all := dialogWidgets[*widget.Check](t, v)[0]
-	if len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "W-1x") || all.Checked || all.Text != fmt.Sprintf(common.HSCMergeAllRacesFormat, "1x") {
-		t.Errorf("1x race: options %q, tick %v %q", pick.Options, all.Checked, all.Text)
+	if len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "M-N-1x") || all.Checked || all.Text != fmt.Sprintf(common.HSCMergeAllGenderFormat, "M", "M 1x") {
+		t.Errorf("M 1x race: options %q, tick %v %q", pick.Options, all.Checked, all.Text)
 	}
 	all.SetChecked(true)
-	if len(pick.Options) != 3 || pick.SelectedIndex() != 1 {
-		t.Errorf("every race: options %q, chosen %d; want 3, offering #2", pick.Options, pick.SelectedIndex())
+	if len(pick.Options) != 2 || strings.Contains(strings.Join(pick.Options, " "), "W-") {
+		t.Errorf("every M race: options %q, want M-2x and M-N-1x", pick.Options)
 	}
 	test.Tap(dialogButton(t, v, common.CancelButtonText))
 
-	v.mergeInto(4) // W-8+: no other 8+
+	v.mergeInto(num("W-8+")) // no other W 8+
 	pick = dialogWidgets[*raceSelect](t, v)[0]
 	all = dialogWidgets[*widget.Check](t, v)[0]
-	if !all.Checked || len(pick.Options) != 3 {
-		t.Errorf("8+ with none of its size: tick %v, options %q; want every race", all.Checked, pick.Options)
+	if !all.Checked || len(pick.Options) != 1 || !strings.Contains(pick.Options[0], "W-1x") {
+		t.Errorf("8+ with none of its kind: tick %v, options %q; want every W race", all.Checked, pick.Options)
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+
+	// The only W race has nothing to merge into: an amber note says so.
+	for i := range v.draft.Races {
+		if v.draft.Races[i].Class == "W-1x" {
+			v.draft.Races[i].Class = "M-4x"
+		}
+	}
+	v.mergeInto(num("W-8+"))
+	var said []string
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		said = append(said, l.Text)
+	}
+	if want := fmt.Sprintf(common.HSCMergeNoGenderFormat, "W", num("W-8+")); !slices.Contains(said, want) || len(dialogWidgets[*raceSelect](t, v)) != 0 {
+		t.Errorf("no W race to merge into: %q", said)
+	}
+	test.Tap(dialogButton(t, v, common.CloseButtonText))
+
+	// A heat merged away is asked about first; Cancel leaves it.
+	n, m := num("M-1x"), num("M-N-1x")
+	v.draft.Races[n-1].Flight = "Heat 1"
+	before := savedLayout(t, v)
+	v.confirmMerge(n, m)
+	said = nil
+	for _, l := range dialogWidgets[*widget.Label](t, v) {
+		said = append(said, l.Text)
+	}
+	if !strings.Contains(strings.Join(said, " "), "M-1x Heat 1") {
+		t.Errorf("no heat confirmation: %q", said)
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if !reflect.DeepEqual(savedLayout(t, v), before) {
+		t.Error("Cancel on the heat confirmation merged")
+	}
+	v.confirmMerge(n, m)
+	test.Tap(dialogButton(t, v, common.HSCMergeHeatConfirm))
+	if reflect.DeepEqual(savedLayout(t, v), before) {
+		t.Error("Merge on the heat confirmation didn't merge")
 	}
 }

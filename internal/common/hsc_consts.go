@@ -284,10 +284,19 @@ const (
 	HSCToRaceLabel              = "To race"
 	HSCToLaneLabel              = "Lane"
 	HSCMergeIntoLabel           = "Into race #"
-	// Merge Into lists races of the chosen race's boat size first; ticked,
-	// every race.
+	// Merge Into lists races of the chosen race's gender and boat size
+	// ("W 1x") first; ticked, every race of its gender ("W"), as men's and
+	// women's events are never merged.
+	HSCMergeAllGenderFormat = "Show every %s race, not only %s"
+	// Merge Into on a race with nothing to merge into.
+	HSCMergeNoGenderFormat = "There's no other %s race to merge #%d into. Men's and women's events are never merged."
+	HSCMergeNoTargetFormat = "There's no other race to merge #%d into."
 	HSCMergeAllRacesFormat = "Show every race, not only %s"
 	HSCMergeAllRaces       = "Show every race"
+	// Asked before a heat is merged into another race.
+	HSCMergeHeatTitle   = "Merge a Heat?"
+	HSCMergeHeatFormat  = "#%d is %s %s. Heats are rarely merged. It's usually a Final that merges into another Final or a heat.\n\nMerge #%d's crews into #%d anyway?"
+	HSCMergeHeatConfirm = "Merge"
 	// What the merge will do, under the race picked: the crews fit, or
 	// they are dealt into two races side by side, or that is refused.
 	HSCMergeFitsFormat      = "%d crews: they fit in #%d."
@@ -545,7 +554,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCDragRace, "Press on a race's grey block (#, Time, Race) and move: drop it between two races to move it there. Hold Shift to move all of its event's races in that round, say its four heats. The dragged tile warns if a round would race before the one feeding it. Numbered rounds are renumbered to stay in running order. Esc cancels."},
 		{HSCMoveTo, "Moves the race - or all of its event's races in that round, say its four heats, together - to a slot in the day you pick. They keep their order; breaks stay where they are; numbered rounds are renumbered to stay in running order. Warns if a round would race before the round that feeds it."},
 		{HSCRelabel, "Changes the race's class, round (Heat 1, Final, ...) and advance rule as printed."},
-		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The list shows races of the same boat size, 1x with 1x of any gender or level; tick Show every race for the rest. The race you pick keeps its class; the merged-in crews print their own class. When there are more crews than one race holds, they're dealt into the race you pick and a new one straight after it: the event with the most crews keeps the centre lanes, the merged-in crews take the outer ones. With flights that makes Flight 1 and 2; with heats a straight Final becomes Heat 1 and 2, plus a Final the recovery time after them. The note under the race you pick says what will happen."},
+		{HSCMergeInto, "Moves this race's crews into another race you pick, and removes this one. The list shows races of the same gender and boat size (a W 1x with any other W 1x level), since men's and women's events don't race together. Tick the box under it for every race of that gender, any boat; a men's race is never listed for a women's, or the other way round. Merging a heat away asks first: it's usually a Final that merges, into another Final or a heat. The race you pick keeps its class; the merged-in crews print their own class. When there are more crews than one race holds, they're dealt into the race you pick and a new one straight after it: the event with the most crews keeps the centre lanes, the merged-in crews take the outer ones. With flights that makes Flight 1 and 2; with heats a straight Final becomes Heat 1 and 2, plus a Final the recovery time after them. The note under the race you pick says what will happen."},
 		{HSCRemoveRace, "Deletes the race. Only allowed when it holds no crews - move or unplace them first."},
 		{HSCRedeal, "Places the event's crews again by their rankings, leaving the rest of the draft alone, and places its crews waiting to be placed, such as a write-in. Use it after changing rankings or adding a write-in. In a merged race you pick the event: the other events' crews stay put, and a full race is split in two, as Merge Into splits crews that don't fit."},
 		{HSCFillFromHeats, "For a Final or Petite Final you added: fills its lanes with \"1st / Heat 2\" style places from the heats you tick, in the standard lane pattern."},
