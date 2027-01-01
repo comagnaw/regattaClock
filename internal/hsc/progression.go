@@ -143,7 +143,6 @@ func finalName(petite bool) string {
 	return roundFinal
 }
 
-
 // RuleChoices are the advance rules the reference uses, worded as Build and
 // FillFromRaces write them, for the HSC to pick from.
 func RuleChoices() []string {
