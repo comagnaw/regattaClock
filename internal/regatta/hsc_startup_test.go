@@ -42,6 +42,9 @@ func TestHSCStartupDialog(t *testing.T) {
 	if v.file == nil || v.regatta == nil || v.regatta.Name != "Test Spring Regatta" {
 		t.Fatal("Continue didn't open the last draft")
 	}
+	if v.folderLabel.Text != folder {
+		t.Errorf("regatta folder = %q, want %q", v.folderLabel.Text, folder)
+	}
 
 	// Cancel at start-up goes back to the persona picker.
 	r.startHeatSheetCreator()

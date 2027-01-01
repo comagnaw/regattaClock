@@ -304,7 +304,6 @@ func (r *Regatta) freshHSC() *hscView {
 func (r *Regatta) openHSCRegatta(f *hsc.File, path string) {
 	v := r.freshHSC()
 	v.openFile(f, path)
-	v.refreshFolderLabel()
 	applog.Info("HSC regatta opened", "component", "hsc", "regatta", f.RegattaID)
 }
 

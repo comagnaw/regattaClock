@@ -573,6 +573,7 @@ func (v *hscView) useDraft(f *hsc.File, path string) {
 	}
 	v.draft = nil
 	v.rebuilt = rebuildMark{}
+	v.refreshFolderLabel() // the regatta folder is the draft's
 	v.loadFormatFields()
 	v.fillSeeds()
 	if f.Placed == nil {
