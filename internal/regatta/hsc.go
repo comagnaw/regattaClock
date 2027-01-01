@@ -36,14 +36,22 @@ import (
 // startHeatSheetCreator opens the Heat Sheet Creator's view in the main
 // window. The HSC binds no regattaData folder: it works from a RegattaCentral
 // download, kept with its settings and placement in a draft file in the
-// HSC's drafts folder, and exports heat sheets beside it. The draft last
-// open is opened again.
+// HSC's drafts folder, and exports heat sheets beside it. It starts by
+// asking which regatta to work on (chooseRegatta); Cancel goes back to the
+// persona picker.
 func (r *Regatta) startHeatSheetCreator() {
+	r.startHeatSheetCreatorWith(r.showPersonaPicker)
+}
+
+// startHeatSheetCreatorWith is startHeatSheetCreator, with back where the
+// regatta dialog's Cancel goes: nil stays on the empty window (a host
+// pinned to the HSC has no picker).
+func (r *Regatta) startHeatSheetCreatorWith(back func()) {
 	r.mode = modeHeatSheet
 	r.window.SetMainMenu(r.makeMenu())
 	r.heatSheet = newHSCView(r)
-	// Clear the persona picker, grow the window, then build the tabs and
-	// open the last draft, and only then show them. Shown first, the tabs
+	// Clear the persona picker, grow the window, then build the tabs, and
+	// only then show them. Shown first, the tabs
 	// were laid out at the picker's size and again once the window grew;
 	// and the picker, left in place while the window grew, stretched with
 	// it. Either way the text looked mangled for a moment.
@@ -52,16 +60,25 @@ func (r *Regatta) startHeatSheetCreator() {
 		r.window.Resize(fyne.NewSize(max(size.Width, hscWidth), max(size.Height, hscHeight)))
 	}
 	content := r.heatSheet.content()
-	r.heatSheet.reopenLast()
 	r.window.SetContent(content)
+	cancel := back
+	if back != nil {
+		cancel = func() { // leaving the HSC: the picker's own menu
+			r.mode = modeUnset
+			r.window.SetMainMenu(r.makeMenu())
+			back()
+		}
+	}
+	r.heatSheet.chooseRegatta(true, cancel)
 	applog.Info("heat sheet creator opened", "component", "hsc")
 }
 
 // hscView is the Heat Sheet Creator's window: four tabs that follow the
 // workflow - RegattaCentral, Seeds, Format & Times, Draft.
 type hscView struct {
-	r     *Regatta
-	prefs fyne.Preferences
+	r       *Regatta
+	prefs   fyne.Preferences
+	chooser *chooser // the regatta dialog on show, if any
 
 	// RegattaCentral tab.
 	signInStatus   *widget.Label
@@ -220,6 +237,7 @@ func (v *hscView) draftBar() fyne.CanvasObject {
 	// long one ("... rebuilt 09:34:03, no change") never runs under the
 	// buttons; past even that width it ends in an ellipsis.
 	v.barState = text.NoteTruncating(common.HSCNoDraft)
+	switchButton := widget.NewButton(common.HSCSwitchButton, v.switchRegatta)
 	open := widget.NewButton(common.HSCOpenDraftButton, v.showOpen)
 	v.newButton = widget.NewButton(common.HSCNewButton, v.startNew)
 	v.saveButton = widget.NewButton(common.HSCSaveButton, v.saveDraft)
@@ -229,7 +247,7 @@ func (v *hscView) draftBar() fyne.CanvasObject {
 	v.barNames = container.NewHBox(v.barName, v.barFile)
 	// The buttons sit centred beside the two lines, not stretched to them.
 	bar := container.NewBorder(nil, nil, nil,
-		container.NewCenter(container.NewHBox(open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton)),
+		container.NewCenter(container.NewHBox(switchButton, open, v.newButton, v.saveButton, v.saveAsButton, v.exportButton)),
 		tight(container.NewVBox(v.barNames, v.barState)))
 	v.applyPlaced() // nothing to save or export until a draft is open
 	return bar
@@ -647,23 +665,6 @@ func (v *hscView) openError(err error) string {
 		return common.HSCDraftNewerFile
 	}
 	return fmt.Sprintf(common.HSCDraftOpenFailedFormat, err)
-}
-
-// reopenLast opens the draft that was open last time, if it is still there.
-// Nothing needs downloading: the draft carries its RC download.
-func (v *hscView) reopenLast() {
-	path := v.prefs.String(hscKey(common.PrefHSCDraftPath))
-	if path == "" {
-		return
-	}
-	f, err := loadIfExists(path)
-	if err != nil || f == nil {
-		if err != nil {
-			applog.Warn("HSC last draft couldn't be reopened", "component", "hsc", "error", err)
-		}
-		return
-	}
-	v.openFile(f, path)
 }
 
 // openFile shows a draft opened from disk, with what its download held. A

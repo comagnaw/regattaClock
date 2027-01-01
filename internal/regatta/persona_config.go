@@ -69,7 +69,7 @@ func (r *Regatta) startAssignedPersona(def persona.Definition) {
 		return
 	}
 	if def.Role == persona.RoleHeatSheet {
-		r.startHeatSheetCreator()
+		r.startHeatSheetCreatorWith(nil)
 		return
 	}
 	r.showAssignedPersona(def)
