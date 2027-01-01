@@ -45,8 +45,10 @@ const (
 	LayoutHeatsFirst Layout = "heats"
 )
 
-// DefaultRecovery is the recovery time, in minutes, until the HSC sets one.
-const DefaultRecovery = 60
+// DefaultRecovery is the recovery time, in minutes, until the HSC sets one:
+// the official minimum of two hours between rounds (author, 2027-01-01).
+// Collegiate racing can call for up to five; the HSC types that in.
+const DefaultRecovery = 120
 
 // Rounds, in racing order.
 const (

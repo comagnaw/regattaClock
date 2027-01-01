@@ -3867,7 +3867,7 @@ func TestHSCMergeOverflow(t *testing.T) {
 		}
 		want := fmt.Sprintf(common.HSCMergeSplitFormat, 8, 1, 4, 4, kind)
 		if heats {
-			want += fmt.Sprintf(common.HSCMergeFinalFormat, 60)
+			want += fmt.Sprintf(common.HSCMergeFinalFormat, hsc.DefaultRecovery)
 		}
 		if !note.warn || note.Text != want {
 			t.Errorf("heats %v: overflow note = %q (amber %v)\nwant %q", heats, note.Text, note.warn, want)

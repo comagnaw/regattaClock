@@ -103,8 +103,10 @@ type HullPair struct {
 	B int `json:"b"`
 }
 
-// DefaultHotDock is the hot-dock gap, in minutes, until the HSC sets one.
-const DefaultHotDock = 30
+// DefaultHotDock is the hot-dock gap, in minutes, until the HSC sets one:
+// 40 gives time for a hull swap and for rowers hot-seating between crews
+// (author, 2027-01-01).
+const DefaultHotDock = 40
 
 // HotDockMinutes is the hot-dock gap in force: HotDock, or DefaultHotDock.
 func (s Settings) HotDockMinutes() int {

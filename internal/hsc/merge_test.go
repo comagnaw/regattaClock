@@ -117,6 +117,7 @@ func TestMergeSplitNumberedFlight(t *testing.T) {
 // six from 4 and 4 - goes the recovery time after Heat 2.
 func TestMergeSplitHeats(t *testing.T) {
 	f := mergeFile(t, SplitHeats)
+	f.Settings.Recovery = 60 // the slots below are counted with an hour's recovery
 	if err := f.MergeSplit(1, 2, nil); err != nil {
 		t.Fatal(err)
 	}
