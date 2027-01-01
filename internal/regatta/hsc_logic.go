@@ -184,20 +184,26 @@ func loadHSCSettings(prefs fyne.Preferences, regattaID string) hscSettings {
 // its own: RC changes come into a built draft only through re-sync.
 func draftForDownload(prefs fyne.Preferences, folder, id string, reg hsc.Regatta, now time.Time,
 	open *hsc.File, openPath string) (f *hsc.File, path string, applied bool, err error) {
-	if open != nil && open.RegattaID == id {
+	switch {
+	case open != nil && open.RegattaID == id:
 		f, path = open, openPath
-	} else {
-		path = filepath.Join(folder, hsc.FileName(reg.Name))
-		f, err = loadIfExists(path)
-		if err == nil && f != nil && f.RegattaID != id {
-			// Another regatta's draft has this name: keep this one apart.
-			path = filepath.Join(folder, hsc.FileName(reg.Name+" "+id))
-			f, err = loadIfExists(path)
-		}
-		if err != nil {
-			return nil, "", false, err
+	case open != nil:
+		return nil, "", false, folderTakenError{open.Regatta.Name}
+	default:
+		// One regatta per folder (author, 2027-01-02): the folder's draft
+		// if it is this regatta's - whatever RC calls it now - and never
+		// beside another regatta's.
+		for _, d := range folderDrafts(folder) {
+			if d.file.RegattaID != id {
+				return nil, "", false, folderTakenError{d.file.Regatta.Name}
+			}
+			f, path = d.file, d.path
 		}
 		if f == nil {
+			path = filepath.Join(folder, hsc.FileName(reg.Name))
+			if _, err := loadIfExists(path); err != nil {
+				return nil, "", false, err // a broken file where the draft goes
+			}
 			f = hsc.NewFile(id, reg, now)
 			f.Settings = loadHSCSettings(prefs, id)
 			return f, path, true, nil
@@ -211,6 +217,13 @@ func draftForDownload(prefs fyne.Preferences, folder, id string, reg hsc.Regatta
 	f.Placed = nil
 	f.Regatta, f.Downloaded = reg, now
 	return f, path, true, nil
+}
+
+// folderTakenError is a download for a folder holding another regatta.
+type folderTakenError struct{ name string }
+
+func (e folderTakenError) Error() string {
+	return fmt.Sprintf(common.HSCFolderTakenFormat, e.name)
 }
 
 // draftOfVersion finds the draft a version belongs to - the regatta's

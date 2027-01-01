@@ -242,10 +242,11 @@ func openHSC(t *testing.T, f *fakeRC) *Regatta {
 	t.Cleanup(func() { newHSCClient = old })
 
 	app := test.NewTempApp(t)
-	app.Preferences().SetString(common.PrefHSCDraftsFolder, t.TempDir())
 	r := NewTimer(app)
 	r.startHeatSheetCreator()
-	r.heatSheet.chooser.close() // nothing to open yet
+	r.heatSheet.chooser.close()      // nothing to open yet
+	r.heatSheet.folder = t.TempDir() // as New Regatta... chooses one
+	r.heatSheet.refreshFolderLabel()
 	return r
 }
 
@@ -842,17 +843,27 @@ func TestDraftForDownload(t *testing.T) {
 		t.Errorf("built draft took the download: applied %v, events %d, err %v", applied, len(h.Regatta.Events), err)
 	}
 
-	// Another regatta with the same name gets its own file.
-	k, kpath, _, err := draftForDownload(prefs, folder, "1000", reg, now, nil, "")
-	if err != nil || k.RegattaID != "1000" || kpath != filepath.Join(folder, "Spring Sprints 1000.hsc.json") {
-		t.Errorf("same name, other regatta: %q %v", kpath, err)
+	// One regatta per folder: another regatta isn't put beside it, with
+	// the draft open or not.
+	for _, open := range []*hsc.File{nil, g} {
+		if _, _, _, err := draftForDownload(prefs, folder, "1000", reg, now, open, gpath); !errors.As(err, new(folderTakenError)) {
+			t.Errorf("another regatta in the folder (open %v): %v", open != nil, err)
+		}
+	}
+
+	// The folder's draft is found by regatta, even after RC renames it.
+	renamed := reg2
+	renamed.Name = "Spring Sprints 2027"
+	if m, mpath, _, err := draftForDownload(prefs, folder, "999", renamed, now, nil, ""); err != nil || mpath != path || m.RegattaID != "999" {
+		t.Errorf("renamed regatta: %q %v", mpath, err)
 	}
 
 	// A broken file where the draft should be is an error, not a new draft.
-	if err := os.WriteFile(filepath.Join(folder, "Broken.hsc.json"), []byte("{"), 0o600); err != nil {
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, "Broken.hsc.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := draftForDownload(prefs, folder, "5", hsc.Regatta{Name: "Broken"}, now, nil, ""); err == nil {
+	if _, _, _, err := draftForDownload(prefs, other, "5", hsc.Regatta{Name: "Broken"}, now, nil, ""); err == nil {
 		t.Error("a broken draft file was replaced")
 	}
 }
@@ -889,8 +900,8 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	if !v.exportButton.Disabled() || !v.saveButton.Disabled() || !v.saveAsButton.Disabled() || !v.newButton.Disabled() {
 		t.Error("export, save or new offered with no draft")
 	}
+	folder := v.regattaFolder()
 	loadTestRegatta(t, v)
-	folder := r.App.Preferences().String(common.PrefHSCDraftsFolder)
 	if v.filePath != filepath.Join(folder, "Test Spring Regatta.hsc.json") {
 		t.Fatalf("draft saved at %q", v.filePath)
 	}
@@ -972,16 +983,47 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	}
 }
 
-// Without a drafts folder there's nowhere to save, so a download waits.
+// Without a regatta folder there's nowhere to save, so a download waits.
 func TestHSCDownloadNeedsFolder(t *testing.T) {
 	r := openHSC(t, &fakeRC{})
-	r.App.Preferences().SetString(common.PrefHSCDraftsFolder, "")
 	signIn(t)
 	v := r.heatSheet
+	v.folder = ""
+	v.refreshFolderLabel()
+	if v.folderLabel.Text != common.HSCRegattaFolderNone {
+		t.Errorf("folder line = %q", v.folderLabel.Text)
+	}
 	v.regattaID.SetText("999")
 	v.download()
-	if v.downloadStatus.Text != common.HSCNeedDraftsFolder {
+	if v.downloadStatus.Text != common.HSCNeedRegattaFolder {
 		t.Errorf("status = %q", v.downloadStatus.Text)
+	}
+}
+
+// One regatta per folder: with a regatta open, or its draft in the
+// folder, another regatta's download is refused before it starts.
+func TestHSCDownloadFolderTaken(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	signIn(t)
+	v := r.heatSheet
+	loadTestRegatta(t, v) // regatta 999
+	if v.folderLabel.Text != filepath.Dir(v.filePath) {
+		t.Errorf("folder line = %q", v.folderLabel.Text)
+	}
+	v.regattaID.SetText("1000")
+	v.download()
+	if !strings.Contains(v.downloadStatus.Text, "already holds Test Spring Regatta") {
+		t.Errorf("open regatta: status = %q", v.downloadStatus.Text)
+	}
+
+	// New Regatta... in the same folder, had it been let through.
+	dir := filepath.Dir(v.filePath)
+	r.newHSCRegatta(dir)
+	w := r.heatSheet
+	w.regattaID.SetText("1000")
+	w.download()
+	if !strings.Contains(w.downloadStatus.Text, "already holds Test Spring Regatta") {
+		t.Errorf("folder's regatta: status = %q", w.downloadStatus.Text)
 	}
 }
 

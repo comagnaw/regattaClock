@@ -93,7 +93,8 @@ type hscView struct {
 	// and settings are the file's, edited in place and saved as they change.
 	file        *hsc.File
 	filePath    string
-	folderLabel *widget.Label
+	folder      string        // New Regatta...'s folder, until its first download
+	folderLabel *widget.Label // the regatta folder, on the RegattaCentral tab
 	// The draft bar, above the tabs: what is open, when it was saved, and
 	// whether it still follows the settings.
 	barName, barFile, barState *widget.Label
@@ -281,11 +282,10 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 
 	v.folderLabel = text.Wrapping("")
 	v.refreshFolderLabel()
-	chooseFolder := widget.NewButton(common.HSCDraftsFolderChoose, v.chooseDraftsFolder)
 
 	// Two columns, as on Format & Times: RegattaCentral - sign in, then
-	// download - and the drafts folder beside it; what each does is
-	// behind ?.
+	// download - and the regatta's folder beside it, to read: Switch
+	// Regatta... chooses it. What each does is behind ?.
 	rc := container.NewVBox(
 		sectionHead(common.HSCRCSection),
 		v.signInStatus,
@@ -296,8 +296,8 @@ func (v *hscView) rcTab() fyne.CanvasObject {
 		v.downloadStatus.box,
 	)
 	folder := container.NewVBox(
-		sectionHead(common.HSCDraftsFolderLabel),
-		container.NewBorder(nil, nil, nil, chooseFolder, v.folderLabel),
+		sectionHead(common.HSCRegattaFolderLabel),
+		v.folderLabel,
 	)
 	columns := container.NewGridWithColumns(2, rc, folder)
 	return container.NewVScroll(sideMargins(container.NewBorder(nil, nil, nil,
@@ -426,9 +426,11 @@ func (v *hscView) download() {
 		return
 	}
 	sameDraft := v.file != nil && v.file.RegattaID == id
-	if !sameDraft && v.draftsFolder() == "" {
-		v.downloadStatus.Warn(common.HSCNeedDraftsFolder)
-		return
+	if !sameDraft {
+		if err := v.folderFor(id); err != nil {
+			v.downloadStatus.Warn(err.Error())
+			return
+		}
 	}
 	c, err := newHSCClient()
 	if err != nil {
@@ -515,10 +517,14 @@ func (v *hscView) confirmDownload(id string, r hsc.Regatta, yes, no func()) {
 // for the same regatta, the regatta's saved draft, or a new one. A built
 // draft keeps its own download (see draftForDownload).
 func (v *hscView) loaded(id string, reg hsc.Regatta) {
-	folder := v.draftsFolder()
+	folder := v.regattaFolder()
 	f, path, applied, err := draftForDownload(v.prefs, folder, id, reg, time.Now(), v.file, v.filePath)
 	if err != nil {
 		applog.Warn("HSC draft couldn't be opened", "component", "hsc", "error", err)
+		if errors.As(err, new(folderTakenError)) {
+			v.downloadStatus.Warn(err.Error())
+			return
+		}
 		v.downloadStatus.Warn(v.openError(err))
 		return
 	}
@@ -704,7 +710,7 @@ func (v *hscView) openDraft() {
 		v.openFile(f, path)
 	}, v.r.window)
 	d.SetFilter(storage.NewExtensionFileFilter(common.HSCDraftExtensions))
-	if folder := v.draftsFolder(); folder != "" {
+	if folder := v.regattaFolder(); folder != "" {
 		if l, err := storage.ListerForURI(storage.NewFileURI(folder)); err == nil {
 			d.SetLocation(l)
 		}
@@ -712,23 +718,33 @@ func (v *hscView) openDraft() {
 	d.Show()
 }
 
-// chooseDraftsFolder lets the HSC pick where new drafts are saved.
-func (v *hscView) chooseDraftsFolder() {
-	dialog.ShowFolderOpen(func(l fyne.ListableURI, err error) {
-		if err != nil || l == nil {
-			return
+// folderFor says why regatta id can't be downloaded into the regatta
+// folder: there is none, or it holds another regatta (one per folder).
+func (v *hscView) folderFor(id string) error {
+	folder := v.regattaFolder()
+	if folder == "" {
+		return errors.New(common.HSCNeedRegattaFolder)
+	}
+	if v.file != nil && v.file.RegattaID != id {
+		return folderTakenError{v.file.Regatta.Name}
+	}
+	for _, d := range folderDrafts(folder) {
+		if d.file.RegattaID != id {
+			return folderTakenError{d.file.Regatta.Name}
 		}
-		v.prefs.SetString(hscKey(common.PrefHSCDraftsFolder), l.Path())
-		v.refreshFolderLabel()
-	}, v.r.window)
+	}
+	return nil
 }
 
 func (v *hscView) refreshFolderLabel() {
-	if folder := v.draftsFolder(); folder != "" {
-		v.folderLabel.SetText(fmt.Sprintf(common.HSCDraftsFolderFormat, folder))
+	if v.folderLabel == nil {
 		return
 	}
-	v.folderLabel.SetText(common.HSCDraftsFolderNone)
+	if folder := v.regattaFolder(); folder != "" {
+		v.folderLabel.SetText(folder)
+		return
+	}
+	v.folderLabel.SetText(common.HSCRegattaFolderNone)
 }
 
 // applyPlaced shows whether the draft is built: once it is, the choices

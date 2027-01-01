@@ -5,14 +5,13 @@ package common
 const (
 	// Preferences. PrefHSCRegattaID - the RC regatta last downloaded.
 	// PrefHSCSchoolsPath - the HSC's school list (schools.json), kept for
-	// every regatta. PrefHSCDraftsFolder - where drafts and exported heat
-	// sheets are saved. PrefHSCDraftPath - the draft last open, reopened at
-	// the next start. PrefHSCSettingsFormat - one regatta's settings and
+	// every regatta. PrefHSCDraftPath - the draft last open, offered to
+	// continue at the next start. (HSC.DraftsFolder is no longer used: a
+	// regatta's folder is its draft's, one regatta per folder.) PrefHSCSettingsFormat - one regatta's settings and
 	// seeds as JSON, keyed by its RC regatta id: written before the draft
 	// file, now only read once, into a new draft.
 	PrefHSCRegattaID      = "HSC.RegattaID"
 	PrefHSCSchoolsPath    = "HSC.SchoolsPath"
-	PrefHSCDraftsFolder   = "HSC.DraftsFolder"
 	PrefHSCDraftPath      = "HSC.DraftPath"
 	PrefHSCSettingsFormat = "HSC.Settings.%s"
 
@@ -24,10 +23,10 @@ const (
 	HSCTabDraft          = "4. Draft"
 
 	// RegattaCentral tab: the draft file.
-	HSCDraftsFolderLabel  = "Drafts folder"
-	HSCDraftsFolderNone   = "None chosen yet."
-	HSCDraftsFolderFormat = "%s"
-	HSCDraftsFolderChoose = "Choose..."
+	HSCRegattaFolderLabel = "Regatta folder"
+	HSCRegattaFolderNone  = "None yet: Switch Regatta... above to open a regatta's folder or start a new regatta in one."
+	HSCNeedRegattaFolder  = "Choose the regatta's folder first: Switch Regatta... above, then New Regatta...."
+	HSCFolderTakenFormat  = "This folder already holds %s, and a folder holds one regatta. To download another, use Switch Regatta... above, then New Regatta... to give it a folder of its own."
 	HSCOpenDraftButton    = "Open..."
 
 	// Choosing the regatta: at start-up, and Switch Regatta... in the bar.
@@ -64,7 +63,6 @@ const (
 	HSCBarRebuiltSameFormat  = "rebuilt %s, no change"
 	HSCBarEdited             = "edited by hand"
 	HSCBarKept               = "placement kept"
-	HSCNeedDraftsFolder      = "Choose a drafts folder before downloading: the draft is saved there."
 	HSCDownloadNotApplied    = "The draft has been edited by hand or exported, so this download wasn't applied to it. Bringing RegattaCentral changes into a built draft is the next step of the proof of concept (re-sync)."
 	HSCDraftOpenFailedFormat = "The draft couldn't be opened: %v"
 	HSCDraftSaveFailedFormat = "The draft couldn't be saved: %v"
@@ -499,10 +497,10 @@ var HSCRCHelp = []HSCHelpSection{
 		{HSCSignInButton, "Your RegattaCentral API details. They are saved in this computer's keychain (macOS) or Credential Manager (Windows), so each computer signs in once. Sign Out removes them."},
 		{HSCRegattaIDLabel, "The number in the regatta's RegattaCentral address - say 10051."},
 		{HSCCheckRC, "Downloads the open regatta again and lists what changed in RegattaCentral since the draft's download - new entries, scratches, moves to another event, new strokes, renamed schools, boat letters, crews, events added or gone - each with a tick box. Accept takes the ticked changes; an unticked one stays as the draft has it and shows again next time. Your rankings, marks, write-ins and hand edits stay. In a hand-edited draft new entries wait in Unplaced on the Draft tab, scratched ones are left off, and an event whose size now needs other races shows on the Format Changed chip. Download on the regatta already open does the same."},
-		{HSCDownloadButton, "Reads the regatta's events, entries and crews from RegattaCentral. The first download starts the regatta's draft in the drafts folder. A later one updates a draft that still follows its rankings and format; a draft edited by hand or exported keeps its own."},
+		{HSCDownloadButton, "Reads the regatta's events, entries and crews from RegattaCentral. The first download starts the regatta's draft in its folder. A later one updates a draft that still follows its rankings and format; a draft edited by hand or exported keeps its own."},
 	}},
-	{Title: HSCDraftsFolderLabel, Items: []HSCHelpItem{
-		{HSCDraftsFolderChoose, "Where each regatta's draft, its saved versions and the heat sheets exported from it are kept - a OneDrive folder lets another computer open them."},
+	{Title: HSCRegattaFolderLabel, Items: []HSCHelpItem{
+		{"One folder, one regatta", "The open regatta's folder: its draft, its saved versions and the heat sheets exported from it - a OneDrive folder lets another computer open them. Each regatta has a folder of its own, so a download for another regatta is refused here. Switch Regatta... above the tabs opens another regatta's folder or starts a new regatta in a new one."},
 	}},
 }
 
