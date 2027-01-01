@@ -1300,6 +1300,12 @@ func (v *hscView) markEntry(marks *map[int]bool, entryID int, on bool) {
 	} else {
 		delete(*marks, entryID)
 	}
+	if !on && marks == &v.settings.Scratched && v.file != nil {
+		// A crew whose race was removed while it was scratched waits in
+		// Unplaced again.
+		v.file.Settings = v.settings
+		v.file.Unscratched(entryID, v.schoolList)
+	}
 	v.save()
 }
 

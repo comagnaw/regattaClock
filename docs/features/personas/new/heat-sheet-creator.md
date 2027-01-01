@@ -1574,6 +1574,11 @@ their races.
    so a refused semi-final leaves the draft as it was.
 2. **Screens** (`internal/regatta`): the two chips, their help, the
    Re-deal Event help's new line, and clearing SCR calling `Unscratched`.
+   *Built (2027-01-02, PoC branch):* the **Empty Races** and **Missing
+   Rounds** chips sit after Small Races; the Remove... and Re-deal
+   Event... help say what they now do; clearing a crew's Scratched tick
+   calls `Unscratched`. A refused semi-final shows the model's message, as
+   the other edit refusals do.
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
