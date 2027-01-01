@@ -4149,3 +4149,92 @@ func TestHSCDraftArrowKeys(t *testing.T) {
 		t.Error("Tab never reached a button")
 	}
 }
+
+// levelCheck is Heats by level's tick box for level.
+func levelCheck(t *testing.T, v *hscView, level string) *widget.Check {
+	t.Helper()
+	for _, o := range v.levelGrid.Objects {
+		if c, ok := o.(*widget.Check); ok && c.Text == level {
+			return c
+		}
+	}
+	t.Fatalf("no tick box for level %q", level)
+	return nil
+}
+
+// Heats by level shows a tick box per level in the download, ticked from
+// the defaults; a level's tick turns its events' rankings on or off, and
+// is saved with the regatta.
+func TestHSCHeatsByLevel(t *testing.T) {
+	r := openHSC(t, &fakeRC{})
+	v := r.heatSheet
+	loadTestRegatta(t, v) // W-Jr-1x (level Jr: 11, 12) and M-2x (level 1: 21)
+	v.split.SetSelected(common.HSCFlights)
+	if v.levelBox.Visible() {
+		t.Error("levels shown with Flights")
+	}
+	v.split.SetSelected(common.HSCHeatsByLevel)
+	if !v.levelBox.Visible() {
+		t.Fatal("levels hidden with Heats by level")
+	}
+	var shown []string
+	for _, o := range v.levelGrid.Objects {
+		c := o.(*widget.Check)
+		shown = append(shown, fmt.Sprintf("%s=%v", c.Text, c.Checked))
+	}
+	if got := strings.Join(shown, " "); got != "1=true Jr=true" {
+		t.Errorf("levels = %q", got)
+	}
+	if s := savedSettings(t, v); s.Split != hsc.SplitByLevel || s.HeatLevels != nil {
+		t.Errorf("saved split %q levels %v, want levels with the defaults", s.Split, s.HeatLevels)
+	}
+	if v.petite.Disabled() {
+		t.Error("Petite Finals not offered with Heats by level")
+	}
+	if v.seedEntry(11).Disabled() || v.seedEntry(21).Disabled() {
+		t.Error("rankings off for a heats level")
+	}
+
+	// Untick Jr: its event races flights, so its rankings are off.
+	levelCheck(t, v, "Jr").SetChecked(false)
+	if got := savedSettings(t, v).HeatLevels; !slices.Equal(got, []string{"1"}) {
+		t.Errorf("saved levels = %v", got)
+	}
+	if !v.seedEntry(11).Disabled() || v.seedEntry(21).Disabled() {
+		t.Error("Jr unticked: want W-Jr-1x's ranking off and M-2x's on")
+	}
+	v.seedSplit.list.Select(0)
+	if _, detail := v.seedSplit.item(0); strings.Contains(detail, "ranked") {
+		t.Errorf("a flight event lists %q", detail)
+	}
+
+	// None ticked is kept as none, not the defaults.
+	levelCheck(t, v, "1").SetChecked(false)
+	if got := savedSettings(t, v).HeatLevels; got == nil || len(got) != 0 {
+		t.Errorf("saved levels = %#v, want an empty list", got)
+	}
+	v.loadFormatFields()
+	if levelCheck(t, v, "1").Checked || levelCheck(t, v, "Jr").Checked {
+		t.Error("reloaded with levels ticked")
+	}
+}
+
+// On a built draft, ticking a level asks first; Cancel puts the tick back.
+func TestHSCHeatLevelOnBuiltDraft(t *testing.T) {
+	_, v := draftEditWindow(t)
+	v.split.SetSelected(common.HSCHeatsByLevel) // the draft follows its settings: no question
+	v.doAddRace(2, "M-2x", "Extra")             // a hand edit
+	levelCheck(t, v, "Jr").SetChecked(false)
+	if got := fmt.Sprint(hscLabelTexts(dialogWidgets[*widget.Label](t, v))); !strings.Contains(got, "Changing to heats for levels 1") {
+		t.Errorf("prompt = %q", got)
+	}
+	test.Tap(dialogButton(t, v, common.CancelButtonText))
+	if !levelCheck(t, v, "Jr").Checked || savedSettings(t, v).HeatLevels != nil {
+		t.Error("Cancel didn't put the Jr tick back")
+	}
+	levelCheck(t, v, "Jr").SetChecked(false)
+	test.Tap(dialogButton(t, v, common.HSCRebuildConfirm))
+	if got := savedSettings(t, v).HeatLevels; !slices.Equal(got, []string{"1"}) || !v.file.Placed.Auto {
+		t.Errorf("after Rebuild: levels %v, follows settings %v", got, v.file.Placed.Auto)
+	}
+}

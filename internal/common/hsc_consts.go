@@ -155,6 +155,10 @@ const (
 	HSCSplitLabel          = "Split big events into"
 	HSCFlights             = "Flights"
 	HSCHeats               = "Heats"
+	HSCHeatsByLevel        = "Heats by level"
+	HSCHeatLevelsLabel     = "Levels that race heats"
+	HSCHeatLevelsNote      = "Level 1 includes events with no level (W-1x). The other levels race flights."
+	HSCHeatLevelsNone      = "Download the regatta to choose its levels."
 	HSCPetiteFinals        = "Petite Finals"
 	HSCFirstStartLabel     = "First race"
 	HSCFirstStartHint      = "08:30"
@@ -356,6 +360,8 @@ const (
 	HSCFormatChangeFormat   = "The draft has been edited by hand or exported. Changing to %s builds it again from your rankings and settings, which are kept. Changes you made on the Draft tab (moved crews, added or merged races, relabels, placeholders) are lost."
 	HSCFormatPetiteOn       = "Petite Finals"
 	HSCFormatPetiteOff      = "no Petite Finals"
+	HSCFormatLevelsFormat   = "heats for levels %s"
+	HSCFormatLevelsNone     = "no level racing heats"
 	HSCRebuildConfirm       = "Rebuild"
 	HSCExportButton         = "Export Heat Sheet"
 	HSCExportedTitle        = "Heat Sheet Exported"
@@ -478,6 +484,7 @@ var HSCFormatHelp = []HSCHelpSection{
 	{Title: HSCFormatSection, Items: []HSCHelpItem{
 		{HSCFlights, "Practice racing: an event too big for one race is split into flights, with no ranking and no races after them. Boats are placed by a random draw."},
 		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw. Exhibition boats are seeded last of all, even when ranked."},
+		{HSCHeatsByLevel, "Heats for the upper levels and flights for the rest, as some racing organisations run. Tick the levels that race heats under it - 1, 2 and Jr to start with. Level 1 includes events with no level in their class (W-1x). Rankings, Petite Finals and exhibition seeding apply to the heat events only. The ticks are kept with this regatta's draft, not carried to the next regatta."},
 		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's. An event with a Petite Final races a Grand Final (\"Top 3 to Grand Final, Next 3 to Petite Final\"); an event of six or fewer boats still races a straight Final."},
 
 		{HSCRedraw, "The random draw is kept with the draft, so every rebuild places the boats the same. Redraw draws them again."},
@@ -508,7 +515,7 @@ const HSCEntriesHelpTitle = "Entries Tab"
 
 var HSCEntriesHelp = []HSCHelpSection{
 	{Title: "Each crew", Items: []HSCHelpItem{
-		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Coaches rank only a school's A boat (or its only boat); leave B, C and later boats blank. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off."},
+		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Coaches rank only a school's A boat (or its only boat); leave B, C and later boats blank. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off, and with Heats by level they are off for an event that races flights."},
 		{HSCBoatHeader, "A school's own order of its boats in the event, A its best, from RegattaCentral. Shown only for a school with two or more boats in the event, and printed after its name (\"Lakeside B\"). Only the A boat is ranked; B and later boats are placed by the random draw. Change it only to correct RegattaCentral."},
 		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs. With heats it is seeded after every other boat, as the lowest in the event, so its ranking is off while it's ticked and the sheet prints only EXH."},
 		{HSCScratchedToggle, "The crew keeps its lane on the sheet, printed SCR, and doesn't race."},

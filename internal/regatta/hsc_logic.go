@@ -252,7 +252,7 @@ func settingsOptions(s hscSettings, list *schools.List) (hsc.Options, error) {
 	return o, err
 }
 
-// splitValue and splitLabel map between the flights/heats radio's labels
+// splitValue and splitLabel map between the Format radio's labels
 // and the values the settings store.
 func splitValue(label string) string {
 	switch label {
@@ -260,6 +260,8 @@ func splitValue(label string) string {
 		return hsc.SplitFlights
 	case common.HSCHeats:
 		return hsc.SplitHeats
+	case common.HSCHeatsByLevel:
+		return hsc.SplitByLevel
 	}
 	return ""
 }
@@ -270,6 +272,8 @@ func splitLabel(value string) string {
 		return common.HSCFlights
 	case hsc.SplitHeats:
 		return common.HSCHeats
+	case hsc.SplitByLevel:
+		return common.HSCHeatsByLevel
 	}
 	return ""
 }
