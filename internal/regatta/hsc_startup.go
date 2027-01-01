@@ -181,7 +181,7 @@ func (v *hscView) folderPicker(title, confirm, start string, chosen func(dir str
 	d.SetTitleText(title)
 	d.SetConfirmText(confirm)
 	if start == "" {
-		start = v.draftsFolder()
+		start = v.regattaFolder()
 		if start != "" {
 			start = filepath.Dir(start) // beside it: the regatta folders' parent
 		}
@@ -261,7 +261,7 @@ func (v *hscView) pickFromFolder(drafts []folderDraft, again func()) {
 func (v *hscView) pickNewFolder(again func()) {
 	start := ""
 	if dir := replayDir(); dir != "" {
-		start = v.draftsFolder() // replayed downloads stay in the replay folder
+		start = v.regattaFolder() // replayed downloads stay in the replay folder
 	}
 	v.folderPicker(common.HSCStartNewTitle, common.HSCStartNewConfirm, start, func(dir string) {
 		v.newInFolder(dir, again)
@@ -302,9 +302,7 @@ func (r *Regatta) freshHSC() *hscView {
 // openHSCRegatta opens a regatta's draft in a fresh view; its folder is
 // where the regatta's downloads and exports go.
 func (r *Regatta) openHSCRegatta(f *hsc.File, path string) {
-	r.App.Preferences().SetString(hscKey(common.PrefHSCDraftsFolder), filepath.Dir(path))
 	v := r.freshHSC()
-	v.refreshFolderLabel()
 	v.openFile(f, path)
 	applog.Info("HSC regatta opened", "component", "hsc", "regatta", f.RegattaID)
 }
@@ -313,10 +311,10 @@ func (r *Regatta) openHSCRegatta(f *hsc.File, path string) {
 // RegattaCentral tab, ready for the regatta's id.
 func (r *Regatta) newHSCRegatta(dir string) {
 	p := r.App.Preferences()
-	p.SetString(hscKey(common.PrefHSCDraftsFolder), dir)
 	p.SetString(hscKey(common.PrefHSCDraftPath), "")
 	p.SetString(common.PrefHSCRegattaID, "")
 	v := r.freshHSC()
+	v.folder = dir
 	v.refreshFolderLabel()
 	v.tabs.SelectIndex(0)
 	applog.Info("HSC new regatta", "component", "hsc")

@@ -73,16 +73,17 @@ func TestReplayClient(t *testing.T) {
 func TestReplayKeepsDraftsApart(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(HSCReplayEnv, dir)
-	r := openHSC(t, &fakeRC{}) // sets the real drafts folder and none for replay
+	r := openHSC(t, &fakeRC{})
 	v := r.heatSheet
-	if got := v.draftsFolder(); got != filepath.Join(dir, "drafts") {
+	v.folder = "" // no regatta folder chosen yet
+	if got := v.regattaFolder(); got != filepath.Join(dir, "drafts") {
 		t.Errorf("drafts folder = %q, want the replay's", got)
 	}
 	if hscKey(common.PrefHSCDraftPath) == common.PrefHSCDraftPath {
 		t.Error("replay shares the real last-draft setting")
 	}
 	t.Setenv(HSCReplayEnv, "")
-	if v.draftsFolder() == filepath.Join(dir, "drafts") {
+	if v.regattaFolder() == filepath.Join(dir, "drafts") {
 		t.Error("a real session uses the replay's drafts folder")
 	}
 }

@@ -401,7 +401,9 @@ the same HSC window.
      before, and every boat still carries its RC entry ID.
    - *Built (2026-12-23, PoC branch):* `hsc.File` with save, open, build
      and versioned export (2a), and the window on it (2b):
-     - The RegattaCentral tab has a **drafts folder** and **Open Draft…**.
+     - The RegattaCentral tab has a **drafts folder** and **Open Draft…**
+       (since 2027-01-02: each regatta has a folder of its own, chosen at
+       start-up or by Switch Regatta..., and the tab only shows it).
        A download goes to the open draft for its regatta, else the
        regatta's draft file in the folder, else a new one, which takes any
        settings the app kept in its preferences before drafts had files.
@@ -1403,7 +1405,7 @@ No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
 ### Choosing the regatta at start-up (plan, 2027-01-02)
 
-*Step 1 built; step 2 not yet.* The HSC's start-up is flat today: it
+*Built (2027-01-02, PoC branch).* The HSC's start-up is flat today: it
 reopens the last draft without a word, and the RegattaCentral tab's
 **Drafts folder** is a saved preference that only says where the *next*
 new draft is made. Changing it doesn't close the open draft or open what
@@ -1481,6 +1483,14 @@ start-up ("Load Previous Regatta" / "Choose a Different Folder" /
    RegattaCentral tab's folder chooser, add the one-regatta-per-folder
    check to downloads, and update help and this doc (step 2b's "drafts
    folder" note above).
+   *Built (2027-01-02, PoC branch):* the view's `regattaFolder` is the
+   open draft's folder, or New Regatta...'s before its first download; the
+   RegattaCentral tab shows it as **Regatta folder**, read-only. A
+   download for another regatta is refused before it starts when a
+   regatta is open or its draft is in the folder (`folderFor`), and
+   `draftForDownload` refuses it too (`folderTakenError`); it finds the
+   folder's draft by regatta id, so a regatta RC renames keeps its draft.
+   A folder that already mixes regattas can still be opened.
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 

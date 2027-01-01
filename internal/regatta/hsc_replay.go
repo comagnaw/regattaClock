@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/comagnaw/regattaClock/internal/common"
 	"github.com/comagnaw/regattaClock/internal/hsc"
 )
 
@@ -39,12 +38,17 @@ func hscKey(key string) string {
 	return key
 }
 
-// draftsFolder is where drafts are saved: the folder the HSC chose - or, in
-// replay mode until they choose one, a drafts folder inside the replay
-// folder, so a replayed download never lands among the real drafts.
-func (v *hscView) draftsFolder() string {
-	if f := v.prefs.String(hscKey(common.PrefHSCDraftsFolder)); f != "" {
-		return f
+// regattaFolder is the open regatta's folder - its draft's, or the one
+// New Regatta... chose before its first download - where its draft,
+// versions and exports are kept. One folder holds one regatta. In replay
+// mode with none chosen it is a drafts folder inside the replay folder, so
+// a replayed download never lands among the real drafts.
+func (v *hscView) regattaFolder() string {
+	if v.file != nil && v.filePath != "" {
+		return filepath.Dir(v.filePath)
+	}
+	if v.folder != "" {
+		return v.folder
 	}
 	if dir := replayDir(); dir != "" {
 		drafts := filepath.Join(dir, "drafts")

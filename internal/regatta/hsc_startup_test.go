@@ -42,6 +42,9 @@ func TestHSCStartupDialog(t *testing.T) {
 	if v.file == nil || v.regatta == nil || v.regatta.Name != "Test Spring Regatta" {
 		t.Fatal("Continue didn't open the last draft")
 	}
+	if v.folderLabel.Text != folder {
+		t.Errorf("regatta folder = %q, want %q", v.folderLabel.Text, folder)
+	}
 
 	// Cancel at start-up goes back to the persona picker.
 	r.startHeatSheetCreator()
@@ -82,8 +85,8 @@ func TestHSCSwitchRegatta(t *testing.T) {
 	if w == v || w.file != nil || w.regatta != nil || w.regattaID.Text != "" || w.tabs.SelectedIndex() != 0 {
 		t.Fatalf("new regatta: file %v, id %q, tab %d", w.file, w.regattaID.Text, w.tabs.SelectedIndex())
 	}
-	if w.draftsFolder() != dir || w.barState.Text != common.HSCNoDraft {
-		t.Errorf("folder %q, bar %q", w.draftsFolder(), w.barState.Text)
+	if w.regattaFolder() != dir || w.folderLabel.Text != dir || w.barState.Text != common.HSCNoDraft {
+		t.Errorf("folder %q, line %q, bar %q", w.regattaFolder(), w.folderLabel.Text, w.barState.Text)
 	}
 
 	// The first regatta's folder: one draft, confirmed, then open.
