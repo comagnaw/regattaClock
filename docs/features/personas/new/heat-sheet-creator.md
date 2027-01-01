@@ -496,6 +496,14 @@ the same HSC window.
      changes: no entry placed twice, and every racing entry either placed
      or listed as unplaced.
 
+     *Built (author, 2027-01-01): keyboard.* A click on a race or a crew
+     gives the race list the keyboard. Up and Down choose the race above or
+     below, skipping breaks, in the same lane. Left and Right choose the
+     lane beside, with the race block as the lane left of lane 1. Space on
+     the list does nothing, because Fyne's list would choose its own
+     highlighted row. Tab and Shift+Tab move through the filters and the
+     edit and draft bar buttons in Fyne's focus order, and back to the list.
+
      *Decided (author, 2026-12-24): the Draft tab has two views,* **By
      event** (races grouped by boat class, as built in step 1) and **By
      race**: the whole draft as one scrolling list in running order, each

@@ -137,7 +137,7 @@ type hscView struct {
 	draftEvent      string         // the chosen race's class: its event's races are boxed
 	draftRows       []draftRow     // the race-order view's lines
 	draftRaceNum    int            // the race on show in the race-order view
-	draftRunning    *widget.List
+	draftRunning    *draftList
 	draftRunPane    fyne.CanvasObject // the running list under its lane headings
 	draftCards      map[fyne.CanvasObject]*raceCard
 	drag            *crewDrag // a crew being dragged in By race
@@ -2109,13 +2109,13 @@ type raceCard struct {
 
 func (v *hscView) newRunningList() fyne.CanvasObject {
 	v.draftCards = map[fyne.CanvasObject]*raceCard{}
-	v.draftRunning = widget.NewList(
+	v.draftRunning = newDraftList(
 		func() int { return len(v.draftRows) },
 		func() fyne.CanvasObject {
 			c := newRaceCard()
-			c.onLane = v.selectLane
+			c.onLane = func(n, lane int) { v.selectLane(n, lane); v.focusDraft() }
 			c.onDrag, c.onDrop = v.dragCrew, v.dropCrew
-			c.onHead = func(n int) { v.selectLane(n, 0) }
+			c.onHead = func(n int) { v.selectLane(n, 0); v.focusDraft() }
 			c.onHeadDrag = v.dragRace
 			v.draftCards[c.root] = c
 			return c.root
@@ -2130,6 +2130,7 @@ func (v *hscView) newRunningList() fyne.CanvasObject {
 			}
 		},
 	)
+	v.draftRunning.onKey = v.draftKey
 	v.draftRunning.OnSelected = func(i widget.ListItemID) {
 		v.draftSelects++
 		if i < len(v.draftRows) && v.draftRows[i].race != nil {
@@ -2447,7 +2448,8 @@ func (v *hscView) scrollToRace(n int) {
 		off = max(0, min(off, total-theme.Padding()-view))
 		v.draftRunning.ScrollToOffset(off)
 	}
-	v.draftRunning.Select(i) // in view now, so Select doesn't scroll again
+	v.draftRunning.Select(i)    // in view now, so Select doesn't scroll again
+	v.draftRunning.Highlight(i) // the keyboard's place too, in view already
 }
 
 // rowSpan gives the draft list's row i: its top, its height, and the height

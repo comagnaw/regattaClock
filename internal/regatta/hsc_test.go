@@ -4087,3 +4087,65 @@ func TestHSCMergeIntoSameBoat(t *testing.T) {
 		t.Error("Merge on the heat confirmation didn't merge")
 	}
 }
+
+// The arrow keys move the Draft tab's choice: Up and Down the race (past
+// the break), keeping the lane; Left and Right the lane, down to the race
+// block. A click gives the list the keyboard, and Tab leaves it for the
+// buttons.
+func TestHSCDraftArrowKeys(t *testing.T) {
+	r, v := draftEditWindow(t) // a break after race 1
+	key := func(k fyne.KeyName) { v.draftRunning.TypedKey(&fyne.KeyEvent{Name: k}) }
+	at := func(race, lane int) {
+		t.Helper()
+		if v.draftRaceNum != race || v.draftLane != lane {
+			t.Errorf("chosen #%d lane %d, want #%d lane %d", v.draftRaceNum, v.draftLane, race, lane)
+		}
+	}
+	v.draftRaceNum, v.draftLane = 0, 0
+	key(fyne.KeyDown) // nothing chosen: the first race
+	at(1, 0)
+	var card *raceCard
+	for _, c := range v.draftCards {
+		card = c
+		break
+	}
+	card.onLane(1, 3) // a click on race 1 lane 3
+	if r.window.Canvas().Focused() != v.draftRunning {
+		t.Error("a click didn't give the list the keyboard")
+	}
+	key(fyne.KeyDown) // past the break
+	at(2, 3)
+	key(fyne.KeyRight)
+	at(2, 4)
+	for range 8 {
+		key(fyne.KeyLeft)
+	}
+	at(2, 0) // the race block, no further
+	for range 8 {
+		key(fyne.KeyRight)
+	}
+	at(2, hsc.Lanes)
+	key(fyne.KeyUp)
+	at(1, hsc.Lanes)
+	key(fyne.KeyUp) // the first race: stays
+	at(1, hsc.Lanes)
+	key(fyne.KeySpace) // dropped: it would choose the list's own highlight
+	at(1, hsc.Lanes)
+	if v.edit.raceTag.Text != "RACE #1" || !strings.HasPrefix(v.edit.crewTag.Text, "CREW Lane 6") {
+		t.Errorf("edit bar tags %q / %q", v.edit.raceTag.Text, v.edit.crewTag.Text)
+	}
+
+	// Tab goes on through the tab's controls and reaches the buttons.
+	c := r.window.Canvas()
+	button := false
+	for range 40 {
+		c.FocusNext()
+		if _, ok := c.Focused().(*widget.Button); ok {
+			button = true
+			break
+		}
+	}
+	if !button {
+		t.Error("Tab never reached a button")
+	}
+}

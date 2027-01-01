@@ -260,6 +260,7 @@ func (v *hscView) selectLane(race, lane int) {
 	for i, row := range v.draftRows {
 		if row.race != nil && row.race.Number == race {
 			v.draftRunning.Select(i)
+			v.draftRunning.Highlight(i) // the keyboard's place too
 			v.followEvent(row.race.Class)
 		}
 	}
