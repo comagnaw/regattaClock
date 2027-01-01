@@ -508,8 +508,8 @@ const HSCEntriesHelpTitle = "Entries Tab"
 
 var HSCEntriesHelp = []HSCHelpSection{
 	{Title: "Each crew", Items: []HSCHelpItem{
-		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off."},
-		{HSCBoatHeader, "A school's own order of its boats in the event, A its best, from RegattaCentral. Shown only for a school with two or more boats in the event, and printed after its name (\"Lakeside B\"). Change it only to correct RegattaCentral."},
+		{HSCSeedHeader, "The coaches' ranking: 1 is the best. Coaches rank only a school's A boat (or its only boat); leave B, C and later boats blank. Leave it blank for an unranked crew; unranked crews are placed by a random draw (Redraw... on Format & Times draws again). Rankings place boats in heats only: flights aren't ranked, so with Flights chosen the rankings are off."},
+		{HSCBoatHeader, "A school's own order of its boats in the event, A its best, from RegattaCentral. Shown only for a school with two or more boats in the event, and printed after its name (\"Lakeside B\"). Only the A boat is ranked; B and later boats are placed by the random draw. Change it only to correct RegattaCentral."},
 		{HSCExhibitionToggle, "The crew races but takes no place, and doesn't advance. It still counts toward how many heats the event needs."},
 		{HSCScratchedToggle, "The crew keeps its lane on the sheet, printed SCR, and doesn't race."},
 		{HSCScratched, "Scratched in RegattaCentral: listed here, but not placed in a race."},
