@@ -1074,8 +1074,8 @@ stays, noted.
 **D. Accommodations, feeding the hot-dock warnings.** *Built (2026-12-28,
 PoC branch).* Each entry keeps its rowers' and coxswain's RC participant
 ids (coaches aside; ids only, no names). Format & Times has an
-**Accommodations** section: the **hot dock** gap (30 minutes until the
-HSC sets one - question 5) and **Shared hulls**, pairs of crews picked from
+**Accommodations** section: the **hot dock** gap (40 minutes until the
+HSC sets one - question 5; was 30 until 2027-01-01) and **Shared hulls**, pairs of crews picked from
 the regatta's crews. A pair of races closer than the gap that shares a
 person or a hull is a hot dock: the Draft band lists the pairs ("#1/#2"),
 the race numbers turn amber, and the edit bar names the other race and the
@@ -1108,6 +1108,11 @@ Answered (author, 2026-12-28):
 3. Boat (A / B) doesn't affect placement.
 4. "Practising together" is the same school only.
 5. 30 minutes is the right default; the HSC can change it.
+   *Revised (author, 2027-01-01):* the defaults are now **40 minutes** for
+   hot dock, enough for a hull swap and rowers hot-seating, and **120
+   minutes** for recovery, the official minimum between rounds. Collegiate
+   racing can need up to 5 hours (300), which the HSC types in. A draft
+   with the field left blank picks up the new default.
 6. Yes, the sheet prints the letter where a school has two or more boats.
 
 7. The 7-boat Final leaves lane 1 empty (author, 2026-12-28). VASRA's
@@ -1159,7 +1164,7 @@ the highest-priority race the rules allow there:
   races are placed as a block, starting only where they finish before the
   next break.
 - **Recovery:** a crew's next round starts at least the recovery time after
-  its last - a new setting, **60 minutes** by default, editable on Format &
+  its last - a new setting, **120 minutes** by default, editable on Format &
   Times beside Hot dock. The Petite Final and Final count from the round
   before them.
 - **Hot docks:** races that share a rower, a coxswain or a hull start at
@@ -1201,7 +1206,7 @@ recovery gaps. With flights: 7 hot docks down to 1. The Recovery chip and
 race note are on the Draft tab. *Built (2026-12-29, the controls):* a
 **Race order** choice in Format & Times' Format column (RegattaCentral
 order, Small boats first, Longest events first) and a **Recovery** field
-beside Hot dock (60 if blank), with the ? help; a hand-edited draft asks
+beside Hot dock (120 if blank), with the ? help; a hand-edited draft asks
 before a new order lays it out again, as a format change does.
 
 **Breaks stay after race numbers** (author, 2026-12-29): a break after

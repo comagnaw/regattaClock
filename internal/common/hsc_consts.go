@@ -163,7 +163,7 @@ const (
 	HSCAccommodationsLabel = "Accommodations"
 	HSCHotDockLabel        = "Hot dock"
 	HSCRecoveryLabel       = "Recovery"
-	HSCRecoveryHint        = "60"
+	HSCRecoveryHint        = "120"
 	HSCSmallRaceLabel      = "Small race"
 	HSCSmallRaceHint       = "3"
 	HSCSmallRaceUnit       = "crews or fewer"
@@ -172,7 +172,7 @@ const (
 	HSCLayoutSmall         = "Small boats first"
 	HSCLayoutLongest       = "Longest events first"
 	HSCLayoutHeats         = "Heats first"
-	HSCHotDockHint         = "30"
+	HSCHotDockHint         = "40"
 	HSCHullsLabel          = "Shared hulls"
 	HSCHullsNone           = "None yet."
 	HSCAddHull             = "Add Shared Hull..."
@@ -496,8 +496,8 @@ var HSCFormatHelp = []HSCHelpSection{
 		{HSCCentersLabel, "A new center from a race on. It holds to the last race, or until the next center change."},
 	}},
 	{Title: HSCAccommodationsLabel, Items: []HSCHelpItem{
-		{HSCHotDockLabel, "The least time, in minutes, between two races that share a rower, a coxswain or a hull; 30 if blank. Rowers and coxswains in two crews are found from RegattaCentral's crew lists, and the Draft tab warns when their races start closer than this."},
-		{HSCRecoveryLabel, "The least time, in minutes, between a round's start and the start of the round it feeds - heats to semi-finals, semi-finals to the final; 60 if blank. The race order keeps it where it can, and the Draft tab's Recovery chip shows where it doesn't."},
+		{HSCHotDockLabel, "The least time, in minutes, between two races that share a rower, a coxswain or a hull; 40 if blank, time for a hull swap and for rowers hot-seating. Rowers and coxswains in two crews are found from RegattaCentral's crew lists, and the Draft tab warns when their races start closer than this."},
+		{HSCRecoveryLabel, "The least time, in minutes, between a round's start and the start of the round it feeds - heats to semi-finals, semi-finals to the final; 120 if blank, the official minimum; collegiate racing can need up to 300. The race order keeps it where it can, and the Draft tab's Recovery chip shows where it doesn't."},
 		{HSCSmallRaceLabel, "Races with two crews up to this many are listed by the Draft tab's Small Races chip; 3 if blank, and 1 turns the chip off. The reference sets no minimum field. RDs often merge a small race into another class's race, for competition and a shorter day."},
 		{HSCHullsLabel, "Two crews that share a boat, when a coach says so: the Draft tab warns when their races are closer than the hot-dock time."},
 	}},
