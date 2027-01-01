@@ -1494,6 +1494,83 @@ start-up ("Load Previous Regatta" / "Choose a Different Folder" /
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
+### Empty races and missing rounds (plan, 2027-01-02)
+
+Two more Draft tab chips, for loose ends hand edits leave behind. Like the
+others, they are worked out each time the draft is made and step through
+their races.
+
+#### Decisions (author, 2027-01-02)
+
+1. **A race of scratched boats only is empty.** Nothing races in it, so
+   Remove Race takes it, scratched boats and all.
+2. **Re-deal Event adds the missing rounds.** No new button: selecting a
+   heat and using Re-deal Event gives its event the rounds its heats
+   advance to, the way Merge Into's overflow adds a Final.
+
+#### What changes
+
+1. **Empty Races chip.** First-round races with no boat left to race:
+   every lane empty, or only scratched boats. Later rounds holding only
+   placeholders ("1st / Heat 2") are not listed; they have no boats until
+   results. Fix: select the race, then Remove Race. One-Boat Races and
+   Small Races still start at one and two boats, so no race is on two of
+   these chips.
+2. **Remove Race takes scratched boats.** It refuses a race with a boat
+   that would race, as today, but no longer one whose only boats are
+   scratched; they leave the sheet with the race. The draft check
+   (`Check`'s "missing") already skips scratched entries, so removing one
+   raises no "not on the sheet" warning.
+3. **Missing Rounds chip.** Races with an advance rule ("Top 3 to Final,
+   Next 3 to Petite Final") whose event has no race for a round the rule
+   names: Semi Final, Final, Grand Final or Petite Final. It lists the
+   feeding races (the heats), as that is where Re-deal Event starts. A
+   heat relabelled by hand with no advance rule is not caught: every heat
+   the app makes has one. A later round whose feeding heats are gone
+   (placeholders only, pointing at nothing) is not covered either; it is
+   its own case, for later if it comes up.
+4. **Re-deal Event adds what is missing.** After dealing the event's boats
+   as today, it adds each round the event's advance rules name and it
+   doesn't have:
+   - **A Final, Grand Final or Petite Final** fed from two or three heats
+     or two semi-finals: added with `AddRace` and filled with
+     `FillFromRaces`, the reference's lane patterns, the same path Merge
+     Into's overflow takes (`finalAfter`). It goes the recovery time after
+     its last feeding race (`recoveryAfter`); a Petite Final goes just
+     before its Final. The feeding races' advance rules are rewritten to
+     match, as `FillFromRaces` already does.
+   - **Semi Finals** (four or more heats): taken from the event's fresh
+     layout (`freshEvent`) when its heat count matches the draft's; the
+     Final after them is then filled from the semis. When the counts
+     differ (heats split or merged by hand), the semis are refused with a
+     message to add them by hand: the reference has no pattern for them.
+   - Rounds the event already has are left as they are, filled or not,
+     as is every other race in the draft. An event whose size changed
+     still takes the re-sync path (`reshapeEvent`), which already gives it
+     every round.
+
+#### Existing code it builds on
+
+- `File.Draft`'s notes loop (`internal/hsc/file.go`) and the chip list
+  (`draftWarnings`, `internal/regatta/hsc_logic.go`): two more lists.
+- `RemoveRace` (`internal/hsc/edit.go`).
+- `RedealEvent` / `redealMerged` (`internal/hsc/edit.go`,
+  `redeal_merged.go`) for the dealing; `finalAfter`, `recoveryAfter`
+  (`merge.go`), `FillFromRaces` (`fill.go`) and `freshEvent`
+  (`reshape.go`) for the rounds.
+
+#### Implementation plan
+
+1. **Model** (`internal/hsc`): the two note lists, Remove Race for
+   scratched boats, and Re-deal Event's missing rounds, with
+   tests (an event whose Final was removed; heats split by hand; a
+   Petite Final missing beside its Final; semis from four heats;
+   refused semis).
+2. **Screens** (`internal/regatta`): the two chips, their help, and the
+   Re-deal Event help's new line.
+
+No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
