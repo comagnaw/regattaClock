@@ -1098,8 +1098,8 @@ func TestProgressionRefs(t *testing.T) {
 		return es
 	}
 	reg := hsc.Regatta{Events: []hsc.Event{
-		{ID: 1, Class: "M-1x", Entries: entries(8, 100)},  // 2 heats -> Final, Petite Final
-		{ID: 2, Class: "W-8+", Entries: entries(20, 200)}, // 4 heats -> 2 Semi Finals -> Final, Petite Final
+		{ID: 1, Class: "M-1x", Entries: entries(8, 100)},  // 2 heats -> Petite Final, Grand Final
+		{ID: 2, Class: "W-8+", Entries: entries(20, 200)}, // 4 heats -> 2 Semi Finals -> Petite Final, Grand Final
 		{ID: 3, Class: "M-2x", Entries: entries(3, 300)},  // a straight Final: no rule
 	}}
 	d, err := hsc.Build(reg, hsc.Options{Heats: true, PetiteFinals: true})
@@ -1113,9 +1113,9 @@ func TestProgressionRefs(t *testing.T) {
 	refs := progressionRefs(d.Races)
 	f := func(format string, args ...any) string { return fmt.Sprintf(format, args...) }
 	for _, c := range []struct{ race, want string }{
-		{"M-1x Heat 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["M-1x Final"], num["M-1x Petite Final"])},
+		{"M-1x Heat 1", f("Top 3 to Grand Final (#%d), Next 3 to Petite Final (#%d)", num["M-1x Grand Final"], num["M-1x Petite Final"])},
 		{"W-8+ Heat 2", f("Top 3 to Semi Final (#%d, #%d)", num["W-8+ Semi Final 1"], num["W-8+ Semi Final 2"])},
-		{"W-8+ Semi Final 1", f("Top 3 to Final (#%d), Next 3 to Petite Final (#%d)", num["W-8+ Final"], num["W-8+ Petite Final"])},
+		{"W-8+ Semi Final 1", f("Top 3 to Grand Final (#%d), Next 3 to Petite Final (#%d)", num["W-8+ Grand Final"], num["W-8+ Petite Final"])},
 	} {
 		if got := refs[num[c.race]]; got != c.want {
 			t.Errorf("%s: %q, want %q", c.race, got, c.want)
@@ -1522,7 +1522,7 @@ func TestRoundChoicesAndClash(t *testing.T) {
 		{Number: 4, Class: "M-2x"},
 	}
 	if got := roundChoices(races, "W-Jr-1x", 0); !reflect.DeepEqual(got, []string{
-		"Heat 3", "Semi Final 1", "Final", "Petite Final", "Flight 1", common.HSCNoneChoice, // Final though it has one
+		"Heat 3", "Semi Final 1", "Final", "Grand Final", "Petite Final", "Flight 1", common.HSCNoneChoice, // Final though it has one
 	}) {
 		t.Errorf("W-Jr-1x rounds = %q", got)
 	}
@@ -1557,7 +1557,7 @@ func TestClassRuleAndLaneChoices(t *testing.T) {
 		t.Errorf("classes = %q", got)
 	}
 	rules := ruleChoices()
-	if rules[0] != "Top 3 to Final" || rules[1] != "Top 3 to Final, Next 3 to Petite Final" ||
+	if rules[0] != "Top 3 to Final" || rules[1] != "Top 3 to Grand Final, Next 3 to Petite Final" ||
 		rules[len(rules)-1] != common.HSCNoneChoice {
 		t.Errorf("rules = %q", rules)
 	}

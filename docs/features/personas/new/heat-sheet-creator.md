@@ -278,6 +278,19 @@ the same HSC window.
         the table's rule in the agreed wording ("Top 3 to Final, Next 3 to
         Petite Final"). An event of six or fewer boats races a straight
         Final.
+
+        *Decided (author, 2027-01-01): Grand Final.* An event that races a
+        Petite Final races a **Grand Final**, not a Final, and its rule says
+        so in full: "Top 3 to Grand Final, Next 3 to Petite Final". An event
+        with no Petite Final (six or fewer boats, seven boats, or Petite
+        Finals off) races a Final, as does the Final Merge Into adds. Fill
+        From Heats writes the same wording. A draft edited by hand or
+        exported before this keeps its Finals; the HSC relabels them
+        (Relabel offers Grand Final). On the exported sheet, column C is 24
+        wide (was 16), and a two-part rule is broken after its comma onto two
+        lines, on a row twice as tall. The sheet reader joins the two lines
+        back into one, so RD, ST, FT and the web results see the rule as one
+        line. The history page already files a Grand Final as a final.
      2. **Placeholder later rounds.** The draft adds the Semi Final, Final
         and Petite Final races the table implies, numbered and labelled,
         with no boats yet. Each lane's info row shows where its boat will
@@ -1013,7 +1026,8 @@ Choices made while building it, for the RD to confirm:
 - The 7-boat **Final** is the 2-heat pattern (which the progressions
   reference gives for 7 to 12 entries) without the 3rd of heat 1, so
   lane 1 is empty - confirmed by the author, 2026-12-28.
-  Seven boats never get a Petite Final: four are left over.
+  Seven boats never get a Petite Final: five go to the Final and only
+  two are left over.
 - The **draw** gives each unranked boat its own place from the draft's
   draw number, so a boat added or scratched leaves the others' order
   alone. A draft is drawn once, when it is opened; **Redraw...** on

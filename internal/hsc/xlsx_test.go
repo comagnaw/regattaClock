@@ -2,6 +2,7 @@ package hsc
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -274,7 +275,7 @@ func TestWriteHeatsReadsBack(t *testing.T) {
 	// A later round's lanes have the place in the school row and the race
 	// it comes from under it.
 	final := got.Races[len(got.Races)-1]
-	if l := final.Lanes[3]; final.FlightInfo != "Final" || l.SchoolName != "1st" || l.AdditionalInfo != "Semi Final 1" {
+	if l := final.Lanes[3]; final.FlightInfo != "Grand Final" || l.SchoolName != "1st" || l.AdditionalInfo != "Semi Final 1" {
 		t.Errorf("final read as %q, lane 3 %+v", final.FlightInfo, l)
 	}
 	if got.Races[0].Progression != "Top 3 to Semi Final" {
@@ -394,5 +395,49 @@ func TestWriteRaceColumnCentred(t *testing.T) {
 		if st.Alignment == nil || st.Alignment.Horizontal != "center" {
 			t.Errorf("%s alignment = %+v, want centred", cell, st.Alignment)
 		}
+	}
+}
+
+// A two-part advance rule is broken after its comma onto two lines, in a
+// wrapped cell on a row twice as tall, in a column C wide enough for each
+// half; the reader reads it back as one line. A one-part rule stays one.
+func TestWriteTwoLineRule(t *testing.T) {
+	d, err := Build(Regatta{Events: []Event{event(1, "M-1x", 8, 100)}}, Options{Heats: true, PetiteFinals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "draft.xlsx")
+	if err := d.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	sh := f.GetSheetName(0)
+	rows := []int{firstRaceRow + rowsPerRace - 1, firstRaceRow + 4*rowsPerRace - 1} // heat 1's rule row, the Grand Final's
+	cell := fmt.Sprintf("C%d", rows[0])
+	if v, _ := f.GetCellValue(sh, cell); v != "Top 3 to Grand Final,\nNext 3 to Petite Final" {
+		t.Errorf("rule cell = %q", v)
+	}
+	if h, _ := f.GetRowHeight(sh, rows[0]); h != 2*lineHeight {
+		t.Errorf("rule row height = %v, want %v", h, 2*lineHeight)
+	}
+	if h, _ := f.GetRowHeight(sh, rows[1]); h == 2*lineHeight {
+		t.Error("a race with no rule got a two-line row")
+	}
+	if w, _ := f.GetColWidth(sh, "C"); w != raceColumnWidth {
+		t.Errorf("column C = %v, want %v", w, raceColumnWidth)
+	}
+	id, _ := f.GetCellStyle(sh, cell)
+	if st, _ := f.GetStyle(id); st == nil || st.Alignment == nil || !st.Alignment.WrapText {
+		t.Error("rule cell doesn't wrap")
+	}
+	if got := writeAndRead(t, d).Races[0].Progression; got != "Top 3 to Grand Final, Next 3 to Petite Final" {
+		t.Errorf("read back as %q", got)
+	}
+	if got := writeAndRead(t, d).Races[3].FlightInfo; got != "Grand Final" {
+		t.Errorf("last race read as %q", got)
 	}
 }

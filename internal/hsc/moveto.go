@@ -118,7 +118,7 @@ func roundStage(kind string) int {
 		return 0
 	case strings.ToLower(roundSemi):
 		return 1
-	case strings.ToLower(roundFinal), strings.ToLower(roundPetite):
+	case strings.ToLower(roundFinal), strings.ToLower(roundGrand), strings.ToLower(roundPetite):
 		return 2
 	}
 	return -1

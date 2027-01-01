@@ -341,14 +341,15 @@ type RecoveryGap struct {
 }
 
 // roundOf is the round a race's label names, and whether it names one:
-// "Heat 2", "Semi Final 1", "Final", "Petite Final". Flights have none.
+// "Heat 2", "Semi Final 1", "Final", "Grand Final", "Petite Final".
+// Flights have none.
 func roundOf(flight string) (int, bool) {
 	switch RoundBase(flight) {
 	case roundHeat:
 		return stageFirst, true
 	case roundSemi:
 		return stageSemi, true
-	case roundFinal, roundPetite:
+	case roundFinal, roundGrand, roundPetite:
 		return stageLast, true
 	}
 	return 0, false

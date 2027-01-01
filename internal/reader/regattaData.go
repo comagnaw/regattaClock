@@ -137,9 +137,11 @@ func (r RawData) getFlightInfo() string {
 	return r[1][0]
 }
 
-// getProgression - position 2x0 holds the advancement rule, as printed.
+// getProgression - position 2x0 holds the advancement rule, as printed; a
+// rule wrapped over two lines in its cell ("Top 3 to Grand Final,\nNext 3
+// to Petite Final") is read as one line.
 func (r RawData) getProgression() string {
-	return r[2][0]
+	return strings.Join(strings.Fields(r[2][0]), " ")
 }
 
 // getRaceEntryByLane - for given column (lane), pull raceEntry attributes

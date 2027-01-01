@@ -9,15 +9,18 @@ import "fmt"
 // next round - top boats to the inner lanes, and no boat beside one from its
 // own previous race.
 //
-// Round names and the advance wording are the app's own ("Top 3 to Final,
-// Next 3 to Petite Final"; "Semi Final", "Petite Final"), the form published
-// results already use (examples/web-results/README.md).
+// Round names and the advance wording are the app's own ("Top 3 to Grand
+// Final, Next 3 to Petite Final"; "Semi Final", "Petite Final"), the form
+// published results already use (examples/web-results/README.md). An event
+// with a Petite Final races a Grand Final; one without, a Final
+// (author, 2027-01-01).
 
 const (
 	roundHeat   = "Heat"
 	roundSemi   = "Semi Final"
 	roundFinal  = "Final"
 	roundPetite = "Petite Final"
+	roundGrand  = "Grand Final" // the Final of an event with a Petite Final
 	roundFlight = "Flight"
 )
 
@@ -94,7 +97,7 @@ var (
 
 // laterRace is a placeholder race the progression adds after the heats.
 type laterRace struct {
-	label       string // "Semi Final 1", "Final", "Petite Final"
+	label       string // "Semi Final 1", "Final", "Grand Final", "Petite Final"
 	progression string // the race's own advance rule, for a semi-final
 	lanes       pattern
 }
@@ -105,7 +108,7 @@ type plan struct {
 	heatRule  string
 	heatRules []string // per heat, when they differ (seven boats); else heatRule
 	semis     []laterRace
-	finals    []laterRace // the Petite Final, when there is one, then the Final
+	finals    []laterRace // the Petite Final, when there is one, then the (Grand) Final
 }
 
 // ruleFor is heat i's advance rule (from 0).
@@ -116,15 +119,30 @@ func (p plan) ruleFor(i int) string {
 	return p.heatRule
 }
 
-// rule writes an advance rule: "Top 3 to Final", plus ", Next 3 to Petite
-// Final" when there is a Petite Final.
+// rule writes an advance rule: "Top 3 to Final", or with a Petite Final
+// "Top 3 to Grand Final, Next 3 to Petite Final". to is the round the top
+// boats go to; a Final with a Petite Final is written Grand Final.
 func rule(n int, to string, petite bool) string {
-	r := fmt.Sprintf("Top %d to %s", n, to)
+	final := to == roundFinal || to == roundGrand
 	if petite && to == roundFinal {
+		to = roundGrand
+	}
+	r := fmt.Sprintf("Top %d to %s", n, to)
+	if petite && final {
 		r += fmt.Sprintf(", Next %d to %s", n, roundPetite)
 	}
 	return r
 }
+
+// finalName is the name of an event's last race: Grand Final when it has a
+// Petite Final, else Final.
+func finalName(petite bool) string {
+	if petite {
+		return roundGrand
+	}
+	return roundFinal
+}
+
 
 // RuleChoices are the advance rules the reference uses, worded as Build and
 // FillFromRaces write them, for the HSC to pick from.
@@ -149,7 +167,7 @@ type RoundKind struct {
 // offered.
 func RoundKinds() []RoundKind {
 	return []RoundKind{
-		{roundHeat, true}, {roundSemi, true}, {roundFinal, false}, {roundPetite, false}, {"Flight", true},
+		{roundHeat, true}, {roundSemi, true}, {roundFinal, false}, {roundGrand, false}, {roundPetite, false}, {"Flight", true},
 	}
 }
 
@@ -162,7 +180,7 @@ func progressionFor(boats int, petite bool) (p plan, ok bool) {
 		if petite {
 			fs = append(fs, laterRace{label: roundPetite, lanes: toPetite})
 		}
-		return append(fs, laterRace{label: roundFinal, lanes: toFinal})
+		return append(fs, laterRace{label: finalName(petite), lanes: toFinal})
 	}
 	switch {
 	case boats <= Lanes || boats > maxProgression:
@@ -171,7 +189,7 @@ func progressionFor(boats int, petite bool) (p plan, ok bool) {
 		// Seven boats: heat 1 has three and sends two to the Final, heat 2
 		// has four and sends three (VASRA Rankings and Seedings). The
 		// Final is the 2-heat pattern without 3rd in heat 1, so lane 1 is
-		// empty. Four boats are left over, too few for a Petite Final.
+		// empty. Two boats are left over, too few for a Petite Final.
 		final := twoToFinal(roundHeat)
 		final[0] = source{}
 		return plan{

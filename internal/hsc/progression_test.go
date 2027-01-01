@@ -47,10 +47,10 @@ func TestHeatsTwoHeatsWithPetiteFinal(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"1 M-1x Heat 1 [Top 3 to Final, Next 3 to Petite Final] 4",
-		"2 M-1x Heat 2 [Top 3 to Final, Next 3 to Petite Final] 4",
+		"1 M-1x Heat 1 [Top 3 to Grand Final, Next 3 to Petite Final] 4",
+		"2 M-1x Heat 2 [Top 3 to Grand Final, Next 3 to Petite Final] 4",
 		"3 M-1x Petite Final 0",
-		"4 M-1x Final 0",
+		"4 M-1x Grand Final 0",
 	}
 	if got := summaries(d); !reflect.DeepEqual(got, want) {
 		t.Fatalf("races =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -102,11 +102,11 @@ func TestHeatsThreeHeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := summaries(d); !reflect.DeepEqual(got, []string{
-		"1 W-2x Heat 1 [Top 2 to Final, Next 2 to Petite Final] 5",
-		"2 W-2x Heat 2 [Top 2 to Final, Next 2 to Petite Final] 5",
-		"3 W-2x Heat 3 [Top 2 to Final, Next 2 to Petite Final] 5",
+		"1 W-2x Heat 1 [Top 2 to Grand Final, Next 2 to Petite Final] 5",
+		"2 W-2x Heat 2 [Top 2 to Grand Final, Next 2 to Petite Final] 5",
+		"3 W-2x Heat 3 [Top 2 to Grand Final, Next 2 to Petite Final] 5",
 		"4 W-2x Petite Final 0",
-		"5 W-2x Final 0",
+		"5 W-2x Grand Final 0",
 	}) {
 		t.Errorf("races = %v", got)
 	}
@@ -133,10 +133,10 @@ func TestHeatsFourHeatsToSemiFinals(t *testing.T) {
 		"2 M-8+ Heat 2 [Top 3 to Semi Final] 5",
 		"3 M-8+ Heat 3 [Top 3 to Semi Final] 5",
 		"4 M-8+ Heat 4 [Top 3 to Semi Final] 5",
-		"5 M-8+ Semi Final 1 [Top 3 to Final, Next 3 to Petite Final] 0",
-		"6 M-8+ Semi Final 2 [Top 3 to Final, Next 3 to Petite Final] 0",
+		"5 M-8+ Semi Final 1 [Top 3 to Grand Final, Next 3 to Petite Final] 0",
+		"6 M-8+ Semi Final 2 [Top 3 to Grand Final, Next 3 to Petite Final] 0",
 		"7 M-8+ Petite Final 0",
-		"8 M-8+ Final 0",
+		"8 M-8+ Grand Final 0",
 	}) {
 		t.Errorf("races = %v", got)
 	}

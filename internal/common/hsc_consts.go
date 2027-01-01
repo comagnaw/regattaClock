@@ -478,7 +478,7 @@ var HSCFormatHelp = []HSCHelpSection{
 	{Title: HSCFormatSection, Items: []HSCHelpItem{
 		{HSCFlights, "Practice racing: an event too big for one race is split into flights, with no ranking and no races after them. Boats are placed by a random draw."},
 		{HSCHeats, "Heats feed Semi Finals and Finals by the progression reference. Ranked boats are seeded by the VASRA tables; unranked boats take the places after them by a random draw. Exhibition boats are seeded last of all, even when ranked."},
-		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's."},
+		{HSCPetiteFinals, "With heats: a Petite Final for the boats placed after the Final's. An event with a Petite Final races a Grand Final (\"Top 3 to Grand Final, Next 3 to Petite Final\"); an event of six or fewer boats still races a straight Final."},
 
 		{HSCRedraw, "The random draw is kept with the draft, so every rebuild places the boats the same. Redraw draws them again."},
 		{HSCSchoolListLabel, "A schools.json that turns RegattaCentral's school names into the names printed on the sheet. Without one, schools are printed as RegattaCentral has them."},
@@ -488,7 +488,7 @@ var HSCFormatHelp = []HSCHelpSection{
 		{HSCLayoutSmall, "Round by round - every first round, then the semi-finals, then the finals - with the small boats first in each: 1x, then 2x, then 4x and 4+, then 8+, the women's and men's events of a class together. Suits flights: calmer water in the morning for the small boats."},
 		{HSCLayoutLongest, "As Small boats first, with the events that race semi-finals (19 to 24 entries) first in each round, so they have time for their semis before their finals. Suits heats."},
 		{HSCLayoutHeats, "Every heat before any final: all the heats, small boats to large, then the semi-finals, then every final - an event small enough for one race races its straight final with the other finals. When the last heats can't keep a hot dock, a final takes their slot so the crew gets its time. With flights it is Small boats first."},
-	}, Note: "Every order keeps an event's races in a round back to back and off a break (Heat 1 before Heat 2), its Petite Final right before its Final, the recovery time between rounds, and crews racing twice at least the hot-dock time apart - where the regatta allows; the Draft tab's chips show what couldn't be kept. Breaks stay after their race numbers. Move races by hand afterwards as you like; changing the order once the draft is edited asks first."},
+	}, Note: "Every order keeps an event's races in a round back to back and off a break (Heat 1 before Heat 2), its Petite Final right before its Grand Final, the recovery time between rounds, and crews racing twice at least the hot-dock time apart - where the regatta allows; the Draft tab's chips show what couldn't be kept. Breaks stay after their race numbers. Move races by hand afterwards as you like; changing the order once the draft is edited asks first."},
 	{Title: HSCTimesSection, Items: []HSCHelpItem{
 		{HSCFirstStartLabel, "When the first race starts, in 24-hour time (08:30). Leave it blank to leave every race's time blank."},
 		{HSCCenterLabel, "Minutes between race starts; 7 if blank."},
