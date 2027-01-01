@@ -1299,6 +1299,92 @@ committed to racing, is entered by hand as a **write-in**.
    chip filtering to their races, and a **Write-in in RC?** chip listing any
    RegattaCentral now has too. The Entries ? help explains it.
 
+### Heats by level (plan, 2027-01-01)
+
+*Not built yet: a plan for review.* Some regattas split their events two
+ways at once: the **upper** levels race heats (with Petite Finals if the
+regatta has them) and every other level races flights. Which levels count
+as upper is set by the RD or the racing organisation, and differs between
+organisations, so the HSC sets it for each regatta.
+
+#### Terms
+
+- **Level** - the middle part of an event's class: `1` in `W-1-4x`, `Jr`
+  in `M-Jr-8+`, `N` in `W-N-4+`. The mock regatta has `1`, `2`, `3`,
+  `4`, `5`, `Fr`, `Jr` and `N`.
+- **An event with no level** (`W-1x`, `M-2x`) is a **first-level** event:
+  it counts as level `1` (author, 2027-01-01).
+
+#### Decisions (author, 2027-01-01)
+
+1. An event with no level is level `1`.
+2. The list of heats levels is a **per-regatta** setting, kept in the
+   draft. It doesn't carry over to the next regatta or across machines;
+   each regatta starts from the default.
+3. No per-event override: the level list decides every event.
+
+#### What changes
+
+1. **A third Format choice, Heats by level**, beside Flights and Heats on
+   Format & Times. Under it, a **Heats levels** row of tick boxes, one for
+   each level in the download, in a fixed order (`1`, `2`, `3`, ... then
+   `Fr`, `Jr`, `N` and any others alphabetically). `1` is labelled to say
+   it includes events with no level. Default ticks: `1`, `2` and `Jr`. A
+   ticked level's events race heats; the rest race flights. The Petite
+   Finals tick box applies to the heat events.
+2. **Heats or flights per event.** `Settings.Split` gains `SplitByLevel`
+   (`"levels"`), and `Settings.HeatLevels` holds the ticked levels. The
+   regatta-wide check used in 37 places today (`Split == SplitHeats`,
+   `Options.Heats`) becomes a per-event one, `Settings.HeatsFor(class)` /
+   `Options.heatsFor(class)`. Flights and Heats answer as today; Heats by
+   level answers from the class's level. Every rule that is "heats only"
+   today follows the event:
+   - rankings place and print only in heat events; the Entries tab's
+     Ranking field is off for a flight event, as it is for Flights today;
+   - Petite Finals, the 7-boat rule, exhibition-last seeding and the
+     Grand Final label only in heat events;
+   - Build, Re-deal Event, re-deal in merged races and Merge Into's split
+     use the event's own mode. A merged race follows its home event, the
+     one with the most crews. Merge Into's split makes Flight 1 and 2 for
+     a flight event, and Heat 1 and 2 plus a Final for a heat event;
+   - the recovery check and the Recovery chip look only at heat events.
+3. **Race orders.** Each order treats a flight event's flights as a first
+   round, as it does under Flights today. Heats first puts every first
+   round (heats and flights) before any semi-final or final.
+4. **Changing the split.** Changing the Format choice or ticking a level
+   is a format change. A draft still following the settings is built
+   again. A draft edited by hand or exported asks first, as Flights/Heats
+   does today; if the HSC keeps the draft, an event whose races no longer
+   match its mode gets the **Format Changed** chip. Re-sync is unchanged:
+   an event's new size is checked against its own mode.
+5. **Unchanged:** the exported sheet, the reader, RD / ST / FT and the
+   web results. They already take "Flight 2" and "Heat 2" race by race.
+
+#### Existing code it builds on
+
+- `classParts` (`internal/regatta/hsc_logic.go`) splits a class into its
+  parts; the level is the middle of each part, so no new parsing.
+- `Options.rankings()` and `lastBoats()` already switch on heats; they
+  become per event.
+- The Format Changed chip and the format-change confirmation
+  (`confirmFormat`) already handle a format change on an edited draft.
+
+#### Implementation plan
+
+1. **Model** (`internal/hsc`): `SplitByLevel`, `HeatLevels`,
+   `HeatsFor(class)`, a level parser with the no-level-is-1 rule, and the
+   37 call sites moved to the per-event check. Tests: a mixed regatta
+   builds heats (and Petite Finals) for `1` / `2` / `Jr` and flights for
+   the rest; rankings are ignored in flight events; Re-deal and Merge Into
+   follow each event's mode; the Format Changed chip when a level's mode
+   changes under an edited draft.
+2. **Screens** (`internal/regatta`): the third Format choice and the
+   Heats levels tick boxes on Format & Times, the Entries ranking field
+   per event, the help for Format & Times and Entries, and the Format
+   column's summary line ("Heats by level: 1, 2, Jr").
+
+No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
