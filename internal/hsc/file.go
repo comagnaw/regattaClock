@@ -168,16 +168,24 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	reg := f.Entries() // RC's download, with the write-ins
 	opts.letters = PrintedBoats(reg, opts.Boats, opts.Schools)
 	d := Draft{Name: f.Regatta.Name, Date: f.Regatta.Date, Notes: f.Placed.Notes}
+	// Each boat's own event: its ranking follows that event's mode, and a
+	// boat racing in another event's race carries its own event's class.
+	classOf := map[int]string{}
+	for _, ev := range reg.Events {
+		for _, e := range ev.Entries {
+			classOf[e.ID] = ev.Class
+		}
+	}
 	d.Unplaced = append([]Lane(nil), f.Placed.Unplaced...)
 	for i := range d.Unplaced {
-		opts.markEntry(&d.Unplaced[i])
+		opts.markEntry(&d.Unplaced[i], classOf[d.Unplaced[i].EntryID])
 	}
 	d.Races = append([]Race(nil), f.Placed.Races...)
 	d.Notes.SingleBoatRaces = nil
 	for i := range d.Races {
 		d.Races[i].Time = ""
 		for l := range d.Races[i].Lanes {
-			opts.markEntry(&d.Races[i].Lanes[l])
+			opts.markEntry(&d.Races[i].Lanes[l], classOf[d.Races[i].Lanes[l].EntryID])
 		}
 		if r := d.Races[i]; r.Boats() == 1 && !r.hasPlaceholder() {
 			d.Notes.SingleBoatRaces = append(d.Notes.SingleBoatRaces, r.Number)
@@ -187,13 +195,6 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		}
 		if len(d.Races[i].SideBySide()) > 0 {
 			d.Notes.SideBySide = append(d.Notes.SideBySide, d.Races[i].Number)
-		}
-	}
-	// A boat racing in another event's race carries its own event's class.
-	classOf := map[int]string{}
-	for _, ev := range reg.Events {
-		for _, e := range ev.Entries {
-			classOf[e.ID] = ev.Class
 		}
 	}
 	for i := range d.Races {
@@ -214,13 +215,14 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 // markEntry gives a placed boat its seed, exhibition and scratched marks
 // from the settings: they follow the entry wherever it has been moved, and
 // a seed changed after the draft was built still prints (it moves nothing;
-// see RedealEvent).
-func (o Options) markEntry(l *Lane) {
+// see RedealEvent). class is the boat's own event, whose mode says whether
+// its ranking prints.
+func (o Options) markEntry(l *Lane, class string) {
 	if l.EntryID == 0 || l.Placeholder {
 		return
 	}
 	l.Info = ""
-	if s, ok := o.rankings()[l.EntryID]; ok {
+	if s, ok := o.rankings(class)[l.EntryID]; ok {
 		l.Info = strconv.Itoa(s)
 	}
 	l.Boat = o.letters[l.EntryID]

@@ -197,11 +197,21 @@ func rankedSet(ids []int) map[int]bool {
 	return out
 }
 
-// lastBoats are the draft's boats seeded after every other: its exhibition
-// boats, in heats only (flights are drawn), as Options.lastBoats.
-func (f *File) lastBoats() map[int]bool {
-	if f.Settings.Split != SplitHeats {
+// lastBoats are the boats of the event of class seeded after every other:
+// its exhibition boats, in heats only (flights are drawn), as
+// Options.lastBoats.
+func (f *File) lastBoats(class string) map[int]bool {
+	if !f.Settings.HeatsFor(class) {
 		return nil
 	}
 	return f.Settings.Exhibition
+}
+
+// rankings are the rankings that place the event of class: none when it
+// races flights, as Options.rankings.
+func (f *File) rankings(class string) map[int]int {
+	if !f.Settings.HeatsFor(class) {
+		return nil // flights are drawn, not ranked
+	}
+	return f.Settings.Seeds
 }
