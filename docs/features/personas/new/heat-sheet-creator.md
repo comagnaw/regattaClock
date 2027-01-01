@@ -1403,7 +1403,7 @@ No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
 ### Choosing the regatta at start-up (plan, 2027-01-02)
 
-*Not built yet: a plan for review.* The HSC's start-up is flat today: it
+*Step 1 built; step 2 not yet.* The HSC's start-up is flat today: it
 reopens the last draft without a word, and the RegattaCentral tab's
 **Drafts folder** is a saved preference that only says where the *next*
 new draft is made. Changing it doesn't close the open draft or open what
@@ -1442,9 +1442,10 @@ start-up ("Load Previous Regatta" / "Choose a Different Folder" /
    With no last draft (first start, or it was moved or deleted) the same
    dialog shows without Continue.
 2. **Switch Regatta...** in the draft bar, beside Open..., runs the same
-   dialog while working (Cancel just closes it). It asks about unsaved
-   changes first, then swaps everything: all four tabs, the bar, the
-   schedule and the chips. Open... is unchanged: versions of *this*
+   dialog while working (Cancel just closes it), then swaps everything:
+   all four tabs, the bar, the schedule and the chips. It doesn't ask to
+   save: every change is already in the regatta's draft file, so opening
+   the regatta again finds it as it was (decided while building step 1). Open... is unchanged: versions of *this*
    regatta, and Browse.
 3. **One regatta per folder.** A download asks for another folder when the
    folder already holds a different regatta's draft (by RC regatta id).
@@ -1472,6 +1473,10 @@ start-up ("Load Previous Regatta" / "Choose a Different Folder" /
 1. **Start-up dialog and Switch Regatta** (`internal/regatta`): the
    dialog, its folder handling, a way to clear the view to nothing open,
    the bar button, the empty-state text, help and tests.
+   *Built (2027-01-02, PoC branch):* `internal/regatta/hsc_startup.go`.
+   Each choice puts a fresh view in the window, so nothing of the regatta
+   before is left on any tab; the chosen folder becomes the drafts folder
+   until step 2 retires that preference.
 2. **The folder is the regatta**: drop `PrefHSCDraftsFolder` and the
    RegattaCentral tab's folder chooser, add the one-regatta-per-folder
    check to downloads, and update help and this doc (step 2b's "drafts

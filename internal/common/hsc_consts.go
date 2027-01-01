@@ -24,12 +24,39 @@ const (
 	HSCTabDraft          = "4. Draft"
 
 	// RegattaCentral tab: the draft file.
-	HSCDraftsFolderLabel     = "Drafts folder"
-	HSCDraftsFolderNone      = "None chosen yet."
-	HSCDraftsFolderFormat    = "%s"
-	HSCDraftsFolderChoose    = "Choose..."
-	HSCOpenDraftButton       = "Open..."
-	HSCNoDraft               = "No draft open. Download a regatta on the RegattaCentral tab to start one, or open a saved draft."
+	HSCDraftsFolderLabel  = "Drafts folder"
+	HSCDraftsFolderNone   = "None chosen yet."
+	HSCDraftsFolderFormat = "%s"
+	HSCDraftsFolderChoose = "Choose..."
+	HSCOpenDraftButton    = "Open..."
+
+	// Choosing the regatta: at start-up, and Switch Regatta... in the bar.
+	HSCSwitchButton          = "Switch Regatta..."
+	HSCStartTitle            = "Choose a Regatta"
+	HSCStartContinueTitle    = "Continue with This Regatta?"
+	HSCSwitchTitle           = "Switch Regatta"
+	HSCSwitchOpenNow         = "Open now"
+	HSCStartNone             = "Open a regatta's folder to work on its draft, or start a new regatta in a folder of its own."
+	HSCStartContinue         = "Continue"
+	HSCStartOpenAnother      = "Open Another Regatta..."
+	HSCStartNewRegatta       = "New Regatta..."
+	HSCStartCountsFormat     = "%d events, %d entries"
+	HSCStartFolderFormat     = "Folder: %s"
+	HSCStartVersionFormat    = "Version: %s · %s"
+	HSCStartExportedOnce     = "exported once"
+	HSCStartExportedFormat   = "exported %d times"
+	HSCStartOpenAnotherTitle = "Open a Regatta's Folder"
+	HSCStartOpenTitle        = "Open This Regatta?"
+	HSCStartEmptyTitle       = "No Regatta Here"
+	HSCStartEmptyFormat      = "%s holds no regatta yet. Start a new regatta in it?"
+	HSCStartSeveral          = "This folder holds more than one regatta. Choose the one to open. New regattas each get a folder of their own."
+	HSCStartNewTitle         = "Choose or Make the New Regatta's Folder"
+	HSCStartNewConfirm       = "Use This Folder"
+	HSCStartTakenTitle       = "Folder Already Used"
+	HSCStartTakenFormat      = "This folder already holds %s. A folder holds one regatta: open it, or choose another folder for the new one."
+	HSCStartTakenOpen        = "Open It"
+	HSCStartTakenOther       = "Choose Another Folder"
+	HSCNoDraft               = "No regatta open: download one on the RegattaCentral tab, or Switch Regatta... to open one."
 	HSCBarSep                = " · "
 	HSCBarNotBuilt           = "not built yet"
 	HSCBarFollows            = "follows your rankings and format"
@@ -542,6 +569,7 @@ const (
 var HSCDraftHelp = []HSCHelpSection{
 	{Title: "The draft", Items: []HSCHelpItem{
 		{"Following the settings", "Until you edit the draft here or export it, it is built again whenever the rankings or the format change - the bar above the tabs says \"follows your rankings and format\". Your first edit here, or an export, keeps the placement as it is from then on."},
+		{HSCSwitchButton, "Above the tabs: work on another regatta - open another regatta's folder, or start a new regatta in a folder of its own. Each regatta keeps its own folder: its draft, saved versions and exported heat sheets. Nothing is lost by switching: every change is already in the regatta's draft, and opening it again finds it as it was. The same choice opens the HSC at start-up."},
 		{HSCSaveButton + " / " + HSCSaveAsButton, "Above the tabs. The bar names the open version and says when it has unsaved changes. Save writes them back to that version; Save As... saves them under a new name and opens it. Open... opens another version, asking first about unsaved changes - Don't Save drops them. Your changes are also kept as you go, so closing the app loses nothing."},
 		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},

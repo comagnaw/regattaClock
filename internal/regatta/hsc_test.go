@@ -245,7 +245,17 @@ func openHSC(t *testing.T, f *fakeRC) *Regatta {
 	app.Preferences().SetString(common.PrefHSCDraftsFolder, t.TempDir())
 	r := NewTimer(app)
 	r.startHeatSheetCreator()
+	r.heatSheet.chooser.close() // nothing to open yet
 	return r
+}
+
+// restartHSC starts the HSC again, as after closing the app, and continues
+// with the last draft.
+func restartHSC(t *testing.T, r *Regatta) *hscView {
+	t.Helper()
+	r.startHeatSheetCreator()
+	test.Tap(dialogButton(t, r.heatSheet, common.HSCStartContinue))
+	return r.heatSheet
 }
 
 // savedSettings reads the open draft's settings back from its file.
@@ -398,8 +408,7 @@ func TestHSCSeedsPreviewAndSettings(t *testing.T) {
 		!reflect.DeepEqual(saved.Breaks, []hscGap{{After: 1, Minutes: 30}}) {
 		t.Errorf("saved = %+v", saved)
 	}
-	r.startHeatSheetCreator()
-	w := r.heatSheet
+	w := restartHSC(t, r)
 	if w.split.Selected != common.HSCHeats || !w.petite.Checked || w.firstStart.Text != "08:00" || w.center.Text != "7" {
 		t.Errorf("reopened with %q %v %q %q", w.split.Selected, w.petite.Checked, w.firstStart.Text, w.center.Text)
 	}
@@ -616,6 +625,7 @@ func TestHSCWindowHeight(t *testing.T) {
 	}
 	r.window.Resize(fyne.NewSize(1000, 950))
 	r.startHeatSheetCreator()
+	r.heatSheet.chooser.close()
 	if s := r.window.Canvas().Size(); s.Height < 950 || s.Width < 1000 {
 		t.Errorf("reopened at %v, want 1000x950 kept", s)
 	}
@@ -953,8 +963,7 @@ func TestHSCDraftFileWorkflow(t *testing.T) {
 	}
 
 	// Reopening the app opens the draft as it was, with no download.
-	r.startHeatSheetCreator()
-	w := r.heatSheet
+	w := restartHSC(t, r)
 	if w.file == nil || w.file.Placed == nil || len(w.file.Exports) != 2 || w.firstStart.Text != "09:00" || w.split.Disabled() {
 		t.Fatalf("reopened draft = %+v", w.file)
 	}
@@ -3503,8 +3512,7 @@ func TestHSCLayoutControls(t *testing.T) {
 	// Opening the draft again shows what was saved.
 	v.layout.SetSelected(common.HSCLayoutLongest)
 	v.recovery.SetText("50")
-	r.startHeatSheetCreator()
-	w := r.heatSheet
+	w := restartHSC(t, r)
 	if w.layout.Selected != common.HSCLayoutLongest || w.recovery.Text != "50" {
 		t.Errorf("reopened: %q, %q", w.layout.Selected, w.recovery.Text)
 	}
