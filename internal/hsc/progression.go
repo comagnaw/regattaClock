@@ -1,9 +1,6 @@
 package hsc
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // Progressions follow the VASRA "Standard Progression (Lane Assignment) From
 // Heats to Finals" reference (docs/features/personas/reference/
@@ -146,15 +143,6 @@ func finalName(petite bool) string {
 	return roundFinal
 }
 
-// IsFinalRound reports whether a race's round is a final of any kind:
-// Final, Grand Final or Petite Final.
-func IsFinalRound(round string) bool {
-	switch strings.ToLower(strings.TrimSpace(round)) {
-	case strings.ToLower(roundFinal), strings.ToLower(roundGrand), strings.ToLower(roundPetite):
-		return true
-	}
-	return false
-}
 
 // RuleChoices are the advance rules the reference uses, worded as Build and
 // FillFromRaces write them, for the HSC to pick from.
