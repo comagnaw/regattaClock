@@ -189,7 +189,7 @@ func progressionFor(boats int, petite bool) (p plan, ok bool) {
 		// Seven boats: heat 1 has three and sends two to the Final, heat 2
 		// has four and sends three (VASRA Rankings and Seedings). The
 		// Final is the 2-heat pattern without 3rd in heat 1, so lane 1 is
-		// empty. Four boats are left over, too few for a Petite Final.
+		// empty. Two boats are left over, too few for a Petite Final.
 		final := twoToFinal(roundHeat)
 		final[0] = source{}
 		return plan{

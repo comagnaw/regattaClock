@@ -18,7 +18,7 @@ import (
 var ErrFillSources = errors.New("hsc: fill a final from 2 or 3 heats, or 2 semi-finals")
 
 // ErrSevenNoPetite is returned for a Petite Final filled from two heats of
-// seven boats: four are left over, too few for one.
+// seven boats: two are left over, too few for one.
 var ErrSevenNoPetite = errors.New("hsc: two heats of seven boats have no Petite Final")
 
 // ErrRaceHasCrews is returned when placeholders would replace a crew.
