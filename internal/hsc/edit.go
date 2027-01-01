@@ -139,15 +139,17 @@ func (f *File) AddRace(after int, class, flight string) (int, error) {
 	return after + 1, nil
 }
 
-// RemoveRace removes race n. It must hold no boats; later-round placeholders
-// go with it.
+// RemoveRace removes race n. It must hold no boat that would race: later-
+// round placeholders, and boats the HSC scratched, go with it. A scratched
+// boat taken off this way waits in Unplaced again if its scratch is cleared
+// (Unscratched).
 func (f *File) RemoveRace(n int) error {
 	r, err := f.race(n)
 	if err != nil {
 		return err
 	}
 	for _, l := range r.Lanes[1:] {
-		if !l.empty() && !l.Placeholder {
+		if !l.empty() && !l.Placeholder && !f.Settings.Scratched[l.EntryID] {
 			return fmt.Errorf("hsc: race %d still has boats; move or unplace them first", n)
 		}
 	}
@@ -234,10 +236,52 @@ func (f *File) MergeRaces(into, from int) error {
 // their labels - and the rest of the draft is untouched. When one of its
 // races holds another event's crews (a merged race), those stay where they
 // are and the event is dealt over the lanes left (redealMerged).
+//
+// Then it gives the event the later rounds its advance rules name and the
+// draft doesn't have - a Final removed, or heats made by hand
+// (addMissingRounds). Nothing changes when any of it fails.
 func (f *File) RedealEvent(eventID int, list *schools.List) error {
 	if f.Placed == nil {
 		return ErrNotBuilt
 	}
+	saved := f.savePlaced()
+	err := f.redealEvent(eventID, list)
+	if err == nil {
+		for _, class := range f.eventClasses(eventID) {
+			if err = f.addMissingRounds(class, list); err != nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		f.restorePlaced(saved)
+	}
+	return err
+}
+
+// eventClasses are the classes of the races holding event eventID's boats
+// - its own, and a merged race's - each once, in race order.
+func (f *File) eventClasses(eventID int) []string {
+	ids := map[int]bool{}
+	for _, ev := range f.Entries().Events {
+		if ev.ID == eventID {
+			for _, e := range ev.Entries {
+				ids[e.ID] = true
+			}
+		}
+	}
+	var out []string
+	for _, r := range f.Placed.Races {
+		for _, l := range r.Lanes[1:] {
+			if ids[l.EntryID] && !slices.ContainsFunc(out, func(c string) bool { return sameClass(c, r.Class) }) {
+				out = append(out, r.Class)
+			}
+		}
+	}
+	return out
+}
+
+func (f *File) redealEvent(eventID int, list *schools.List) error {
 	// An event whose size now calls for other races - a re-sync brought
 	// boats in or took them out - gets them first (reshape.go).
 	if fc, ok := f.formatChange(eventID, list); ok {
@@ -360,7 +404,8 @@ func (f *File) shiftGaps(move func(after int) (int, bool)) {
 }
 
 // Check is the draft's consistency after editing: RC entries placed more
-// than once, and racing RC entries neither placed nor unplaced. Both should
+// than once, and racing RC entries neither placed nor unplaced (one the HSC
+// scratched needn't be on the sheet). Both should
 // be empty; an edit never causes either, so anything here means the file
 // was changed outside the app.
 func (f *File) Check() (twice, missing []int) {
@@ -387,7 +432,7 @@ func (f *File) Check() (twice, missing []int) {
 	}
 	for _, ev := range f.Entries().Events {
 		for _, e := range ev.Entries {
-			if !e.Scratched && count[e.ID] == 0 {
+			if !e.Scratched && !f.Settings.Scratched[e.ID] && count[e.ID] == 0 {
 				missing = append(missing, e.ID)
 			}
 		}
@@ -395,4 +440,26 @@ func (f *File) Check() (twice, missing []int) {
 	sort.Ints(twice)
 	sort.Ints(missing)
 	return twice, missing
+}
+
+// Unscratched puts entry id back among the boats to place, in Unplaced,
+// when the HSC has cleared its scratch and it is on no lane - its race was
+// removed while it was scratched. A boat still on the sheet is left where
+// it is.
+func (f *File) Unscratched(id int, list *schools.List) {
+	if f.Placed == nil || f.Settings.Scratched[id] {
+		return
+	}
+	on := false
+	f.eachLane(id, func(l *Lane) { on = on || l.EntryID == id })
+	if on {
+		return
+	}
+	for _, ev := range f.Entries().Events {
+		for _, e := range ev.Entries {
+			if e.ID == id && !e.Scratched {
+				f.Placed.Unplaced = append(f.Placed.Unplaced, Lane{EntryID: id, School: sheetSchool(e.School, list), Rower: e.Stroke})
+			}
+		}
+	}
 }

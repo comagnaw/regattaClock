@@ -193,6 +193,9 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 		if r := d.Races[i]; r.Boats() >= 2 && r.Boats() <= f.Settings.SmallRaceMax() && !r.hasPlaceholder() {
 			d.Notes.SmallRaces = append(d.Notes.SmallRaces, r.Number)
 		}
+		if emptyRace(d.Races[i]) {
+			d.Notes.EmptyRaces = append(d.Notes.EmptyRaces, d.Races[i].Number)
+		}
 		if len(d.Races[i].SideBySide()) > 0 {
 			d.Notes.SideBySide = append(d.Notes.SideBySide, d.Races[i].Number)
 		}
@@ -205,6 +208,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 			}
 		}
 	}
+	d.Notes.MissingRounds = missingRounds(d.Races)
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	d.Notes.HotDocks = opts.hotDocks(d.Races, reg)

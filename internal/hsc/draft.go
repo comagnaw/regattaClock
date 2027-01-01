@@ -266,6 +266,16 @@ type Notes struct {
 	// minimum; this is a prompt, not a rule. Worked out each time the
 	// draft is made.
 	SmallRaces []int `json:"-"`
+	// EmptyRaces are the numbers of races with no boat left to race -
+	// every lane empty, or only scratched boats - left by hand edits. A
+	// later round holding only placeholders isn't one. Worked out each
+	// time the draft is made.
+	EmptyRaces []int `json:"-"`
+	// MissingRounds are the numbers of races whose advance rule names a
+	// round their event doesn't have: heats whose Final was removed, or
+	// made by hand. Re-deal Event adds it. Worked out each time the draft
+	// is made.
+	MissingRounds []int `json:"-"`
 	// SideBySide are the numbers of races with two boats of one school in
 	// adjacent lanes - crews that practise together, which the RD may want
 	// apart. Worked out each time the draft is made.

@@ -1519,8 +1519,11 @@ their races.
 2. **Remove Race takes scratched boats.** It refuses a race with a boat
    that would race, as today, but no longer one whose only boats are
    scratched; they leave the sheet with the race. The draft check
-   (`Check`'s "missing") already skips scratched entries, so removing one
-   raises no "not on the sheet" warning.
+   (`Check`'s "missing") skips them: it already skipped entries RC
+   scratched, and now skips those the HSC scratched too (corrected while
+   building: the plan had assumed it did). Clearing the scratch of a boat
+   whose race is gone puts it in Unplaced, to be placed again
+   (`Unscratched`).
 3. **Missing Rounds chip.** Races with an advance rule ("Top 3 to Final,
    Next 3 to Petite Final") whose event has no race for a round the rule
    names: Semi Final, Final, Grand Final or Petite Final. It lists the
@@ -1566,8 +1569,11 @@ their races.
    tests (an event whose Final was removed; heats split by hand; a
    Petite Final missing beside its Final; semis from four heats;
    refused semis).
-2. **Screens** (`internal/regatta`): the two chips, their help, and the
-   Re-deal Event help's new line.
+   *Built (2027-01-02, PoC branch):* `internal/hsc/rounds.go`. Re-deal
+   Event saves the placement first and puts it back when any step fails,
+   so a refused semi-final leaves the draft as it was.
+2. **Screens** (`internal/regatta`): the two chips, their help, the
+   Re-deal Event help's new line, and clearing SCR calling `Unscratched`.
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
