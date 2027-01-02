@@ -131,6 +131,10 @@ type Draft struct {
 	// sheet doesn't show them.
 	Unplaced []Lane
 	Notes    Notes
+	// Links are every pair of races sharing a rower, coxswain or hull,
+	// however far apart, sorted by the earlier race then the later: the
+	// Hot Docks window's list. Notes.HotDocks are those too close.
+	Links []HotDock
 }
 
 // BreakBar is one break between two races. Breaks after the same race are
@@ -445,6 +449,7 @@ func Build(r Regatta, opts Options) (Draft, error) {
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	d.Notes.HotDocks = opts.hotDocks(d.Races, r)
+	d.Links = opts.allLinks(d.Races, r)
 	d.Notes.Recovery = opts.recoveryGaps(d.Races)
 
 	for name := range unknown {

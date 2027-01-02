@@ -86,3 +86,60 @@ func TestHotDocksOnThePlacedDraft(t *testing.T) {
 		t.Error("default gap")
 	}
 }
+
+// Every link is kept in Draft.Links, however far apart and with no hot
+// dock time; Notes.HotDocks are only those too close. A scratched boat
+// links nothing.
+func TestLinks(t *testing.T) {
+	r := hotDockRegatta()
+	hulls := []HullPair{{A: 13, B: 32}}
+	all := []HotDock{{First: 1, Second: 2, Minutes: 10, Entries: []int{11, 21}}, {First: 1, Second: 3, Minutes: 20, Entries: []int{12, 13, 31, 32}}}
+	for _, gap := range []time.Duration{0, 15 * time.Minute} {
+		d, err := Build(r, Options{Center: 10 * time.Minute, HotDock: gap, Hulls: hulls})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(d.Links, all) {
+			t.Errorf("gap %v: links = %+v, want %+v", gap, d.Links, all)
+		}
+		if want := map[time.Duration]int{0: 0, 15 * time.Minute: 1}[gap]; len(d.Notes.HotDocks) != want {
+			t.Errorf("gap %v: %d hot docks, want %d", gap, len(d.Notes.HotDocks), want)
+		}
+	}
+	// Only the hull: marked Hull.
+	r.Events[0].Entries[1].Crew = nil
+	d, _ := Build(r, Options{Center: 10 * time.Minute, Hulls: hulls})
+	if len(d.Links) != 2 || !d.Links[1].Hull {
+		t.Errorf("hull only: links = %+v", d.Links)
+	}
+	d, _ = Build(r, Options{Center: 10 * time.Minute, Scratched: map[int]bool{21: true}})
+	if len(d.Links) != 0 {
+		t.Errorf("with 21 scratched (and no hulls): links = %+v", d.Links)
+	}
+}
+
+// A kept draft's links follow its races as they are moved.
+func TestLinksInAKeptDraft(t *testing.T) {
+	f := NewFile("999", hotDockRegatta(), fileTime)
+	f.Settings.Split, f.Settings.FirstStart = SplitFlights, "08:00"
+	if err := f.Build(nil, fileTime); err != nil {
+		t.Fatal(err)
+	}
+	f.Placed.Auto = false
+	before := len(mustDraft(t, f).Links)
+	if before == 0 {
+		t.Fatal("no links in the draft")
+	}
+	if err := f.MoveRace(1, len(f.Placed.Races)); err != nil {
+		t.Fatal(err)
+	}
+	d := mustDraft(t, f)
+	if len(d.Links) != before {
+		t.Errorf("after the move: %d links, want %d", len(d.Links), before)
+	}
+	for _, l := range d.Links {
+		if l.First >= l.Second {
+			t.Errorf("link %+v: First isn't the earlier race", l)
+		}
+	}
+}

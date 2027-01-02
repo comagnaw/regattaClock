@@ -25,14 +25,42 @@ type HotDock struct {
 	Entries []int
 }
 
-// hotDocks finds the pairs of races closer than o.HotDock that share a
-// rower or coxswain (from r's crews) or a hull (o.Hulls). Scratched boats
-// and placeholders don't race, so they don't count. Sorted by the earlier
-// race, then the later.
+// hotDocks are the links (o.links) closer than o.HotDock: none when it
+// is 0.
 func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 	if o.HotDock <= 0 {
 		return nil
 	}
+	var out []HotDock
+	for _, l := range o.links(races, r) {
+		if l.gap < o.HotDock {
+			out = append(out, l.HotDock)
+		}
+	}
+	return out
+}
+
+// allLinks are every pair of races that share a rower or coxswain or a
+// hull, however far apart - the hot docks and the pairs that are not (yet)
+// one (Draft.Links).
+func (o Options) allLinks(races []Race, r Regatta) []HotDock {
+	var out []HotDock
+	for _, l := range o.links(races, r) {
+		out = append(out, l.HotDock)
+	}
+	return out
+}
+
+// pairLink is a linked pair of races and the exact time between their starts.
+type pairLink struct {
+	HotDock
+	gap time.Duration
+}
+
+// links finds the pairs of races that share a rower or coxswain (from r's
+// crews) or a hull (o.Hulls). Scratched boats and placeholders don't race,
+// so they don't count. Sorted by the earlier race, then the later.
+func (o Options) links(races []Race, r Regatta) []pairLink {
 	off := o.startOffsets(races)
 	raceOf := map[int]int{} // entry id -> index in races
 	for i, race := range races {
@@ -44,7 +72,7 @@ func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 	}
 
 	type key struct{ a, b int }
-	found := map[key]HotDock{}
+	found := map[key]pairLink{}
 	link := func(e1, e2 int, hull bool) {
 		i, ok1 := raceOf[e1]
 		j, ok2 := raceOf[e2]
@@ -55,13 +83,10 @@ func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 			i, j = j, i
 		}
 		gap := off[j] - off[i]
-		if gap >= o.HotDock {
-			return
-		}
 		k := key{i, j}
 		h, seen := found[k]
 		if !seen {
-			h = HotDock{First: races[i].Number, Second: races[j].Number, Minutes: int(gap / time.Minute), Hull: hull}
+			h = pairLink{HotDock{First: races[i].Number, Second: races[j].Number, Minutes: int(gap / time.Minute), Hull: hull}, gap}
 		}
 		h.Hull = h.Hull && hull // a shared person outranks a shared hull
 		for _, e := range []int{e1, e2} {
@@ -91,7 +116,7 @@ func (o Options) hotDocks(races []Race, r Regatta) []HotDock {
 		link(h.A, h.B, true)
 	}
 
-	out := make([]HotDock, 0, len(found))
+	out := make([]pairLink, 0, len(found))
 	for _, h := range found {
 		sort.Ints(h.Entries)
 		out = append(out, h)

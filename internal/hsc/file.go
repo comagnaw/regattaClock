@@ -212,6 +212,7 @@ func (f *File) Draft(list *schools.List) (Draft, error) {
 	d.Notes.UnusedTiming = opts.schedule(d.Races)
 	d.Breaks = opts.breakBars(d.Races)
 	d.Notes.HotDocks = opts.hotDocks(d.Races, reg)
+	d.Links = opts.allLinks(d.Races, reg)
 	d.Notes.Recovery = opts.recoveryGaps(d.Races)
 	return d, nil
 }
