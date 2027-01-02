@@ -1582,6 +1582,69 @@ their races.
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
+### Hot Docks window (plan, 2027-01-02)
+
+A small window listing every pair of races that share a rower, coxswain
+or hull, and how far apart they start. It is for an HSC who used a race
+order layout and now moves a few races by hand: with the window open
+beside the draft, they can see which races are tied to the one they are
+moving, and how much room each link has, before the Hot Dock chip fires.
+
+#### Decisions (author, 2027-01-02)
+
+1. **Every link is listed, with a close filter.** Tightest first; a tick
+   box, on by default, keeps it to pairs under twice the hot dock time.
+   Clearing it shows the rest.
+2. **Hot docks and shared hulls only.** Recovery between rounds is not in
+   this window; its chip is unchanged.
+3. **No safe-move analysis.** Where a race can safely go is the HSC's
+   call. The window shows the links and their gaps; it doesn't work out
+   or suggest positions, and Move To is unchanged.
+
+#### What changes
+
+1. **All links, not only the close ones.** The hot dock finder
+   (`Options.hotDocks`, `internal/hsc/hotdock.go`) already finds every
+   pair of races linked by a shared person (RC crew ids) or a hull
+   (`Settings.Hulls`), then drops those at least the hot dock time apart.
+   It keeps them instead, as `Draft.Links`, worked out each time the
+   draft is made; `Notes.HotDocks` stays the close ones, so the chip,
+   race notes and crew notes don't change.
+2. **A Hot Docks... button** on the Draft tab opens a separate window,
+   not a dialog, so the HSC keeps working in the main window with it
+   open, like the results window. One at a time; it refreshes after
+   every edit, and closes with the regatta (Switch Regatta...).
+3. **One row per linked pair**, tightest first:
+   `#12 W-1x Heat 1 - #18 W-2x Final · 45 min (40 needed)`, with the
+   crews under it - event, lane, school and stroke - and whether a shared
+   rower or cox, or only a shared hull, links them. A pair under the hot
+   dock time is amber, as the chip is. Clicking a row selects its first
+   race on the Draft tab.
+4. **Names stay out.** RC's crew lists give participant ids only, and the
+   app keeps no rower names, so a crew is named by lane, school and
+   stroke, as on the sheet - not the shared rower.
+5. **With no hot dock time** (0), nothing is close: every link is listed,
+   none amber, and the filter is hidden.
+
+#### Existing code it builds on
+
+- `Options.hotDocks` and `HotDock` (`internal/hsc/hotdock.go`).
+- `hotDockText` / `crewHotDockText` / `raceName`
+  (`internal/regatta/hsc_edit.go`) for the wording of a pair.
+- The results window (`internal/regatta/results_window.go`) for a second
+  window of the app; the Draft tab's selection (`draftRaceNum`,
+  `scrollToRace`) for clicking a row.
+
+#### Implementation plan
+
+1. **Model** (`internal/hsc`): `hotDocks` split into every link and the
+   close ones; `Draft.Links`; tests (a far pair listed but not noted; a
+   person and a hull on one pair; scratched boats not counted).
+2. **Screens** (`internal/regatta`): the button, the window, its filter
+   and rows, refresh after edits and on Switch Regatta, help, and tests.
+
+No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
+
 ## Fyne feasibility spike — draggable table UI
 
 *Since 2026-12-23 this belongs to step 3 of the "Proof-of-concept plan"
