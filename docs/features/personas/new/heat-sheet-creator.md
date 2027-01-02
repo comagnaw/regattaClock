@@ -1640,6 +1640,10 @@ moving, and how much room each link has, before the Hot Dock chip fires.
 1. **Model** (`internal/hsc`): `hotDocks` split into every link and the
    close ones; `Draft.Links`; tests (a far pair listed but not noted; a
    person and a hull on one pair; scratched boats not counted).
+   *Built (2027-01-02, PoC branch):* `Options.links` finds every pair
+   with its exact gap; `hotDocks` keeps those under the hot dock time
+   (none when it is 0), and `allLinks` fills `Draft.Links`, for built and
+   kept drafts alike.
 2. **Screens** (`internal/regatta`): the button, the window, its filter
    and rows, refresh after edits and on Switch Regatta, help, and tests.
 
