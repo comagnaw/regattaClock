@@ -407,6 +407,17 @@ const (
 	HSCNoteSideBySide     = "Side by Side"
 	HSCNoteHotDock        = "Hot Dock"
 	HSCNoteRecovery       = "Recovery"
+	// The Hot Docks window: every pair of races sharing a rower, cox or
+	// hull, tightest first.
+	HSCHotDocksButton      = "Hot Docks..."
+	HSCHotDocksTitle       = "Hot Docks"
+	HSCHotDocksCloseFormat = "Only pairs under %d min apart (twice the hot dock time)"
+	HSCHotDocksCountFormat = "%d pairs of races share a rower, cox or hull; %d under the hot dock time (%d min)."
+	HSCHotDocksNone        = "No pairs to show."
+	HSCHotDocksPairFormat  = "#%d %s - #%d %s · %d min (%d needed) · %s"
+	HSCHotDocksByPerson    = "shared rower or cox"
+	HSCHotDocksByHull      = "shared hull"
+	HSCHotDocksCrewFormat  = "#%d lane %d: %s (%s)"
 	// A race's recovery note: the other race, by number, class and round,
 	// how far apart they start, and the recovery time in force.
 	HSCRecoveryBeforeFormat = "Recovery: #%d %s starts %d min before this race, %d needed"
@@ -574,6 +585,7 @@ var HSCDraftHelp = []HSCHelpSection{
 		{HSCNewButton, "Above the tabs: starts a new untitled draft from your rankings, format and times, laying out every race again. Changes made on the Draft tab aren't carried over; the version you had open stays as saved, so open it again to go back. Asks about unsaved changes first. The new draft follows the settings until you edit it."},
 		{HSCExportButton, "Above the tabs: writes the next version of the heat sheet (.xlsx) beside the draft, for coaches and the RD. Each export is a new numbered file. After an export the placement is kept: ranking changes no longer move boats."},
 		{"Warning chips", "The amber chips on the band above the races - Hot Dock, Recovery, Side by Side, One-Boat Races, Small Races, Empty Races, Missing Rounds, Unplaced, Not in School List, Over 24 Entries, Timing Ignored, and the crews you marked Exhibition or Scratched, to check against what coaches said - each with how many. A chip about races shows only those races (click it again for every race); the others list what they found. The line beside them is information: the latest export, races, boats, athletes. With nothing to look at, it says No warnings."},
+		{HSCHotDocksButton, "Beside the ? button: opens a window listing every pair of races that share a rower, coxswain or hull, tightest first, with how far apart they start and the hot dock time (Format & Times). It stays open beside the draft while you move races, and updates after each edit; a pair under the hot dock time is amber, as the Hot Dock chip is. Its tick box keeps the list to pairs under twice the hot dock time; clear it for every pair. Click a pair to select its first race. It names each crew by race, lane, school and stroke - RegattaCentral's crew lists carry no names. Where a race can go is your call: the window doesn't judge a move."},
 		{HSCNoteHotDock, "Two races too close together for a rower or coxswain entered in both, or for two crews sharing a hull (Format & Times): the Hot Dock chip shows their races, the race number turns amber, the crews that need it are outlined in red (the boats to move - choosing one names its other race), and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteRecovery, "A round starting less than the recovery time (Format & Times) after the round feeding it - heats to semi-finals, semi-finals to the final: the Recovery chip shows their races, and the edit bar says which race and how many minutes apart. Move a race, or add a break."},
 		{HSCNoteFormatChanged, "An event whose size changed in RegattaCentral enough to need other races - 6 to 8 boats needs two heats and a Final: the chip shows its races. Choose one and Re-deal Event... gives the event its new races and deals in its boats waiting in Unplaced; every other race stays as it is."},

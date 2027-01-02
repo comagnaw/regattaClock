@@ -79,6 +79,8 @@ type hscView struct {
 	r       *Regatta
 	prefs   fyne.Preferences
 	chooser *chooser // the regatta dialog on show, if any
+	// hotDocks is the open Hot Docks window, or nil (hsc_hotdocks.go).
+	hotDocks *hotDocksWindow
 
 	// RegattaCentral tab.
 	signInStatus   *widget.Label
@@ -1968,7 +1970,7 @@ func (v *hscView) draftTab() fyne.CanvasObject {
 	// Races, boats and notes stay pinned above the running list; the edit
 	// bar under them acts on what is chosen in it, with the help at its
 	// right.
-	whole := container.NewVBox(v.helpButton())
+	whole := container.NewVBox(v.helpButton(), widget.NewButton(common.HSCHotDocksButton, v.openHotDocks))
 	top := container.NewVBox(v.draftBand.band,
 		container.NewBorder(nil, nil, nil, whole, v.edit.root))
 	v.draftBand.parent = container.NewBorder(top, nil, nil, nil, v.draftRunPane)
@@ -2761,11 +2763,13 @@ func (v *hscView) preview() {
 		v.draft = nil
 		v.draftBand.show(err.Error(), nil)
 		v.fillDraft()
+		v.refreshHotDocks()
 		return
 	}
 	v.draft = d
 	v.showDraftStrip()
 	v.fillDraft()
+	v.refreshHotDocks()
 }
 
 // buildDraft places the races: from now on the draft holds its placement.

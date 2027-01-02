@@ -293,6 +293,9 @@ func (v *hscView) newInFolder(dir string, again func()) {
 // freshHSC puts a new, empty HSC view in the window, so nothing of the
 // regatta before it is left on any tab.
 func (r *Regatta) freshHSC() *hscView {
+	if r.heatSheet != nil {
+		r.heatSheet.closeHotDocks() // the regatta it showed is closing
+	}
 	r.heatSheet = newHSCView(r)
 	content := r.heatSheet.content()
 	r.window.SetContent(content)
