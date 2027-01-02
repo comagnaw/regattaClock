@@ -1623,8 +1623,9 @@ moving, and how much room each link has, before the Hot Dock chip fires.
 4. **Names stay out.** RC's crew lists give participant ids only, and the
    app keeps no rower names, so a crew is named by lane, school and
    stroke, as on the sheet - not the shared rower.
-5. **With no hot dock time** (0), nothing is close: every link is listed,
-   none amber, and the filter is hidden.
+5. **The hot dock time is never 0**: a blank field uses the 40-minute
+   default (`HotDockMinutes`), so the filter always shows. (The plan had
+   a 0 case; found while building that there isn't one.)
 
 #### Existing code it builds on
 
@@ -1646,6 +1647,13 @@ moving, and how much room each link has, before the Hot Dock chip fires.
    kept drafts alike.
 2. **Screens** (`internal/regatta`): the button, the window, its filter
    and rows, refresh after edits and on Switch Regatta, help, and tests.
+   *Built (2027-01-02, PoC branch):* `internal/regatta/hsc_hotdocks.go`.
+   **Hot Docks...** sits under the Draft tab's ? button. The window
+   refreshes whenever the draft preview does, and `freshHSC` closes it
+   when another regatta opens. Each pair is a button - amber under the
+   hot dock time - that selects its first race as Go to # does; its
+   crews are listed under it as "#12 lane 3: Lakeside Crew, I. Surname
+   (W-1x)".
 
 No blockers: it can start now, as two PRs against `poc/heat-sheet-creator`.
 
